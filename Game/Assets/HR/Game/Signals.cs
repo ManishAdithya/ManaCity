@@ -8,6 +8,9 @@ namespace HR.Game
     public sealed class Signals : MonoBehaviour, IGameSystem
     {
         public int Order => -800;
+        internal static float ReplayTime = -1;
+        internal static float TimeOffset;
+        internal static float Clock => ReplayTime>=0 ? ReplayTime : Time.time-TimeOffset;
         readonly Dictionary<(int,int),float> offsets = new();
         readonly List<int> group = new();
 
@@ -18,10 +21,12 @@ namespace HR.Game
         }
 
         Light State(int node,int edge) => offsets.TryGetValue((node,edge),out float offset)
-            ? Phase(Time.time+offset) : Light.Green;
+            ? Phase(Clock+offset) : Light.Green;
 
         public void Begin(WorldData w)
         {
+            ReplayTime = -1;
+            TimeOffset = 0;
             Hub.Signals.Clear();
             Hub.SignalState = State;
             var claimed = new bool[w.nodes.Length];
@@ -89,4 +94,3 @@ namespace HR.Game
         }
     }
 }
-

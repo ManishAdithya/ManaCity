@@ -16,7 +16,7 @@ namespace HR.Game
             public Vector3 position;
             public Quaternion rotation;
             public Handling state;
-            public float throttle;
+            public float throttle, signalTime;
             public bool auto;
         }
         Frame[] tape;
@@ -34,6 +34,7 @@ namespace HR.Game
         {
             rider = Rider.Main;
             tape = new Frame[Mathf.RoundToInt(60/Time.fixedDeltaTime)];
+            Traffic.Main.AllocateTape(tape.Length);
             autoplay = Streets.Arg("-autoplay")!=null;
             folder = Streets.Arg("-shots");
             shots = !string.IsNullOrEmpty(folder);
@@ -120,7 +121,7 @@ namespace HR.Game
         }
 
         Frame Save() => new Frame { position=rider.transform.position, rotation=rider.transform.rotation,
-            state=rider.state, auto=rider.auto, throttle=rider.throttle };
+            state=rider.state, signalTime=Signals.Clock, auto=rider.auto, throttle=rider.throttle };
 
         void Restore(Frame frame)
         {
@@ -135,8 +136,10 @@ namespace HR.Game
         {
             playback = false;
             rider.controlled = autoplay;
+            Signals.TimeOffset = Time.time-resume.signalTime;
+            Signals.ReplayTime = -1;
             Restore(resume);
-            Traffic.Main.Restart();
+            Traffic.Main.Playback(-1);
         }
 
         void FixedUpdate()
@@ -145,7 +148,9 @@ namespace HR.Game
             if (playback)
             {
                 if (remaining==0) { StopReplay(); return; }
+                Signals.ReplayTime = tape[index].signalTime;
                 Restore(tape[index]);
+                Traffic.Main.Playback(index);
                 index = (index+1)%tape.Length;
                 remaining--;
                 return;
@@ -153,6 +158,7 @@ namespace HR.Game
             if (autoplay) Drive(Time.fixedDeltaTime);
             if (version!=rider.resets) { head = count = 0; version = rider.resets; }
             tape[head] = Save();
+            Traffic.Main.Record(head);
             head = (head+1)%tape.Length;
             count = Mathf.Min(tape.Length,count+1);
         }

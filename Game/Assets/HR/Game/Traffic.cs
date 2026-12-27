@@ -17,6 +17,41 @@ namespace HR.Game
         readonly Agent[] fleet = new Agent[70];
         Vector3 centre, rider, heading, riderHalf;
         int cursor;
+        struct Snapshot
+        {
+            public bool active;
+            public Vector3 position, direction;
+            public float speed;
+        }
+        Snapshot[] tape;
+        bool showingReplay;
+
+        internal void AllocateTape(int frames) => tape = new Snapshot[frames*fleet.Length];
+
+        internal void Record(int frame)
+        {
+            for (int i=0; i<fleet.Length; i++)
+            {
+                var a = fleet[i];
+                tape[frame*fleet.Length+i] = new Snapshot { active=a.active, position=a.p, direction=a.d, speed=a.speed };
+            }
+        }
+
+        internal void Playback(int frame)
+        {
+            showingReplay = frame>=0;
+            for (int i=0; i<fleet.Length; i++)
+            {
+                var a = fleet[i];
+                Snapshot shot = showingReplay ? tape[frame*fleet.Length+i] :
+                    new Snapshot { active=a.active, position=a.p, direction=a.d, speed=a.speed };
+                if (a.body.gameObject.activeSelf!=shot.active) a.body.gameObject.SetActive(shot.active);
+                if (!shot.active) continue;
+                a.body.position = shot.position;
+                a.body.rotation = Quaternion.LookRotation(shot.direction);
+                a.model.Animate(shot.speed,0,false,Time.fixedDeltaTime);
+            }
+        }
         float hornDelay;
 
         sealed class Agent
@@ -158,7 +193,7 @@ namespace HR.Game
 
         void FixedUpdate()
         {
-            if (!Hub.WorldReady()) return;
+            if (showingReplay || !Hub.WorldReady()) return;
             rider = Hub.Player.position;
             heading = Hub.Player.forward;
             riderHalf = Rider.Main.model.half;
@@ -310,4 +345,3 @@ namespace HR.Game
         }
     }
 }
-
