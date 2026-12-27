@@ -118,9 +118,9 @@ namespace HR.World
                     {
                         bool stripe = ((int)(s / 1.0f) & 1) == 0; var c = median ? (((int)(s / 2) & 1) == 0 ? C(214, 160, 26) : C(30, 30, 32)) : stripe ? C(206, 202, 190) : C(52, 52, 54); var up = Vector3.up * h; float top = .16f;
                         Vector3 a = L(lp), b = L(kerb), ra = lr * top, rb = r * top; var k = d.Far(Mat.Kerb);
-                        if (side < 0) { k.Panel(b, b + up, a + up, a, c); k.Panel(b + up, b + up + rb, a + up + ra, a + up, c); } else { k.Panel(a, a + up, b + up, b, c); k.Panel(a + up, a + up + ra, b + up + rb, b + up, c); }
-                        if (median) { k.Panel(b + rb, b + rb + up, a + ra + up, a + ra, c); d.solid.Panel(a, a + Vector3.up, b + Vector3.up, b, White); }
-                        else { var f = d.Far(Mat.Paver); Vector3 ow = lr * (walk - top), oz = r * (walk - top), y = up - Vector3.up * .005f; if (side < 0) f.Panel(b + rb + y, b + rb + oz + y, a + ra + ow + y, a + ra + y, White); else f.Panel(a + ra + y, a + ra + ow + y, b + rb + oz + y, b + rb + y, White); }
+                        if (side > 0) { k.Panel(b, b + up, a + up, a, c); k.Panel(b + up, b + up + rb, a + up + ra, a + up, c); } else { k.Panel(a, a + up, b + up, b, c); k.Panel(a + up, a + up + ra, b + up + rb, b + up, c); }
+                        if (median) { k.Panel(a + ra, a + ra + up, b + rb + up, b + rb, c); d.solid.Panel(a, a + Vector3.up, b + Vector3.up, b, White); d.solid.Panel(b, b + Vector3.up, a + Vector3.up, a, White); }
+                        else { var f = d.Far(Mat.Paver); Vector3 ow = lr * (walk - top), oz = r * (walk - top), y = up - Vector3.up * .005f; if (side > 0) f.Panel(b + rb + y, b + rb + oz + y, a + ra + ow + y, a + ra + y, White); else f.Panel(a + ra + y, a + ra + ow + y, b + rb + oz + y, b + rb + y, White); }
                     }
                     had = ok; lp = kerb; lr = r;
                 }
@@ -156,7 +156,7 @@ namespace HR.World
         void Stall(Vector3 p, Vector3 r, Vector3 dir)
         {
             if (!Free(p, 1.4f, .4f)) return; var q = L(p); var f = -r; var tarp = rng.Pick(new[] { C(36, 84, 160), C(200, 120, 30), C(40, 110, 70), C(170, 40, 36) }); var m = d.Near(Mat.Paint); d.Put(Prop.Cart, p, Yaw(f)); d.Put(Prop.Lpg, p + dir * 1.3f + r * .3f, 0); d.Put(Prop.Bottle, p + dir * 1.05f, 0); d.Put(Prop.Crate, p - dir * 1.4f, Yaw(dir));
-            foreach (int i in new[] { -1, 1 }) foreach (int j in new[] { -1, 1 }) d.Near(Mat.Metal).Box(q + dir * i * 1.5f + f * j * 1f, dir, f, .05f, j > 0 ? 2.15f : 2.5f, .05f, Grey);
+            foreach (int i in new[] { -1, 1 }) foreach (int j in new[] { -1, 1 }) { d.Near(Mat.Metal).Box(q + dir * i * 1.5f + f * j * 1f, dir, f, .05f, j > 0 ? 2.15f : 2.5f, .05f, Grey); d.posts.Add((p + dir * i * 1.1f + f * j * .55f, .5f, 2)); }
             Vector3 a = q + dir * -1.7f + f * 1.25f + Vector3.up * 2.1f, b = q + dir * 1.7f + f * 1.25f + Vector3.up * 2.1f, up = -f * 2.5f + Vector3.up * .42f; m.Panel(a, a + up, b + up, b, tarp); m.Panel(b, b + up, a + up, a, tarp); m.Panel(a - Vector3.up * .3f, a, b, b - Vector3.up * .3f, tarp); m.Panel(b - Vector3.up * .3f, b, a, a - Vector3.up * .3f, tarp);
         }
 

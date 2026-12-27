@@ -50,8 +50,25 @@ namespace HR.Game
             box = gameObject.AddComponent<BoxCollider>();
             models[0] = new Vehicle(transform,2,true);
             models[1] = new Vehicle(transform,0,true);
-            Switch(false);
+            Switch(Streets.Arg("-vehicle")=="auto");
             Warp(Hub.StartPosition,Hub.StartRotation);
+            script = Streets.Arg("-keys")?.Split(',');
+        }
+
+        // Scripted keys for automated checks, e.g. -keys W4,WD1.5,S2: letters held, then seconds.
+        string[] script;
+        float scriptTime;
+        bool Key(KeyCode k)
+        {
+            if (script==null) return Input.GetKey(k);
+            float t = scriptTime;
+            foreach (var part in script)
+            {
+                string held = part.TrimEnd('0','1','2','3','4','5','6','7','8','9','.');
+                t -= float.Parse(part.Substring(held.Length),System.Globalization.CultureInfo.InvariantCulture);
+                if (t<0) return held.Contains(k==KeyCode.Space ? "_" : k.ToString());
+            }
+            return false;
         }
 
         public void Switch(bool useAuto)
@@ -89,9 +106,26 @@ namespace HR.Game
             resets++;
         }
 
+        Lane safe;
+        Vector3 safeAt;
+        float nextSafe;
+        void RememberLane()
+        {
+            if (Time.time<nextSafe || state.speed<2) return;
+            nextSafe = Time.time+.4f;
+            var lane = Streets.Map.Nearest(transform.position);
+            if (lane.edge==null) return;
+            lane.Pose(out var p,out var d);
+            var off = transform.position-p;
+            if (Vector3.Dot(d,transform.forward)<.8f || Mathf.Abs(Vector3.Dot(off,RoadMath.Right(d)))>lane.edge.width) return;
+            safe = lane;
+            safeAt = transform.position;
+        }
+
         public void ResetLane()
         {
-            var lane = Streets.Map.Nearest(transform.position);
+            // go back to the lane last ridden, not whichever carriageway is closest to the wreck
+            var lane = safe.edge!=null && (safeAt-transform.position).sqrMagnitude<3600 ? safe : Streets.Map.Nearest(transform.position);
             float origin = lane.s;
             for (int i=0; i<17; i++)
             {
@@ -111,7 +145,7 @@ namespace HR.Game
 
         void Update()
         {
-            horn = !controlled && Time.timeScale > 0 && Input.GetKey(KeyCode.H);
+            horn = !controlled && Time.timeScale > 0 && Key(KeyCode.H);
             if (!controlled && Time.timeScale > 0)
             {
                 if (Input.GetKeyDown(KeyCode.V)) Switch(!auto);
@@ -127,15 +161,17 @@ namespace HR.Game
             CheckGround();
             if (controlled) return;
             float dt = Time.fixedDeltaTime;
-            throttle = Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow) ? 1 : 0;
-            float turn = (Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow) ? 1 : 0)
-                - (Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow) ? 1 : 0);
-            float front = Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.DownArrow) ? 1 : 0;
-            float rear = Input.GetKey(KeyCode.Space) ? 1 : 0;
+            throttle = Key(KeyCode.W) || Input.GetKey(KeyCode.UpArrow) ? 1 : 0;
+            float turn = (Key(KeyCode.D) || Input.GetKey(KeyCode.RightArrow) ? 1 : 0)
+                - (Key(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow) ? 1 : 0);
+            float front = Key(KeyCode.S) || Input.GetKey(KeyCode.DownArrow) ? 1 : 0;
+            float rear = Key(KeyCode.Space) ? 1 : 0;
+            scriptTime += dt;
             state.Step(throttle,turn,front,rear,auto,Hub.Wetness,dt);
             transform.rotation = Quaternion.Euler(0,state.yaw,0);
             Move(transform.forward*state.speed*dt,dt);
             Animate(dt);
+            RememberLane();
         }
 
         public void Animate(float dt)

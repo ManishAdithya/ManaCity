@@ -29,7 +29,8 @@ namespace HR.Game
             rider = Rider.Main;
             nav = new Navigation(w);
             automation = Streets.Arg("-autoplay")!=null || Streets.Arg("-shots")!=null || Streets.Arg("-perf")!=null;
-            if (automation || Streets.Arg("-start")!=null) StartRide(false);
+            if (Streets.Arg("-menu")!=null) Show(ScreenMode.Start);
+            else if (automation || Streets.Arg("-start")!=null) StartRide(Streets.Arg("-rush")!=null);
             else Show(ScreenMode.Start);
         }
 
@@ -63,7 +64,7 @@ namespace HR.Game
                 }
                 map.starts[goal].Pose(out destination,out _);
                 distance = nav.distance;
-                remaining = 45+distance/8;
+                remaining = 40+distance/10;
             }
             Show(ScreenMode.Playing);
         }

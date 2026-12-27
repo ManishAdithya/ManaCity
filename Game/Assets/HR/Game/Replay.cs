@@ -22,7 +22,7 @@ namespace HR.Game
         Frame[] tape;
         Frame resume;
         Rider rider;
-        bool playback, autoplay, perf, shots, done;
+        bool playback, menu, autoplay, perf, shots, done;
         int head, count, remaining, index, version, photo, routeIndex;
         string folder;
         float seconds, elapsed, nextShot = 4, progress;
@@ -38,7 +38,8 @@ namespace HR.Game
             rider = Rider.Main;
             tape = new Frame[Mathf.RoundToInt(60/Time.fixedDeltaTime)];
             Traffic.Main.AllocateTape(tape.Length);
-            autoplay = Streets.Arg("-autoplay")!=null;
+            menu = Streets.Arg("-menu")!=null;
+            autoplay = Streets.Arg("-autoplay")!=null && Streets.Arg("-keys")==null && !menu;
             folder = Streets.Arg("-shots");
             shots = !string.IsNullOrEmpty(folder);
             perf = Streets.Arg("-perf")!=null;
@@ -197,7 +198,7 @@ namespace HR.Game
         void Update()
         {
             if (Input.GetKeyDown(KeyCode.F10)) RiderView.Cinematic = !RiderView.Cinematic;
-            if (Ride.Main.screen!=ScreenMode.Playing)
+            if (Ride.Main.screen!=ScreenMode.Playing && !menu)
             {
                 if (playback) StopReplay();
                 return;
@@ -234,7 +235,7 @@ namespace HR.Game
             yield return endOfFrame;
             if (snap)
             {
-                Debug.Log("HR SHOT "+(photo+1)+" "+Traffic.Main.Census());
+                Debug.Log($"HR SHOT {photo+1} {Traffic.Main.Census()} at {rider.transform.position:F0} speed {rider.state.speed:F1} crashes {rider.crashes} resets {rider.resets} score {Ride.Main.score}");
                 var image = ScreenCapture.CaptureScreenshotAsTexture();
                 File.WriteAllBytes(Path.Combine(folder,$"ride-{++photo:000}.png"),image.EncodeToPNG());
                 Destroy(image);

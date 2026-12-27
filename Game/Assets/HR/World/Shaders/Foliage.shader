@@ -32,7 +32,7 @@ Shader "HR/Foliage"
             half4 frag(HV i) : SV_Target
             {
                 half4 t = SAMPLE_TEXTURE2D(_Albedo, sampler_Albedo, i.uv.xy); clip(t.a - _Cut); half3 N = normalize(i.n); float vary = h21(floor(i.uv1.xz)); half3 a = t.rgb * _Tint.rgb * lerp(.8, 1.15, vary) * lerp(half3(1.1, 1, .8), 1, frac(vary * 7));
-                half4 c = HRLit(i, N, a, .28, lerp(.45, 1, i.col.r), 0, 0); Light L = GetMainLight(TransformWorldToShadowCoord(i.ws)); float3 V = GetWorldSpaceNormalizeViewDir(i.ws); float back = pow(saturate(dot(V, -L.direction)), 3) + .25 * saturate(-dot(N, L.direction)); c.rgb += a * half3(1.0, 1.15, .45) * L.color * L.shadowAttenuation * back * .5 * exp(-length(i.ws - _WorldSpaceCameraPos) * .01); return c;
+                half4 c = HRLit(i, N, a, .06, lerp(.4, .9, i.col.r), 0, 0); Light L = GetMainLight(TransformWorldToShadowCoord(i.ws)); float3 V = GetWorldSpaceNormalizeViewDir(i.ws); float back = pow(saturate(dot(V, -L.direction)), 3) + .25 * saturate(-dot(N, L.direction)); c.rgb += a * half3(1.0, 1.15, .45) * L.color * L.shadowAttenuation * back * .5 * exp(-length(i.ws - _WorldSpaceCameraPos) * .01); return c;
             }
             ENDHLSL
         }
