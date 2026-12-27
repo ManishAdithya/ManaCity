@@ -36,7 +36,9 @@ namespace HR.Game
         readonly Vehicle[] models = new Vehicle[2];
         BoxCollider box;
         GameObject ground;
-        float lastImpact = -1, trapped;
+        float lastImpact = -1, trapped, nextGroundCheck;
+        Vector3 lastGroundCheck;
+        readonly RaycastHit[] groundHits = new RaycastHit[8];
         const int Mask = (1<<Layers.Static) | (1<<Layers.Traffic);
         readonly Collider[] overlaps = new Collider[16];
 
@@ -72,8 +74,21 @@ namespace HR.Game
         public void ResetLane()
         {
             var lane = Streets.Map.Nearest(transform.position);
-            lane.Pose(out var p,out var dir);
-            Warp(p,Quaternion.LookRotation(dir));
+            float origin = lane.s;
+            for (int i=0; i<17; i++)
+            {
+                lane.s = Mathf.Clamp(origin+(i%2==0 ? 1 : -1)*((i+1)/2)*3,lane.Start,lane.Stop);
+                for (lane.lane=0; lane.lane<lane.edge.lanes; lane.lane++)
+                {
+                    lane.Pose(out var p,out var dir);
+                    var q = Quaternion.LookRotation(dir);
+                    if (Physics.CheckBox(p+box.center,box.size*.5f+Vector3.one*.05f,q,Mask,QueryTriggerInteraction.Ignore)) continue;
+                    Warp(p,q);
+                    return;
+                }
+            }
+            Warp(Hub.StartPosition,Hub.StartRotation);
+            Traffic.Main.Restart();
         }
 
         void Update()
@@ -153,8 +168,16 @@ namespace HR.Game
 
         void CheckGround()
         {
-            if (ground) ground.SetActive(false);
-            if (Physics.Raycast(transform.position+Vector3.up*2,Vector3.down,4,1<<Layers.Ground)) return;
+            if (Time.time<nextGroundCheck && (transform.position-lastGroundCheck).sqrMagnitude<100) return;
+            nextGroundCheck = Time.time+.25f;
+            lastGroundCheck = transform.position;
+            int hits = Physics.RaycastNonAlloc(transform.position+Vector3.up*2,Vector3.down,groundHits,4,1<<Layers.Ground,QueryTriggerInteraction.Ignore);
+            for (int i=0; i<hits; i++)
+            {
+                if (groundHits[i].collider.gameObject==ground) continue;
+                if (ground) ground.SetActive(false);
+                return;
+            }
             if (!ground)
             {
                 ground = new GameObject("Temporary ground") { layer=Layers.Ground };

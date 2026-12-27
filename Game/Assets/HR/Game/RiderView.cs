@@ -60,9 +60,11 @@ namespace HR.Game
             if (!rear.enabled) return;
             if (!feed)
             {
+                var shader = Shader.Find("Universal Render Pipeline/Unlit");
+                if (!shader) { rear.enabled = false; return; }
                 feed = new RenderTexture(384,160,16);
                 rear.targetTexture = feed;
-                mirror = new Material(Shader.Find("Universal Render Pipeline/Unlit"));
+                mirror = new Material(shader);
                 mirror.mainTexture = feed;
                 mirror.mainTextureScale = new Vector2(-1,1);
                 mirror.mainTextureOffset = Vector2.right;

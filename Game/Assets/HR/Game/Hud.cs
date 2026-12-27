@@ -31,7 +31,7 @@ namespace HR.Game
             ride = Ride.Main;
             font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             if (!EventSystem.current) new GameObject("Input",typeof(EventSystem),typeof(StandaloneInputModule));
-            var canvas = new GameObject("Rider HUD",typeof(Canvas),typeof(CanvasScaler),typeof(GraphicRaycaster));
+            var canvas = new GameObject("Rider HUD",typeof(RectTransform),typeof(Canvas),typeof(CanvasScaler),typeof(GraphicRaycaster));
             canvas.transform.SetParent(transform,false);
             canvas.GetComponent<Canvas>().renderMode = RenderMode.ScreenSpaceOverlay;
             var scaler = canvas.GetComponent<CanvasScaler>();
@@ -103,7 +103,7 @@ namespace HR.Game
         static void Highlight(Button b,bool selected)
         {
             b.image.color = selected ? Gold : Slate;
-            b.GetComponentInChildren<Text>().color = selected ? Ink : Color.white;
+            b.GetComponentInChildren<Text>().color = selected ? (Color)Ink : Color.white;
         }
 
         void ChangeQuality()
@@ -196,7 +196,7 @@ namespace HR.Game
             var button = rect.gameObject.AddComponent<Button>();
             button.targetGraphic = rect.GetComponent<Image>();
             button.onClick.AddListener(click);
-            Label(rect,caption,0,0,w,h,20,accent ? Ink : Color.white);
+            Label(rect,caption,0,0,w,h,20,accent ? (Color)Ink : Color.white);
             return button;
         }
     }
