@@ -144,6 +144,29 @@ namespace HR.Game
         }
 
         readonly HashSet<RoadEdge> pool = new();
+        /// The lane somebody at p is riding on. Judged from the edge of each carriageway, not its middle, and where two roads
+        /// run into each other the one that agrees with the heading wins, so a side road joining a highway is not mistaken for it.
+        public Lane Under(Vector3 p, Vector3 heading)
+        {
+            Lane best = default;
+            float cost = float.PositiveInfinity;
+            Nearby(p,60,pool);
+            foreach (var e in pool)
+                for (int k = 1; k < e.line.Length; k++)
+                {
+                    Vector3 a = e.line[k-1], dir = (e.line[k]-a).normalized;
+                    float t = Mathf.Clamp(Vector3.Dot(p-a,dir),0,e.dist[k]-e.dist[k-1]);
+                    float middle = (p-a-dir*t).magnitude, outside = Mathf.Max(0,middle-e.width*.5f);
+                    bool f = e.oneway || Vector3.Dot(p-a,RoadMath.Right(dir)) <= 0;
+                    float score = outside*outside + middle*.01f + (Vector3.Dot(f ? dir : -dir,heading) < 0 ? 1 : 0);
+                    if (score >= cost) continue;
+                    cost = score;
+                    float s = e.dist[k-1]+t;
+                    best = new Lane { edge=e, forward=f, s=f?s:e.length-s, lane=e.lanes/2 };
+                }
+            return best.edge != null ? best : Nearest(p);
+        }
+
         public Lane Nearest(Vector3 p, bool start = false, bool highway = false)
         {
             Lane best = default;

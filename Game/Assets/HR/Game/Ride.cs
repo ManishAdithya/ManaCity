@@ -106,7 +106,7 @@ namespace HR.Game
                 bool found = false;
                 var pair = requested.Split(',');
                 if (pair.Length==2 && float.TryParse(pair[0],out float gx) && float.TryParse(pair[1],out float gz))
-                    found = Navigate(map.Nearest(new Vector3(gx,0,gz)),"Marked point");
+                    found = Navigate(map.Nearest(new Vector3(gx,0,gz)),map.Neighbourhood(new Vector3(gx,0,gz)));
                 for (int i=0; i<map.names.Length && !found; i++)
                     if (string.Equals(requested,map.names[i],System.StringComparison.OrdinalIgnoreCase))
                         found = Navigate(map.starts[i],map.names[i]);
@@ -140,12 +140,14 @@ namespace HR.Game
             }
             if (Time.time>=nextCheck)
             {
-                lane = map.Nearest(p);
+                lane = map.Under(p,rider.transform.forward);
                 nextCheck = Time.time+.25f;
                 string street = Streets.Street(map.world,lane.edge), area = map.Neighbourhood(p);
                 location = street.Length==0 ? area : area.Length==0 ? street : street+"  /  "+area;
                 lane.Pose(out _,out var dir);
+                bool was = wrong;
                 wrong = Vector3.Dot(dir,rider.transform.forward)<-.45f && Hub.PlayerSpeed>2;
+                if (wrong && !was) Debug.Log($"HR WRONG SIDE at {p:F0} on {lane.edge.index} {location}");
                 if (guiding && Time.time>=nextRoute && (p-routedFrom).sqrMagnitude>16)
                 {
                     routedFrom = p;

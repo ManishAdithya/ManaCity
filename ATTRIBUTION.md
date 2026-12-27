@@ -2,4 +2,26 @@
 - Map data © OpenStreetMap contributors, available under the Open Database License 1.0 (https://www.openstreetmap.org/copyright). `Game/Assets/StreamingAssets/World` is a derived database under the same licence.
 - Materials, skies, and street props from Poly Haven (https://polyhaven.com), CC0. Exact asset ids are listed in `tools/fetch-assets.mjs`.
 - People from the Microsoft Rocketbox Avatar Library (https://github.com/microsoft/Microsoft-Rocketbox), MIT License, Copyright (c) Microsoft Corporation. Re-posed, re-toned and decimated by `art/blender/people.py`.
-- Vehicles, trees, utility poles, lamps, signs and all code are original to this project. Shop names on signs are invented.
+- The auto-rickshaws, city bus, truck, bus shelter, traffic signals, carts and all code are original to this project. Trees are built here from photographed Poly Haven twigs.
+- Shop names on signs are invented. A few public places (for example Suchitra Bus Stop, RUSSH, Cinepolis TNR North City, Reliance Trends) are named in plain lettering at their mapped position. Those names belong to their owners, no logos are used, and none of them endorses this project.
+
+## Models under Creative Commons Attribution 4.0
+Licence: https://creativecommons.org/licenses/by/4.0/. All were cut apart, simplified, recoloured and rebuilt for the game by the scripts in `art/blender`. Badges the scripts recognise were removed, but others may remain. The same list is in `art/licensed.json`.
+
+| Used for | Model | Author |
+|---|---|---|
+| Water tank | [Overhead Water tank](https://sketchfab.com/3d-models/overhead-water-tank-1745c92e50b441c6bf6588e11cdba538) | [Pixel_Monster](https://sketchfab.com/ar.jethin) |
+| Rider's hands | [Male Hand](https://sketchfab.com/3d-models/male-hand-26b30d91fa114254a8defeca49042434) | [Lassi Kaukonen](https://sketchfab.com/thesidekick) |
+| SUV | [Indian car scorpio 3d model for free](https://sketchfab.com/3d-models/indian-car-scorpio-3d-model-for-free-4905188a9985423db9c9b67ec97a7c29) | [Gouravsuthar](https://sketchfab.com/Gouravsuthar) |
+| Van | [Suzuki Carry Minivan](https://sketchfab.com/3d-models/suzuki-carry-minivan-5c0007c0c6ed4d298b8c80646efa09d2) | [ProPolyModels](https://sketchfab.com/ProPolyModels) |
+| Second SUV | [2015 Hyundai Tucson](https://sketchfab.com/3d-models/2015-hyundai-tucson-7674a3bd168a451daf73fc0a33d39589) | [razor24](https://sketchfab.com/razor24) |
+| Classic motorcycle | [Honda CB400F](https://sketchfab.com/3d-models/honda-cb400f-9b7e13eb4cf64ba7892db88a179f591d) | [james_phan](https://sketchfab.com/james_phan) |
+| Motorcycle | [Pulsar 135 Ls 2](https://sketchfab.com/3d-models/pulsar-135-ls-2-accbf2048c9344718791588b70d2ebf8) | [e-restrepo1114](https://sketchfab.com/EmanuelRestrepoVelez) |
+| Pickup | [suzuki carry 2019](https://sketchfab.com/3d-models/suzuki-carry-2019-b0b1956002d04f06ad972151ef82a13c) | [Designuel](https://sketchfab.com/Designuel) |
+| Scooter | [VESPA](https://sketchfab.com/3d-models/vespa-bf3699774a564ecb9671146281859b41) | [Stéphane Agullo](https://sketchfab.com/sa3d) |
+| Cow | [Cow frame test](https://sketchfab.com/3d-models/cow-frame-test-c5782e43dcf442718a25b49bed00f582) | [Nyilonelycompany](https://sketchfab.com/Nyilonelycompany) |
+| Player motorcycle, 125 cc motorcycle | [125cc Naked Motorcycle](https://sketchfab.com/3d-models/125cc-naked-motorcycle-c8c2a4c00c464c99969b1fc7503b14d2) | [drydoctoregg](https://sketchfab.com/drydoctoregg) |
+| Sedan | [Suzuki Esteem 1998](https://sketchfab.com/3d-models/suzuki-esteem-1998-d0ef65285179484191b75602d67804a1) | [Artem P](https://sketchfab.com/temp0.crazy) |
+| Small bus | [Bus PAZ](https://sketchfab.com/3d-models/bus-paz-e36f7c642f344eaa849db4c0312ef7e2) | [slavashatrovoy](https://sketchfab.com/slavashatrovoy) |
+| Hatchback | [Maruti suzuki wagon r](https://sketchfab.com/3d-models/maruti-suzuki-wagon-r-e6a63979813c4ee8953a740f05aa3d9e) | [Gouravsuthar](https://sketchfab.com/Gouravsuthar) |
+| Scooter | [TVS Jupiter Grande Scooter](https://sketchfab.com/3d-models/tvs-jupiter-grande-scooter-ec06d06938f24660bb244712ac82f1ad) | [Shyam Barange](https://sketchfab.com/shyam11) |

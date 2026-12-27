@@ -17,7 +17,7 @@ def bus():
     """City ordinary bus: red body, cream window band and roof, dark sliding windows, two kerbside doors."""
     L, W, H = 10.6, 2.5, 3.08; b = _shell('bus_cream', L, W, .36, H, .2, .34); p = [b]; side = lambda c, n: abs(n.x) > .6
     paint_region(b, 'bus_red', (None, None, .5), (None, None, 1.30)); paint_region(b, 'bus_red', (None, None, 2.50), (None, None, 2.66)); paint_region(b, 'steel', (None, None, 1.30), (None, None, 1.335)); paint_region(b, 'bus_cream', (None, None, .84), (None, None, .90)); paint_region(b, 'black', (None, None, None), (None, None, .5))
-    paint_region(b, 'black', (None, -L / 2 + .42, 1.42), (None, 4.95, 2.42), side); ys = [3.55 - 1.18 * k for k in range(8)]
+    paint_region(b, 'black', (None, -L / 2 + .42, 1.42), (None, 4.95, 2.42), side); ys = [3.55 - 1.18 * k for k in range(7)]
     for y in ys + [4.95]: w = 1.10 if y < 4 else .85; p += both(node('win', [box('tint', (.012, w * .52, .92), (W / 2 + .004, y - w * .26, 1.92), .004), box('tint', (.010, w * .50, .92), (W / 2 + .010, y - w * .74, 1.92), .004), box('alloy', (.02, .022, .95), (W / 2 + .012, y - w * .5, 1.92), .004), box('alloy', (.02, w, .022), (W / 2 + .010, y - w / 2, 2.385), .004), box('alloy', (.02, w, .022), (W / 2 + .010, y - w / 2, 1.455), .004)]))
     for z in (1.60, 1.76): p += both(tube('steel', [(W / 2 + .035, 3.5, z), (W / 2 + .035, -4.75, z)], .009, sub=1, seg=6))
     for y in (3.95, -3.6): # doors: folding leaves with glass, a step and grab rails

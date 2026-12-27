@@ -1,8 +1,8 @@
-# Hyderabad Rush | North Edition
+# Mana City, 6 PM
 
 ## Checklist
 - [x] V1 Suchitra: ride, collisions, traffic, wet-road visuals, desktop build. Tagged `v1`; checked with scripted rides from all 8 starts.
-- [ ] V1.1 "Mana City, 6 PM": realism and gameplay polish, same map. Build in `Builds/V1.1`; `Builds/HyderabadRush` is V1 and must not change (checksums in `Builds/V1.sha256`). Baseline, V1 at 1920x1080 for 40 s of autoplay: 65-68 fps average, 28-44 fps 1% low. Stop here for review.
+- [x] V1.1 "Mana City, 6 PM": realism and gameplay polish, same map. Tagged `v1.1.0`, build in `Builds/V1.1`. `Builds/HyderabadRush` is V1 and must not change (checksums in `Builds/V1.sha256`). Results and limits are in the README. Waiting for review before V2.
 - [ ] V2 Connected districts: streaming, navigation, start selector, minimap. Tag `v2`.
 - [ ] V3 Every mapped footprint, landmarks, replay route, measured frame rate, README. Tag `v3`.
 

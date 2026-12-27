@@ -40,6 +40,18 @@ namespace HR.Game
             {
                 rider.CheckEscape();
                 Ride.Main.CheckScoring();
+                int judged = 0, right = 0;
+                foreach (var start in Streets.Map.starts)
+                {
+                    start.Pose(out var at,out var along);
+                    foreach (int way in new[] { 1, -1 })
+                    {
+                        judged++;
+                        Streets.Map.Under(at,along*way).Pose(out _,out var road);
+                        if (Vector3.Dot(road,along*way)<-.45f == (way<0)) right++;
+                    }
+                }
+                Debug.Log($"HR CHECK wrong side {(right==judged ? "PASS" : "FAIL")} {right} of {judged}");
                 StartCoroutine(CheckMirrors());
             }
             if (Streets.Arg("-checkTraffic")!=null) Time.timeScale = 6;

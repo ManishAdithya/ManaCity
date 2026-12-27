@@ -1,8 +1,10 @@
 // Downloads the CC0 (Poly Haven) and MIT (Microsoft Rocketbox) source assets into art/source. Skips files already present.
-// Usage: node tools/fetch-assets.mjs [textures|hdris|models|people ...]
+// Usage: node tools/fetch-assets.mjs [textures|hdris|models|people|licensed ...]
+// 'licensed' (CC-BY models, art/licensed.json) comes from the Objaverse copy of Sketchfab and is only needed to rebuild vehicles.
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
+import { gunzipSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 const SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../art/source');
 const H = { 'User-Agent': 'asset-fetch-script/1.0' };
@@ -38,6 +40,11 @@ if (want.includes('people')) for (const p of PEOPLE) jobs.push(async () => {
   await get(base + `Export/${p.id}.fbx`, path.join(dir, p.id + '.fbx'));
   for (const t of p.textures) { const jpg = path.join(dir, t.replace('.tga', t.includes('opacity') ? '.png' : '.jpg')); if (fs.existsSync(jpg)) continue; const tga = path.join(dir, t); await get(base + 'Textures/' + t, tga); execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', tga, '-vf', 'scale=1024:-1', '-q:v', '3', jpg]); fs.unlinkSync(tga); }
 });
+if (want.includes('licensed')) {
+  const base = 'https://huggingface.co/datasets/allenai/objaverse/resolve/main/', r = await fetch(base + 'object-paths.json.gz', { headers: H, signal: AbortSignal.timeout(300000) });
+  const paths = JSON.parse(gunzipSync(Buffer.from(await r.arrayBuffer())));
+  for (const m of JSON.parse(fs.readFileSync(path.join(SRC, '../licensed.json')))) jobs.push(async () => get(base + paths[m.uid], path.join(SRC, 'licensed', m.id + '.glb')));
+}
 let next = 0, failed = 0;
 await Promise.all(Array.from({ length: 5 }, async () => { while (next < jobs.length) { const j = jobs[next++]; try { await j(); } catch (e) { failed++; console.log('FAILED', e.message); } } }));
 console.log(`done: ${jobs.length - failed}/${jobs.length}`); process.exit(failed ? 1 : 0);

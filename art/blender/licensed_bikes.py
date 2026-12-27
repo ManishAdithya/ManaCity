@@ -5,7 +5,7 @@ import licensed
 def _group(root, name, faces, pivot, parent=None):
     o = split(root, faces, name); return node(name, [o], pivot, parent or root)
 
-# ------------------------------------------------------------------ commuter motorcycle ("125cc Naked Motorcycle", Peter Tilley)
+# ------------------------------------------------------------------ commuter motorcycle ("125cc Naked Motorcycle", drydoctoregg)
 K = 1.283e-4 * 1.05
 WHEEL_F = {12, 13, 14, 15, 16, 21, 95}; FORK = WHEEL_F | {17, 18, 19, 20, 66, 67, 68, 149, 38}; WHEEL_R = {7, 8, 9, 10, 11}
 BARS = {102, 97, 96, 100, 99, 98, 86, 87, 69, 70, 71}; STEER = FORK | BARS | {150, 84, 146, 72, 73, 145, 148, 147, 144, 123, 1, 101, 64, 65, 104, 103, 40, 41, 89, 88}
