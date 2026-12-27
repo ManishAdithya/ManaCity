@@ -5,7 +5,12 @@ namespace HR.World
     /// Everything the world renderer needs, filled in by Editor/ProjectSetup and loaded from Resources.
     public class Library : ScriptableObject
     {
-        public Material[] materials; public GameObject[] props; public Material sky; public Material signalPole; public Texture boards; public Cubemap reflection; public Vector3 sunDirection = new Vector3(.5f, -.4f, .6f);
+        public Material[] materials; public GameObject[] props, far1, far2; public Material sky; public Material signalPole; public Texture boards; public Cubemap reflection; public Vector3 sunDirection = new Vector3(.5f, -.4f, .6f);
+        /// Same order as the Mat and Prop lists in TileBuilder.
+        public static readonly string[] MaterialNames = { "Road", "Ground", "Paver", "Kerb", "Concrete", "Facade", "Roof", "Shutter", "Metal", "Paint", "Sign", "Water", "Grass", "Cable", "Tank", "Yard", "Block", "Iron", "Place", "Contact" };
+        public static readonly string[] PropNames = { "tree_rain", "tree_neem", "tree_ficus", "tree_gulmohar", "tree_young", "palm", "shrub", "weed", "pole", "lamp", "parked_scooter", "parked_motorcycle", "coveredcar", "cart", "crate", "crateb", "trash", "cement", "box", "bench", "tyre", "lpg", "bottle", "utilitybox", "powerbox", "bin",
+            "parked_scooter_b", "parked_motorcycle_b", "parked_motorcycle_c", "parked_auto", "parked_hatchback", "parked_hatchback_b", "parked_sedan", "parked_suv_b", "parked_truck_b", "thela_fruit", "thela_food", "chair", "watertank", "aircon", "cow", "shelter" };
+        public GameObject signal, signalArm;
         static Library one; public static Library Get => one ? one : one = Resources.Load<Library>("World/Library");
     }
 }

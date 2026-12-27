@@ -12,6 +12,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: foliage
+    second: {fileID: 2100000, guid: e8d4cda5b890d7a44bdc8ffac8092f82, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: leaves
     second: {fileID: 2100000, guid: 2446ed2dc706530479c69262ac2b4f92, type: 2}
   materials:
@@ -116,6 +121,6 @@ ModelImporter:
   importBlendShapeDeformPercent: 1
   remapMaterialsIfMaterialImportModeIsNone: 0
   additionalBone: 0
-  userData: hr4 53052
+  userData: hr4 99516
   assetBundleName: 
   assetBundleVariant: 

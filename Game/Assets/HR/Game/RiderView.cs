@@ -29,6 +29,7 @@ namespace HR.Game
             rear.fieldOfView = 44;
             rear.farClipPlane = 95;
             var extra = rear.GetUniversalAdditionalCameraData();
+            extra.SetRenderer(1);
             extra.renderShadows = false;
             extra.requiresColorTexture = false;
             extra.requiresDepthTexture = false;

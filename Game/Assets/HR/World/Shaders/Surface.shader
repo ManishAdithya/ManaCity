@@ -1,14 +1,14 @@
 Shader "HR/Surface"
 {
-    Properties { _Albedo("Albedo",2D)="white"{} [NoScaleOffset]_Normal("Normal",2D)="bump"{} [NoScaleOffset]_Mask("AO Rough Metal",2D)="white"{} _Tile("Tiles per metre",Float)=.3 _Bump("Bump",Float)=1 _Gloss("Smoothness scale",Float)=1 _WetAmount("Wet",Range(0,1))=0 _Mode("0 uv 1 world",Float)=0 }
+    Properties { _Albedo("Albedo",2D)="white"{} [NoScaleOffset]_Normal("Normal",2D)="bump"{} [NoScaleOffset]_Mask("AO Rough Metal",2D)="white"{} _Tile("Tiles per metre",Float)=.3 _Bump("Bump",Float)=1 _Gloss("Smoothness scale",Float)=1 _WetAmount("Wet",Range(0,1))=0 _Mode("0 uv 1 world",Float)=0 [NoScaleOffset]_Second("Second",2D)="white"{} [NoScaleOffset]_SecondN("Second normal",2D)="bump"{} _Mix("Mix second",Float)=0 }
     SubShader
     {
         Tags { "RenderPipeline"="UniversalPipeline" "RenderType"="Opaque" "Queue"="Geometry" }
         Cull Back
         HLSLINCLUDE
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
-        TEXTURE2D(_Albedo); SAMPLER(sampler_Albedo); TEXTURE2D(_Normal); TEXTURE2D(_Mask);
-        CBUFFER_START(UnityPerMaterial) float4 _Albedo_ST; float _Tile, _Bump, _Gloss, _WetAmount, _Mode; CBUFFER_END
+        TEXTURE2D(_Albedo); SAMPLER(sampler_Albedo); TEXTURE2D(_Normal); TEXTURE2D(_Mask); TEXTURE2D(_Second); TEXTURE2D(_SecondN);
+        CBUFFER_START(UnityPerMaterial) float4 _Albedo_ST; float _Tile, _Bump, _Gloss, _WetAmount, _Mode, _Mix; CBUFFER_END
         ENDHLSL
         Pass
         {
@@ -28,6 +28,10 @@ Shader "HR/Surface"
                 float2 uv = (_Mode > .5 ? i.ws.xz : i.uv.xy) * _Tile; half3 a = SAMPLE_TEXTURE2D(_Albedo, sampler_Albedo, uv).rgb; half3 m = SAMPLE_TEXTURE2D(_Mask, sampler_Albedo, uv).rgb;
                 half3 ts = UnpackNormalScale(SAMPLE_TEXTURE2D(_Normal, sampler_Albedo, uv), _Bump); float3 N = normalize(i.n);
                 float big = fbm(i.ws.xz * .11 + i.ws.y * .07), fine = fbm(i.ws.xz * .9 + i.ws.y);
+                if (_Mix > .5)
+                {   // bare plots: red earth, trodden mud and dry scrub in patches
+                    float2 v = i.ws.xz * .31; half3 b = SAMPLE_TEXTURE2D(_Second, sampler_Albedo, v).rgb; float k = smoothstep(.40, .60, fbm(i.ws.xz * .13 + 40) + (b.r - .4) * .5); a = lerp(a, b * half3(1.05, .92, .82), k); ts = normalize(lerp(ts, UnpackNormalScale(SAMPLE_TEXTURE2D(_SecondN, sampler_Albedo, v), 1.2), k)); float g = smoothstep(.56, .74, fbm(i.ws.xz * .21 + 9) + vnoise(i.ws.xz * 7) * .16); a = lerp(a, half3(.17, .17, .07) * lerp(.5, 1.5, vnoise(i.ws.xz * 23)), g * .65);
+                }
                 a *= i.col.rgb * lerp(.78, 1.16, big) * lerp(.9, 1.08, fine);
                 float up = saturate(N.y); float wet = _WetAmount * _HRWet * up; a *= lerp(1, .55, wet); half sm = saturate((1 - m.g) * _Gloss); sm = lerp(sm, .72, wet * smoothstep(.35, .7, big));
                 if (_Mode < .5) { float3 q = float3(i.ws.x + i.ws.z, i.ws.y, 0); a *= lerp(.62, 1, saturate(i.ws.y * .8 + fine * .5)) * lerp(1, .8, (1 - up) * smoothstep(.45, .8, vnoise(q.xy * float2(2.2, .13)))); }

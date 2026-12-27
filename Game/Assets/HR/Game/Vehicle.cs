@@ -73,8 +73,34 @@ namespace HR.Game
                 }
             if (player) arms = ArmRig.Load(id,root,steer);
             else Dress(id);
+            Ground(parent);
             foreach (var c in root.GetComponentsInChildren<Collider>(true)) c.enabled = false;
             foreach (var t in root.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = player ? Layers.Player : Layers.Traffic;
+        }
+
+        static Mesh pad;
+        static Material contact;
+        /// Soft darkening on the road underneath.
+        void Ground(Transform parent)
+        {
+            contact ??= Resources.Load<Material>("World/contact");
+            if (!contact) return;
+            if (!pad)
+            {
+                pad = new Mesh { name="contact" };
+                pad.SetVertices(new[] { new Vector3(-1,0,-1), new Vector3(-1,0,1), new Vector3(1,0,1), new Vector3(1,0,-1) });
+                pad.SetUVs(0,new[] { new Vector2(0,0), new Vector2(0,1), new Vector2(1,1), new Vector2(1,0) });
+                pad.SetTriangles(new[] { 0,1,2,0,2,3 },0);
+            }
+            var g = new GameObject("contact") { layer = player ? Layers.Player : Layers.Traffic };
+            g.transform.SetParent(parent,false);
+            g.transform.localPosition = Vector3.up*.045f;
+            bool narrow = half.x<.5f;
+            g.transform.localScale = new Vector3(half.x*(narrow ? 1.0f : 1.18f),1,half.z*1.1f);
+            g.AddComponent<MeshFilter>().sharedMesh = pad;
+            var r = g.AddComponent<MeshRenderer>();
+            r.sharedMaterial = contact;
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         }
 
         static T Pick<T>(T[] from, int n) => from[(n%from.Length+from.Length)%from.Length];

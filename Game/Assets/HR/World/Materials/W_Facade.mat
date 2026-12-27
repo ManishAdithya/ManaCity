@@ -35,6 +35,14 @@ Material:
         m_Texture: {fileID: 2800000, guid: 54137c4fdecf97340ac08c1f5973b6d2, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
+    - _Second:
+        m_Texture: {fileID: 2800000, guid: e3fb20276810857498d8cf6bc258beab, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Stone:
+        m_Texture: {fileID: 2800000, guid: de74b8e0ac5775a4d8231bbb84a65b33, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
     - _Bump: 0.7

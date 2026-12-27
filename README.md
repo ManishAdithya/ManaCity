@@ -1,7 +1,7 @@
 # Hyderabad Rush | North Edition
 A first-person riding game on the real street map of North Hyderabad: Suchitra, Kompally, Pet Basheerabad, Alwal, Bolarum, Bowenpally, Jeedimetla and Quthbullapur.
 
-![Suchitra Junction after rain](docs/screenshots/suchitra-wet-road.jpg)
+![Suchitra Circle after rain](docs/screenshots/suchitra-wet-road.jpg)
 
 ## Play
 Run `Builds/HyderabadRush/HyderabadRush.exe` (Windows, DirectX 11). Choose a start, then **Free Roam** or **Rush Hour**.
@@ -28,7 +28,7 @@ Needs Unity 6000.3.31f1; Blender 5.3 only to change models. The generated map an
 `-start "Alwal"`, `-vehicle auto`, `-rush` and `-keys W4,WD1,S2` (scripted keys and seconds) also work on the game itself.
 
 ## How it works
-- **Map.** `tools/fetch-osm.sh` caches OpenStreetMap; `tools/extract.mjs` turns it into a road graph and 256 m building tiles in metres around Suchitra Junction.
+- **Map.** `tools/fetch-osm.sh` caches OpenStreetMap; `tools/extract.mjs` turns it into a road graph and 256 m building tiles in metres around Suchitra Circle.
 - **Buildings.** `TileBuilder` extrudes each mapped footprint on worker threads and adds windows, balconies, sunshades, shopfronts, water tanks, wires and compound walls. Military land is left empty.
 - **Streaming.** Tiles load around the rider and are uploaded within about 2 ms per frame. Trees, parked bikes and street clutter are instanced with detail levels by distance.
 - **Traffic.** Vehicles follow lanes on the left, keep a safe gap, obey signals, yield, overtake, and filter if they are two-wheelers. Most are kept on the rider's own road.

@@ -12,10 +12,10 @@ namespace HR.Game
             public Animation gait;
             public Lane lane;
             public float speed, wait, inset, crossAt;
-            public bool crossing;
+            public bool crossing, stands;
             public Vector3 target;
         }
-        readonly Walker[] people = new Walker[52];
+        readonly Walker[] people = new Walker[64];
         readonly System.Random rng = new(521);
 
         public void Begin(WorldData w)
@@ -31,7 +31,7 @@ namespace HR.Game
                     art.transform.localRotation = Quaternion.Euler(0,180,0); // the skinned people face -Z
                     foreach (var t in art.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = Layers.Pedestrian;
                 }
-                var p = people[i] = new Walker { body=obj.transform, gait=obj.GetComponentInChildren<Animation>(), speed=1.1f+(float)rng.NextDouble()*.65f, inset=.6f+(float)rng.NextDouble()*1.3f };
+                var p = people[i] = new Walker { body=obj.transform, gait=obj.GetComponentInChildren<Animation>(), speed=1.1f+(float)rng.NextDouble()*.65f, inset=.6f+(float)rng.NextDouble()*1.3f, stands=i%3==2 };
                 if (p.gait) p.gait.cullingType = AnimationCullingType.BasedOnRenderers;
                 Place(p);
             }
@@ -49,7 +49,19 @@ namespace HR.Game
             p.crossing = false;
             p.wait = 0;
             p.body.position = Kerb(p);
+            if (!p.stands) return;
+            // people waiting, chatting or shopping: two in three have someone to face
+            p.lane.Pose(out _,out var d);
+            p.body.forward = Quaternion.Euler(0,rng.Next(360),0)*d;
+            if (partner!=null && rng.Next(3)>0 && (partner.body.position-Hub.Player.position).sqrMagnitude<150*150)
+            {
+                p.body.position = partner.body.position+partner.body.forward*.95f;
+                p.body.forward = -partner.body.forward;
+                partner = null;
+            }
+            else partner = p;
         }
+        Walker partner;
 
         static Vector3 Kerb(Walker w)
         {
@@ -65,6 +77,7 @@ namespace HR.Game
             {
                 Vector3 here = p.body.position;
                 if ((here-Hub.Player.position).sqrMagnitude>190*190) { Place(p); continue; }
+                if (p.stands) { if (p.gait) p.gait.CrossFade("idle",.25f); continue; }
                 float step = p.speed*Time.deltaTime;
                 if (!p.crossing)
                 {

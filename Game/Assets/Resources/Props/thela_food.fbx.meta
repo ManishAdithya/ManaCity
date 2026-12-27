@@ -1,5 +1,5 @@
 fileFormatVersion: 2
-guid: 4b4469cf1fd5b8348a12f8357c687e74
+guid: 66fdf0650d779d54abb183294b038df0
 ModelImporter:
   serializedVersion: 24300
   internalIDToNameTable: []
@@ -7,13 +7,48 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
-      name: bark
-    second: {fileID: 2100000, guid: b128ae1d6dd3fe848b36465675da804e, type: 2}
+      name: bamboo
+    second: {fileID: 2100000, guid: c46793e7b36c15a47bfa5d20d3a8a3dc, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
-      name: leaves
-    second: {fileID: 2100000, guid: 2446ed2dc706530479c69262ac2b4f92, type: 2}
+      name: banana
+    second: {fileID: 2100000, guid: 5e9c42679da4be541b2e599dfb3fb540, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: black
+    second: {fileID: 2100000, guid: dd0174e84dadb75408b25ec0963e4d73, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: cloth_red
+    second: {fileID: 2100000, guid: 876e4a522ef0b6943b195a1023601f1b, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: mango
+    second: {fileID: 2100000, guid: 35bb092f59c76b743ace6dcd9d079cd8, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: plank
+    second: {fileID: 2100000, guid: 5a0060a1134e8b540b24e54b8a00a723, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: red
+    second: {fileID: 2100000, guid: 47cf54aa1c482f442920287fd1dbb049, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: rubber
+    second: {fileID: 2100000, guid: 195623a2be1b1b44189baa0a38094bb3, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: steel
+    second: {fileID: 2100000, guid: d43ca45736468a3448ae0c7523d1fbbf, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0
@@ -116,6 +151,6 @@ ModelImporter:
   importBlendShapeDeformPercent: 1
   remapMaterialsIfMaterialImportModeIsNone: 0
   additionalBone: 0
-  userData: hr4 208940
+  userData: hr4 229884
   assetBundleName: 
   assetBundleVariant: 

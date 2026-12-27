@@ -22,7 +22,7 @@ namespace HR.Game
         public int Order => -1000;
         public static Streets Map;
         public WorldData world;
-        public readonly string[] names = { "Suchitra Junction", "Kompally", "Pet Basheerabad", "Alwal",
+        public readonly string[] names = { "Suchitra Circle", "Kompally", "Pet Basheerabad", "Alwal",
             "Bolarum", "Bowenpally", "Jeedimetla", "Quthbullapur" };
         public readonly Lane[] starts = new Lane[8];
         public int selected;

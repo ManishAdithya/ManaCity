@@ -35,10 +35,19 @@ Material:
         m_Texture: {fileID: 2800000, guid: 54137c4fdecf97340ac08c1f5973b6d2, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
+    - _Second:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _SecondN:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
     - _Bump: 0.15
     - _Gloss: 2.2
+    - _Mix: 0
     - _Mode: 0
     - _Tile: 0.5
     - _WetAmount: 0

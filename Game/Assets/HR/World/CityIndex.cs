@@ -20,7 +20,7 @@ namespace HR.World
 
         public CityIndex(WorldData world)
         {
-            w = world; foreach (var t in w.tiles) paths[t] = WorldData.TilePath(t);
+            w = world; boards = new System.Lazy<Dictionary<string, int>>(FindBoards); foreach (var t in w.tiles) paths[t] = WorldData.TilePath(t);
             foreach (var e in w.edges)
             {
                 RoadMath.Sample(e, e.length * .5f, out var mid, out _); Put(edgesByTile, TileAt(mid.x, mid.z), e.index);
@@ -104,6 +104,23 @@ namespace HR.World
         static bool Continues(RoadEdge a, RoadEdge b)
         {
             for (int i = 0; i < 2; i++) for (int j = 0; j < 2; j++) if ((i == 0 ? a.a : a.b) == (j == 0 ? b.a : b.b) && Vector3.Angle(RoadMath.DirectionFrom(a, i == 0), RoadMath.DirectionFrom(b, j == 0)) > 150) return true; return false;
+        }
+
+        // public places whose names are lettered on the nearest building; the number is the cell in places.jpg
+        static readonly (string name, int cell)[] Known = { ("Cinepolis TNR", 2), ("Reliance Trends", 4), ("RUSSH", 5), ("Karachi Bakery", 6), ("Tirumala", 7), ("Irani Chai", 8), ("More", 9), ("Axis Bank", 10), ("HDFC", 11), ("Decathlon", 12), ("Pista House", 13) };
+        System.Lazy<Dictionary<string, int>> boards;
+        public int Board(string building) => boards.Value.TryGetValue(building, out int c) ? c : -1;
+        Dictionary<string, int> FindBoards()
+        {
+            var r = new Dictionary<string, int>();
+            foreach (var p in w.points)
+            {
+                if (string.IsNullOrEmpty(p.name) || p.kind != "shop" && p.kind != "amenity") continue; int cell = -1; foreach (var (n, c) in Known) if (n == "More" ? p.name.StartsWith("More") && p.kind == "shop" : p.name.Contains(n)) cell = c; if (cell < 0) continue;
+                var at = new Vector2(p.x, p.z); float best = 45; string id = null; void Try(Building b) { if (r.ContainsKey(b.id)) return; int n = b.pts.Length / 2; var q = new Vector2[n]; for (int i = 0; i < n; i++) q[i] = new Vector2(b.pts[i * 2], b.pts[i * 2 + 1]); float d = 99; if (Geo.Inside(at, q)) d = 0; else for (int i = 0; i < n; i++) d = Mathf.Min(d, Geo.SegDist(at, q[i], q[(i + 1) % n])); if (d < best) { best = d; id = b.id; } }
+                var seen = new HashSet<string>(); for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) { string k = TileAt(p.x + i * 45, p.z + j * 45); if (!seen.Add(k)) continue; foreach (var b in Buildings(k)) Try(b); if (edgesByTile.TryGetValue(k, out var es)) foreach (int e in es) foreach (var b in Frontage(e)) Try(b); }
+                if (id != null) r[id] = cell;
+            }
+            return r;
         }
 
         public void Forget(string key) => cache.TryRemove(key, out _);

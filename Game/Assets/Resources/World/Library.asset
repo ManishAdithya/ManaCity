@@ -28,10 +28,17 @@ MonoBehaviour:
   - {fileID: 2100000, guid: a28e3e7b4bb5a25469988b4e18a31681, type: 2}
   - {fileID: 2100000, guid: 193096b8e73dd6c47b2b9f88c9427d8c, type: 2}
   - {fileID: 2100000, guid: 08ea61aa532c1b64e98fafd58a476be0, type: 2}
+  - {fileID: 2100000, guid: 5025c077cdab1274b83b47f829e968e0, type: 2}
+  - {fileID: 2100000, guid: dae1bbe555d3b094abfa7bff9c94db80, type: 2}
+  - {fileID: 2100000, guid: cdbf7ea340d792846b7aeef3adca3b5e, type: 2}
+  - {fileID: 2100000, guid: 0c4e76bc571f9e046916d64f06dbceab, type: 2}
+  - {fileID: 2100000, guid: dd40e6b2b2ba8b948983fd11ad808755, type: 2}
   props:
-  - {fileID: 919132149155446097, guid: 4b4469cf1fd5b8348a12f8357c687e74, type: 3}
-  - {fileID: 919132149155446097, guid: 3e7c7541fa29edb40a90e1808cd008ba, type: 3}
-  - {fileID: 919132149155446097, guid: 491ab76154cdf334a948fb33d2e9bacc, type: 3}
+  - {fileID: 919132149155446097, guid: 9f21d867f7956a648a82bdd99a4abbd2, type: 3}
+  - {fileID: 919132149155446097, guid: 582f2069b5bef30479cf4e5cc76f8c80, type: 3}
+  - {fileID: 919132149155446097, guid: 2515e228dab1c2648a4d0c634a503779, type: 3}
+  - {fileID: 919132149155446097, guid: fd6abfb84b8ec624b93b7ef2fd7a5e7f, type: 3}
+  - {fileID: 919132149155446097, guid: 2b1d582be8e464d43aa32e724ca660c5, type: 3}
   - {fileID: 919132149155446097, guid: 797eaa825595cc044bbfb4e4ae515b5d, type: 3}
   - {fileID: 919132149155446097, guid: d49d523a160d4384fbf68f146a1ef012, type: 3}
   - {fileID: 919132149155446097, guid: e36f1c7e0a5443e47aa0e9091cf81b82, type: 3}
@@ -53,8 +60,38 @@ MonoBehaviour:
   - {fileID: 919132149155446097, guid: 8c64f5e4fc139ce4893d352f854e6ffa, type: 3}
   - {fileID: 919132149155446097, guid: ecb1d126a5bb4ab4ba48055a332a4767, type: 3}
   - {fileID: 919132149155446097, guid: 9952fbdc5ad5a8c4dab88f2bcc6a16d9, type: 3}
+  - {fileID: 919132149155446097, guid: 79c54e3f5dfc3d342bea07c811b61129, type: 3}
+  - {fileID: 919132149155446097, guid: a74707618c2fec143a376e51cef0e2b4, type: 3}
+  - {fileID: 919132149155446097, guid: 54997599807a5a24a915e2a4974e481b, type: 3}
+  - {fileID: 919132149155446097, guid: 3264db3b792aeca48a13fb5c35f10e9f, type: 3}
+  - {fileID: 919132149155446097, guid: 404607e6a6988334589209a5e32ab08b, type: 3}
+  - {fileID: 919132149155446097, guid: e6f2e37ec255c674391c1ba145281dad, type: 3}
+  - {fileID: 919132149155446097, guid: c2b0f5dba1d381a49b11238129b108a8, type: 3}
+  - {fileID: 919132149155446097, guid: b8c9b525231ec4646b377470d173d63a, type: 3}
+  - {fileID: 919132149155446097, guid: 96d7d8298734fc649a3ac7971c22fd90, type: 3}
+  - {fileID: 919132149155446097, guid: 6fc037bd6501bc743a0f45dbc91b9e9f, type: 3}
+  - {fileID: 919132149155446097, guid: 66fdf0650d779d54abb183294b038df0, type: 3}
+  - {fileID: 919132149155446097, guid: fbecf313a18ada74d86e055301b9e33f, type: 3}
+  - {fileID: 919132149155446097, guid: 58d07f6bd7f739f46baa3c0c8f4f6438, type: 3}
+  - {fileID: 919132149155446097, guid: f6cb41d26069e7c4cac6e631f8beee29, type: 3}
+  - {fileID: 919132149155446097, guid: 11ee5a00ac285e44fbab54c5101b34ca, type: 3}
+  - {fileID: 919132149155446097, guid: 22397190cb379b04589ae83772ebe7a9, type: 3}
+  far1:
+  - {fileID: 919132149155446097, guid: ebae58a81b97eb34bbeaaf5d26ad7821, type: 3}
+  - {fileID: 919132149155446097, guid: e2cc5d6511bd5d144966f46136008761, type: 3}
+  - {fileID: 919132149155446097, guid: 7245b49caa3146a4694a4edf59331c69, type: 3}
+  - {fileID: 919132149155446097, guid: b4aade1894f9b80488a1528ba2648e09, type: 3}
+  - {fileID: 919132149155446097, guid: 10fbec0356adb6b4b9409230d23f22a0, type: 3}
+  far2:
+  - {fileID: 919132149155446097, guid: 7e71250722102f64586354f1b19aa388, type: 3}
+  - {fileID: 919132149155446097, guid: 8df27606e81c98142835fe60b2261ec2, type: 3}
+  - {fileID: 919132149155446097, guid: e6fc999f27ec10f4495cf9764de43b61, type: 3}
+  - {fileID: 919132149155446097, guid: cfdf3bc7d36280e43aa6e0751a1a59c9, type: 3}
+  - {fileID: 919132149155446097, guid: 1e0297a8dc3212a42a0506b25c68bf92, type: 3}
   sky: {fileID: 2100000, guid: fa6e6b49e3c84cd47a7e936820594c3f, type: 2}
   signalPole: {fileID: 2100000, guid: 6ab1e94c674a2144d93fea1d91c59fbe, type: 2}
   boards: {fileID: 2800000, guid: 07391559aec21c64aa24a95310ba50fe, type: 3}
   reflection: {fileID: 8900000, guid: d9288400dd8be744c9811e8756b8c06b, type: 3}
-  sunDirection: {x: 0.88241714, y: -0.40673667, z: 0.2364429}
+  sunDirection: {x: 0.9402558, y: -0.27563736, z: -0.19985732}
+  signal: {fileID: 919132149155446097, guid: 55702aa204cf39f43a8f064cf47ec95a, type: 3}
+  signalArm: {fileID: 919132149155446097, guid: 60f991b36b96c954db90d2df935ed2b8, type: 3}
