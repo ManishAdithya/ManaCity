@@ -26,6 +26,39 @@ namespace HR.Game
             "Bolarum", "Bowenpally", "Jeedimetla", "Quthbullapur" };
         public readonly Lane[] starts = new Lane[8];
         public int selected;
+        public readonly List<MapPoint> places = new(), landmarks = new();
+
+        public string Neighbourhood(Vector3 p)
+        {
+            float best = 1200*1200;
+            string result = "";
+            foreach (var point in places)
+            {
+                float d = (new Vector3(point.x,0,point.z)-p).sqrMagnitude;
+                if (d>=best) continue;
+                best = d;
+                result = point.name;
+            }
+            return result;
+        }
+
+        // Only bridge a short gap between matching, unbranched continuations.
+        public static string Street(WorldData w,RoadEdge e)
+        {
+            if (!string.IsNullOrWhiteSpace(e.name)) return e.name;
+            if (e.length>180) return "";
+            string End(int node)
+            {
+                var links = w.nodes[node].edges;
+                if (links.Count!=2) return "";
+                var other = w.edges[links[0]==e.index ? links[1] : links[0]];
+                if (other.cls!=e.cls || other.layer!=e.layer || other.oneway!=e.oneway ||
+                    Vector3.Dot(RoadMath.DirectionFrom(e,e.a==node),RoadMath.DirectionFrom(other,other.a==node))>-.94f) return "";
+                return other.name ?? "";
+            }
+            string name = End(e.a);
+            return name==End(e.b) ? name : "";
+        }
         readonly Dictionary<Vector2Int,List<RoadEdge>> cells = new();
         const float Cell = 100;
         static int Tile(float v) => Mathf.FloorToInt(v / Cell);
@@ -34,6 +67,13 @@ namespace HR.Game
         {
             Map = this;
             world = w;
+            foreach (var point in w.points)
+            {
+                if (string.IsNullOrWhiteSpace(point.name)) continue;
+                if (point.kind=="place") places.Add(point);
+                else landmarks.Add(point);
+            }
+            places.Sort((a,b)=>string.CompareOrdinal(a.name,b.name));
             foreach (var e in w.edges)
             {
                 if (e.length < .01f) continue;

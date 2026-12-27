@@ -18,7 +18,33 @@ namespace HR.Game
         Vector3 previous;
         float nextCheck, wrongTime, lastCombo, lastRed, clean, nextRoute;
         int crashes, misses, resets;
-        Lane lane;
+        Lane lane, target;
+        public string location, targetName;
+        public bool guiding, browsing;
+        Vector3 previousNose;
+        float lastDistance;
+
+        public bool Navigate(Lane finish,string label)
+        {
+            var candidate = new Navigation(map.world);
+            if (!candidate.Guide(map.Nearest(rider.transform.position),finish)) return false;
+            nav = candidate;
+            guiding = true;
+            target = finish;
+            targetName = label;
+            finish.Pose(out destination,out _);
+            distance = lastDistance = nav.distance;
+            nextRoute = Time.time+2;
+            return true;
+        }
+
+        public static bool Crossed(Vector3 before,Vector3 now,SignalHead h,RoadEdge e)
+        {
+            float a = Vector3.Dot(before-h.pos,h.facing), b = Vector3.Dot(now-h.pos,h.facing);
+            if (a<=0 || b>0) return false;
+            float side = Vector3.Dot(Vector3.Lerp(before,now,a/(a-b))-h.pos,RoadMath.Right(-h.facing))-.55f;
+            return side>=0 && side<=(e.oneway ? e.width : e.width*.5f);
+        }
         Streets map;
         Rider rider;
 
@@ -30,7 +56,7 @@ namespace HR.Game
             nav = new Navigation(w);
             automation = Streets.Arg("-autoplay")!=null || Streets.Arg("-shots")!=null || Streets.Arg("-perf")!=null;
             if (Streets.Arg("-menu")!=null) Show(ScreenMode.Start);
-            else if (automation || Streets.Arg("-start")!=null) StartRide(Streets.Arg("-rush")!=null);
+            else if (automation || Streets.Arg("-map")!=null || Streets.Arg("-destination")!=null || Streets.Arg("-keys")!=null || Streets.Arg("-start")!=null) StartRide(Streets.Arg("-rush")!=null);
             else Show(ScreenMode.Start);
         }
 
@@ -46,6 +72,8 @@ namespace HR.Game
             rider.Warp(Hub.StartPosition,Hub.StartRotation);
             Traffic.Main.Restart();
             previous = Hub.StartPosition;
+            previousNose = previous+rider.transform.forward*rider.model.half.z;
+            guiding = browsing = false;
             crashes = rider.crashes;
             resets = rider.resets;
             misses = Traffic.Main.nearMisses;
@@ -63,60 +91,91 @@ namespace HR.Game
                     if (nav.Guide(lane,map.starts[goal])) break;
                 }
                 map.starts[goal].Pose(out destination,out _);
-                distance = nav.distance;
+                target = map.starts[goal];
+                targetName = map.names[goal];
+                guiding = true;
+                distance = lastDistance = nav.distance;
                 remaining = 40+distance/10;
+            }
+            string requested = Streets.Arg("-destination");
+            if (!string.IsNullOrEmpty(requested))
+            {
+                bool found = false;
+                for (int i=0; i<map.names.Length && !found; i++)
+                    if (string.Equals(requested,map.names[i],System.StringComparison.OrdinalIgnoreCase))
+                        found = Navigate(map.starts[i],map.names[i]);
+                foreach (var point in map.places)
+                    if (!found && string.Equals(requested,point.name,System.StringComparison.OrdinalIgnoreCase))
+                        found = Navigate(map.Nearest(new Vector3(point.x,0,point.z)),point.name);
+                Debug.Log($"HR CHECK destination {requested} {(found ? "PASS" : "FAIL")} {distance:F0} m");
+                if (found && rush) remaining = 40+distance/10;
             }
             Show(ScreenMode.Playing);
         }
 
         void Update()
         {
+            if (browsing) return;
             if (Input.GetKeyDown(KeyCode.Escape) && !automation)
             {
                 if (screen==ScreenMode.Playing) Show(ScreenMode.Paused);
                 else if (screen==ScreenMode.Paused) Show(ScreenMode.Playing);
             }
-            if (screen!=ScreenMode.Playing || !rush || rider.controlled || !Hub.WorldReady()) return;
+            if (screen!=ScreenMode.Playing || Signals.ReplayTime>=0 || !Hub.WorldReady()) return;
             float dt = Time.deltaTime;
             Vector3 p = rider.transform.position;
+            Vector3 nose = p+rider.transform.forward*rider.model.half.z;
             if (resets!=rider.resets)
             {
                 previous = p;
+                previousNose = nose;
                 resets = rider.resets;
-                Penalize(75);
+                if (rush) Penalize(75);
             }
             if (Time.time>=nextCheck)
             {
                 lane = map.Nearest(p);
-                nextCheck = Time.time+.15f;
+                nextCheck = Time.time+.25f;
+                string street = Streets.Street(map.world,lane.edge), area = map.Neighbourhood(p);
+                location = street.Length==0 ? area : area.Length==0 ? street : street+"  /  "+area;
                 lane.Pose(out _,out var dir);
                 wrong = Vector3.Dot(dir,rider.transform.forward)<-.45f && Hub.PlayerSpeed>2;
-                if (Time.time>=nextRoute)
+                if (guiding && Time.time>=nextRoute)
                 {
-                    if (nav.Guide(lane,map.starts[goal])) distance = nav.distance;
+                    if (nav.Guide(lane,target)) distance = lastDistance = nav.distance;
                     else distance = Vector3.Distance(p,destination);
                     nextRoute = Time.time+1.5f;
                 }
             }
             float travel = Vector3.Distance(p,previous);
+            previous = p;
+            if (guiding) distance = Mathf.Max(0,distance+(wrong ? travel : -travel));
+            if (!rush)
+            {
+                if (guiding && (destination-p).sqrMagnitude<144) { guiding = false; nav.points.Clear(); }
+                return;
+            }
             if (travel>0 && Time.time-lastRed>1)
             {
                 foreach (var h in Hub.Signals)
                 {
-                    Vector3 v = p-h.pos;
-                    if (v.sqrMagnitude>900 || Vector3.Dot(v,h.facing)>0 || Vector3.Dot(previous-h.pos,h.facing)<=0) continue;
-                    var e = map.world.edges[h.edge];
-                    float side = Vector3.Dot(v,RoadMath.Right(-h.facing));
-                    if (side<0 || side>(e.oneway ? e.width : e.width*.5f)+.55f || Hub.SignalState(h.node,h.edge)!=HR.Core.Light.Red) continue;
-                    reds++;
-                    Penalize(150);
+                    if ((p-h.pos).sqrMagnitude>900 || !Crossed(previousNose,nose,h,map.world.edges[h.edge])
+                        || Hub.SignalState(h.node,h.edge)!=HR.Core.Light.Red) continue;
+                    Red();
                     lastRed = Time.time;
                     break;
                 }
             }
-            previous = p;
+            previousNose = nose;
             remaining -= dt;
-            distance = Mathf.Max(0,distance+(wrong ? travel : -travel));
+            if (Hub.PlayerSpeed<0) travel = 0;
+            Award(travel,dt,p);
+        }
+
+        void Red() { reds++; Penalize(150); }
+
+        void Award(float travel,float dt,Vector3 p)
+        {
             if (wrong)
             {
                 wrongTime += dt;
@@ -145,6 +204,32 @@ namespace HR.Game
             }
         }
 
+        internal void CheckScoring()
+        {
+            var saved = destination;
+            float clock = remaining;
+            remaining = 10;
+            destination = Vector3.forward*100;
+            Red();
+            wrong = true;
+            Award(0,1,Vector3.zero);
+            wrong = false;
+            Traffic.Main.nearMisses++;
+            Award(0,0,Vector3.zero);
+            bool ok = score==-160 && combo==1 && reds==1;
+            rider.crashes++;
+            Award(0,0,destination);
+            ok &= score==-310 && collisions==1 && combo==0 && screen==ScreenMode.Finished;
+            Debug.Log($"HR CHECK scoring {(ok ? "PASS" : "FAIL")} score {score}");
+            score = reds = collisions = 0;
+            misses = --Traffic.Main.nearMisses;
+            crashes = --rider.crashes;
+            destination = saved;
+            remaining = clock;
+            Show(ScreenMode.Playing);
+        }
+
+        public float UntilTurn => Mathf.Max(0,nav.turnDistance+distance-lastDistance);
         void Penalize(int amount) { score -= amount; clean = combo = 0; }
         void OnDestroy() => Time.timeScale = 1;
     }

@@ -12,7 +12,8 @@ namespace HR.Game
         readonly List<(int node,float cost)> open = new();
         public readonly List<Lane> route = new();
         public readonly List<Vector3> points = new();
-        public float distance;
+        public float distance, turnDistance;
+        public string instruction;
 
         public Navigation(WorldData data)
         {
@@ -113,6 +114,23 @@ namespace HR.Game
                 l.s = end;
                 l.Pose(out var endpoint,out _);
                 points.Add(endpoint);
+            }
+            instruction = "Arrive";
+            turnDistance = distance;
+            float along = start.edge.length-start.s;
+            for (int i=1; i<route.Count; i++)
+            {
+                var a = route[i-1];
+                var b = route[i];
+                float angle = Vector3.SignedAngle(-RoadMath.DirectionFrom(a.edge,!a.forward),
+                    RoadMath.DirectionFrom(b.edge,b.forward),Vector3.up);
+                if (Mathf.Abs(angle)>32)
+                {
+                    instruction = Mathf.Abs(angle)>145 ? "U-turn" : angle>0 ? "Turn right" : "Turn left";
+                    turnDistance = along;
+                    break;
+                }
+                along += b.edge.length;
             }
             return true;
         }
