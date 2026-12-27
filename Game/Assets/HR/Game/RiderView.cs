@@ -59,6 +59,7 @@ namespace HR.Game
             shake += bike.impact*Mathf.Sin(phase)*.045f;
             look = Mathf.MoveTowards(look,!bike.controlled && Input.GetKey(KeyCode.C) ? 180 : 0,dt*680);
             Vector3 eye = m.eye ? m.eye.position : m.root.TransformPoint(0,bike.auto ? 1.43f : 1.54f,-.15f);
+            m.Outside(Cinematic);
             if (Cinematic)
             {
                 Vector3 target = t.TransformPoint(1.8f,2.3f,-5.8f);

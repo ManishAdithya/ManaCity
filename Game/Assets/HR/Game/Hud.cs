@@ -246,7 +246,7 @@ namespace HR.Game
 
         void Update()
         {
-            if (ride.screen==ScreenMode.Playing && Input.GetKeyDown(KeyCode.M)) ToggleMap();
+            if (ride.screen==ScreenMode.Playing && Streets.Down(KeyCode.M)) ToggleMap();
             if (ride.browsing) { MapInput(); return; }
             if (Time.unscaledTime<refresh) return;
             refresh = Time.unscaledTime+.1f;

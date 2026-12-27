@@ -141,6 +141,23 @@ namespace HR.Game
             if (prefab) Object.Instantiate(prefab,root,false).transform.localRotation = Quaternion.identity;
         }
 
+        GameObject whole;
+        /// Views from outside show a whole seated rider instead of the first-person arms.
+        public void Outside(bool on)
+        {
+            if (!player || on==(whole && whole.activeSelf)) return;
+            if (!whole)
+            {
+                var prefab = Resources.Load<GameObject>(auto ? "Riders/auto_0" : "Riders/motorcycle_b_0");
+                if (!prefab) return;
+                whole = Object.Instantiate(prefab,root,false);
+                whole.transform.localRotation = Quaternion.identity;
+                foreach (var t in whole.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = Layers.Player;
+            }
+            whole.SetActive(on);
+            arms?.Show(!on);
+        }
+
         /// Player vehicles: bars, levers, throttle, fork, clocks and the rider's arms.
         public void Animate(in Controls c, float dt)
         {
@@ -216,7 +233,7 @@ namespace HR.Game
         {
             body = root;
             bars = steer;
-            var rig = Object.Instantiate(prefab,root,false).transform;
+            rig = Object.Instantiate(prefab,root,false).transform;
             rig.localRotation = Quaternion.Euler(0,180,0);
             barsRest = (root.worldToLocalMatrix*bars.localToWorldMatrix).inverse;
             foreach (var t in rig.GetComponentsInChildren<Transform>(true))
@@ -251,6 +268,9 @@ namespace HR.Game
                 s.grip = grip ? root.InverseTransformPoint(grip.position) : s.handP;
             }
         }
+
+        public void Show(bool on) { foreach (var r in rig.GetComponentsInChildren<Renderer>(true)) r.enabled = on; }
+        readonly Transform rig;
 
         public void Follow(float gas, float front, float clutch, float dt)
         {

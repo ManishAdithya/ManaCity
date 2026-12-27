@@ -1,3 +1,4 @@
+using System.Linq;
 ﻿using HR.Core;
 using UnityEngine;
 
@@ -103,10 +104,13 @@ namespace HR.Game
             if (!string.IsNullOrEmpty(requested))
             {
                 bool found = false;
+                var pair = requested.Split(',');
+                if (pair.Length==2 && float.TryParse(pair[0],out float gx) && float.TryParse(pair[1],out float gz))
+                    found = Navigate(map.Nearest(new Vector3(gx,0,gz)),"Marked point");
                 for (int i=0; i<map.names.Length && !found; i++)
                     if (string.Equals(requested,map.names[i],System.StringComparison.OrdinalIgnoreCase))
                         found = Navigate(map.starts[i],map.names[i]);
-                foreach (var point in map.places)
+                foreach (var point in map.places.Concat(map.landmarks))
                     if (!found && string.Equals(requested,point.name,System.StringComparison.OrdinalIgnoreCase))
                         found = Navigate(map.Nearest(new Vector3(point.x,0,point.z)),point.name);
                 Debug.Log($"HR CHECK destination {requested} {(found ? "PASS" : "FAIL")} {distance:F0} m");
@@ -118,7 +122,7 @@ namespace HR.Game
         void Update()
         {
             if (browsing) return;
-            if (Input.GetKeyDown(KeyCode.Escape) && !automation)
+            if (Streets.Down(KeyCode.Escape) && (!automation || Streets.Arg("-press")!=null))
             {
                 if (screen==ScreenMode.Playing) Show(ScreenMode.Paused);
                 else if (screen==ScreenMode.Paused) Show(ScreenMode.Playing);

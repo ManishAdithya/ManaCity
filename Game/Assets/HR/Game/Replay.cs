@@ -22,7 +22,7 @@ namespace HR.Game
         Frame[] tape;
         Frame resume;
         Rider rider;
-        bool playback, menu, autoplay, perf, shots, done;
+        bool playback, menu, autoplay, perf, shots, done, stopped;
         int head, count, remaining, index, version, photo, routeIndex;
         string folder;
         float seconds, elapsed, nextShot = 4, progress;
@@ -237,13 +237,15 @@ namespace HR.Game
 
         void Update()
         {
-            if (Input.GetKeyDown(KeyCode.F10)) RiderView.Cinematic = !RiderView.Cinematic;
+            if (Streets.Down(KeyCode.F10)) RiderView.Cinematic = !RiderView.Cinematic;
             if (Ride.Main.screen!=ScreenMode.Playing && !menu)
             {
                 if (playback) StopReplay();
+                if (shots && !stopped) { stopped = true; StartCoroutine(Menu()); } // one picture of every menu or result
                 return;
             }
-            if (Input.GetKeyDown(KeyCode.F9) && count>0)
+            stopped = false;
+            if (Streets.Down(KeyCode.F9) && count>0)
             {
                 if (playback) StopReplay();
                 else
@@ -270,6 +272,7 @@ namespace HR.Game
             if (snap || done) StartCoroutine(Capture(snap,done));
         }
 
+        IEnumerator Menu() { yield return new WaitForSecondsRealtime(.6f); yield return Capture(true,false); }
         IEnumerator Capture(bool snap,bool finish)
         {
             yield return endOfFrame;

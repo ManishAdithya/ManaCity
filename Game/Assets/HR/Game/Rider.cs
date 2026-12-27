@@ -171,8 +171,8 @@ namespace HR.Game
             horn = !controlled && Time.timeScale > 0 && Key(KeyCode.H);
             if (!controlled && Time.timeScale > 0)
             {
-                if (Input.GetKeyDown(KeyCode.V)) Switch(!auto);
-                if (Input.GetKeyDown(KeyCode.R)) ResetLane();
+                if (Streets.Down(KeyCode.V)) Switch(!auto);
+                if (Streets.Down(KeyCode.R)) ResetLane();
             }
             Blend();
         }

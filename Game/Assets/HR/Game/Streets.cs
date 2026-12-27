@@ -104,6 +104,22 @@ namespace HR.Game
             Select(selected);
         }
 
+        /// A key press from the keyboard, or one scripted for tests: -press M@5,F9@20 (key @ seconds since launch).
+        public static bool Down(KeyCode key)
+        {
+            if (Input.GetKeyDown(key)) return true;
+            presses ??= (Arg("-press") ?? "").Split(',',StringSplitOptions.RemoveEmptyEntries);
+            foreach (var press in presses)
+            {
+                int at = press.IndexOf('@');
+                if (at<1 || !Enum.TryParse(press.Substring(0,at),out KeyCode wanted) || wanted!=key) continue;
+                float when = float.Parse(press.Substring(at+1),System.Globalization.CultureInfo.InvariantCulture);
+                if (when<=Time.unscaledTime && when>Time.unscaledTime-Time.unscaledDeltaTime) { Debug.Log($"HR PRESS {key}"); return true; }
+            }
+            return false;
+        }
+        static string[] presses;
+
         public static string Arg(string key)
         {
             var args = Environment.GetCommandLineArgs();
