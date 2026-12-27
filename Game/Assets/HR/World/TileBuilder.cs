@@ -12,6 +12,8 @@ namespace HR.World
     {
         public string key; public Vector3 origin; public readonly MeshBuf[] near = new MeshBuf[(int)Mat.Count], far = new MeshBuf[(int)Mat.Count];
         public readonly MeshBuf solid = new MeshBuf(); public readonly List<Matrix4x4>[] props = new List<Matrix4x4>[(int)Prop.Count]; public readonly List<(Vector3 p, float r, float h)> posts = new List<(Vector3, float, float)>();
+        public const int FarCells = 2, NearCells = 4; public readonly MeshBuf[][] farCut = new MeshBuf[(int)Mat.Count][], nearCut = new MeshBuf[(int)Mat.Count][];
+        public void Cut(float S) { for (int i = 0; i < (int)Mat.Count; i++) { farCut[i] = far[i]?.Split(FarCells, S); nearCut[i] = near[i]?.Split(NearCells, S); far[i] = near[i] = null; } }
         public MeshBuf Far(Mat m) => far[(int)m] ??= new MeshBuf();
         public MeshBuf Near(Mat m) => near[(int)m] ??= new MeshBuf();
         public void Put(Prop p, Vector3 at, float yaw, float scale = 1) => (props[(int)p] ??= new List<Matrix4x4>()).Add(Matrix4x4.TRS(at, Quaternion.Euler(0, yaw, 0), Vector3.one * scale));
@@ -39,7 +41,7 @@ namespace HR.World
             if (ix.edgesByTile.TryGetValue(key, out var el)) foreach (int e in el) b.Road(ix.w.edges[e]);
             if (ix.nodesByTile.TryGetValue(key, out var nl)) foreach (int n in nl) b.Junction(ix.w.nodes[n]);
             foreach (var q in ix.Buildings(key)) b.House(q); if (el != null) foreach (int e in el) foreach (var q in ix.Frontage(e)) { b.House(q); b.Forecourt(q); }
-            return b.d;
+            b.d.Cut(S); return b.d;
         }
 
         void Block(Building q) { var p = Poly(q.pts); Vector2 lo = p[0], hi = p[0]; foreach (var v in p) { lo = Vector2.Min(lo, v); hi = Vector2.Max(hi, v); } solids.Add((p, Rect.MinMaxRect(lo.x - 2, lo.y - 2, hi.x + 2, hi.y + 2))); }

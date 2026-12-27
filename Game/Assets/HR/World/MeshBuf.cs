@@ -71,6 +71,19 @@ namespace HR.World
             }
         }
 
+        /// Deals the triangles out to an n x n grid of cells over an S metre tile, so cameras and shadow maps can skip the rest.
+        public MeshBuf[] Split(int n, float S)
+        {
+            var r = new MeshBuf[n * n]; var map = new int[v.Count]; var owner = new int[v.Count]; for (int i = 0; i < owner.Length; i++) owner[i] = -1;
+            for (int i = 0; i < t.Count; i += 3)
+            {   // a quad's vertices are its own, so almost nothing is stored twice
+                var c = v[t[i]]; int k = Mathf.Clamp((int)(c.x / S * n), 0, n - 1) + n * Mathf.Clamp((int)(c.z / S * n), 0, n - 1); if (owner[t[i]] >= 0) k = owner[t[i]]; else if (owner[t[i + 1]] >= 0) k = owner[t[i + 1]]; else if (owner[t[i + 2]] >= 0) k = owner[t[i + 2]]; var b = r[k] ??= new MeshBuf();
+                for (int q = 0; q < 3; q++) { int o = t[i + q]; if (owner[o] != k) { bool first = owner[o] < 0; int at = b.Add(v[o], n_(o), uv[o], uv1[o], this.c[o]); if (first) { owner[o] = k; map[o] = at; } b.t.Add(at); } else b.t.Add(map[o]); }
+            }
+            return r;
+        }
+        Vector3 n_(int i) => this.n[i];
+
         public Mesh Upload(string name)
         {
             var m = new Mesh { name = name, indexFormat = v.Count > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16 };

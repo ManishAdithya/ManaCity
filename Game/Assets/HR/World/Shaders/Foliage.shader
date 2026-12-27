@@ -32,12 +32,14 @@ Shader "HR/Foliage"
             half4 frag(HV i) : SV_Target
             {
                 half4 t = SAMPLE_TEXTURE2D(_Albedo, sampler_Albedo, i.uv.xy); float dist = length(i.ws - _WorldSpaceCameraPos); clip(t.a - _Cut * lerp(1, .55, saturate(dist / 90))); half3 N = normalize(i.n); float vary = h21(floor(i.uv1.xz)), leafy = _Mapped > .5 ? i.col.g : .5;
-                if (_Mapped > .5)
+                if (_Mapped > .5 && dist < 45)
                 {   // photographed leaf clusters: leaf-scale normals bent onto the crown's own shape
                     half3 ts = UnpackNormalScale(SAMPLE_TEXTURE2D(_Normal, sampler_Albedo, i.uv.xy), 1); float3 dp1 = ddx(i.ws), dp2 = ddy(i.ws); float2 du = ddx(i.uv.xy), dv = ddy(i.uv.xy); float3 G = normalize(cross(dp2, dp1)); float3 T = normalize(dp1 * dv.y - dp2 * du.y + 1e-5), B = normalize(dp2 * du.x - dp1 * dv.x + 1e-5); N = normalize(N + (T * ts.x + B * ts.y) * .75);
                 }
                 half3 a = t.rgb * _Tint.rgb * lerp(.8, 1.2, vary) * lerp(.72, 1.25, leafy) * lerp(half3(1.12, 1, .75), half3(.92, 1, .95), frac(vary * 7));
-                half ao = i.col.r; half4 c = HRLit(i, N, a, _Mapped > .5 ? .28 : .06, lerp(.22, 1, ao), 0, 0); Light L = GetMainLight(TransformWorldToShadowCoord(i.ws)); float3 V = GetWorldSpaceNormalizeViewDir(i.ws); float back = pow(saturate(dot(V, -L.direction)), 4) * .9 + .45 * saturate(-dot(N, L.direction) * .7 + .3); c.rgb += a * half3(1.15, 1.2, .35) * L.color * lerp(.25, 1, L.shadowAttenuation) * back * .42 * lerp(.25, 1, ao); return c;
+                half ao = i.col.r; half3 L = _MainLightPosition.xyz; float3 V = GetWorldSpaceNormalizeViewDir(i.ws); half shadow = MainLightRealtimeShadow(TransformWorldToShadowCoord(i.ws)); shadow = lerp(shadow, 1, GetMainLightShadowFade(i.ws)); half nl = dot(N, L), occ = lerp(.22, 1, ao);
+                // leaves scatter light instead of mirroring it: wrapped sun, sky, and a yellow-green glow when the sun is behind them
+                half back = pow(saturate(dot(V, -L)), 4) * .9 + .45 * saturate(-nl * .7 + .3); half3 sun = _MainLightColor.rgb; half4 c; c.a = 1; c.rgb = a * (SampleSH(N) * occ + sun * shadow * saturate(nl * .8 + .2) * lerp(.55, 1, ao) + half3(1.15, 1.2, .35) * sun * lerp(.25, 1, shadow) * back * .42 * lerp(.25, 1, ao)); half3 H = normalize(L + V); c.rgb += sun * shadow * pow(saturate(dot(N, H)), 24) * .05 * ao; return c;
             }
             ENDHLSL
         }
