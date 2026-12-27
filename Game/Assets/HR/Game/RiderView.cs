@@ -8,8 +8,8 @@ namespace HR.Game
         public int Order => -890;
         public static bool Cinematic;
         Camera rear, view;
-        Material mirror;
-        RenderTexture feed;
+        readonly Material[] mirrors = new Material[2];
+        internal readonly RenderTexture[] feeds = new RenderTexture[2];
         float look, phase;
         readonly bool offMirrors = Hub.Off("mirrors");
 
@@ -25,7 +25,7 @@ namespace HR.Game
             rear = new GameObject("Rear view").AddComponent<Camera>();
             rear.enabled = false;
             rear.transform.SetParent(transform,false);
-            rear.fieldOfView = 55;
+            rear.fieldOfView = 44;
             rear.farClipPlane = 130;
             rear.cullingMask &= ~(1 << Layers.Player);
             rear.allowHDR = rear.allowMSAA = false;
@@ -57,26 +57,35 @@ namespace HR.Game
                 transform.SetPositionAndRotation(eye+Vector3.up*shake+t.forward*(s.dive*.018f),
                     t.rotation*Quaternion.Euler(9+s.dive+shake*9,look+s.steer*3,s.lean*.34f));
             }
-            rear.enabled = !offMirrors && Rider.Quality>0 && m.glass.Count>0 && Time.frameCount%3==0 && !Cinematic;
+            int frame = Time.frameCount;
+            rear.enabled = !offMirrors && Rider.Quality>0 && m.glass.Count>0 && (frame&1)==0 && !Cinematic;
             if (!rear.enabled) return;
-            if (!feed)
+            int side = (frame>>1)&1;
+            foreach (var pane in m.glass)
             {
-                var shader = Shader.Find("Universal Render Pipeline/Unlit");
-                if (!shader) { rear.enabled = false; return; }
-                feed = new RenderTexture(384,160,16);
-                rear.targetTexture = feed;
-                mirror = new Material(shader);
-                mirror.mainTexture = feed;
-                mirror.mainTextureScale = new Vector2(-1,1);
-                mirror.mainTextureOffset = Vector2.right;
+                int index = pane.transform.name=="Mirror_L" ? 0 : 1;
+                if (index!=side) continue;
+                if (!feeds[index])
+                {
+                    var shader = Shader.Find("Universal Render Pipeline/Unlit");
+                    if (!shader) break;
+                    feeds[index] = new RenderTexture(224,144,16);
+                    mirrors[index] = new Material(shader) { mainTexture=feeds[index],
+                        mainTextureScale=new Vector2(-1,1), mainTextureOffset=Vector2.right };
+                }
+                pane.sharedMaterial = mirrors[index];
+                rear.targetTexture = feeds[index];
+                Vector3 origin = pane.bounds.center;
+                float outward = Mathf.Clamp(Mathf.Abs(t.InverseTransformPoint(origin).x)*20,10,22);
+                rear.transform.SetPositionAndRotation(origin,t.rotation*Quaternion.Euler(5,180+(index==0 ? outward : -outward),0));
+                return;
             }
-            foreach (var pane in m.glass) pane.sharedMaterial = mirror;
-            rear.transform.SetPositionAndRotation(eye,t.rotation*Quaternion.Euler(4,180,0));
+            rear.enabled = false;
         }
         void OnDestroy()
         {
-            if (feed) { feed.Release(); Destroy(feed); }
-            if (mirror) Destroy(mirror);
+            foreach (var feed in feeds) if (feed) { feed.Release(); Destroy(feed); }
+            foreach (var mirror in mirrors) if (mirror) Destroy(mirror);
         }
     }
 }

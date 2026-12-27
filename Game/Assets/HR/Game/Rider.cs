@@ -6,20 +6,32 @@ namespace HR.Game
     public struct Handling
     {
         public float speed, steer, lean, dive, yaw;
-        public void Step(float gas, float turn, float front, float rear, bool auto, float wet, float dt)
+        public Controls controls;
+        public void Step(float gas, float turn, float front, float rear, bool auto, float wet, float dt, bool back=false)
         {
             float grip = Mathf.Lerp(1,.68f,wet);
+            float before = speed, v = Mathf.Abs(speed);
+            bool reverse = back && speed<=.2f && gas==0;
             float limit = auto ? 16.7f : 25;
-            float power = (auto ? 3.3f : 5.7f)*(1-.65f*speed/limit);
-            float brake = Mathf.Min(9,front*6.8f+rear*3.8f)*grip;
-            float accel = gas*power - (1-gas)*(.65f+.035f*speed) - brake;
-            speed = Mathf.Clamp(speed+accel*dt,0,limit);
-            steer = Mathf.MoveTowards(steer,turn,dt*(auto ? 3 : 4.5f));
+            float brake = Mathf.Min(auto ? 7 : 9,front*6.6f+rear*3.6f)*grip;
+            float drive = reverse ? (auto ? 1.65f : 1) : gas*(auto ? 3 : 5)*(1-.7f*v/limit);
+            if (brake>0 || drive==0 || (reverse ? speed>0 : speed<0))
+                speed = Mathf.MoveTowards(speed,0,dt*(brake+.65f+.035f*v+(speed<0 && !reverse ? 2 : 0)));
+            else speed = Mathf.MoveTowards(speed,reverse ? (auto ? -3.6f : -1.15f) : limit,drive*dt);
+
+            float lockRate = auto ? .29f : .4f;
             float lateral = (auto ? 4 : 7.4f)*grip*(1-brake*.045f);
-            float rate = Mathf.Min(speed*(auto ? .25f : .36f),lateral/Mathf.Max(1,speed));
-            yaw = Mathf.Repeat(yaw+steer*rate*Mathf.Rad2Deg*dt,360);
-            lean = Mathf.MoveTowards(lean,-Mathf.Atan(steer*speed*rate/9.81f)*Mathf.Rad2Deg*(auto ? .08f : .8f),85*dt);
-            dive = Mathf.Lerp(dive,speed > .1f ? -accel*.32f : 0,dt*7);
+            float range = Mathf.Min(1,lateral/(lockRate*Mathf.Max(1,speed*speed)));
+            float response = turn==0 ? 5 : auto ? 2.6f : 3.6f;
+            steer = Mathf.Clamp(Mathf.MoveTowards(steer,turn*range,dt*response*range),-range,range);
+            float rate = speed*lockRate*steer;
+            yaw = Mathf.Repeat(yaw+rate*Mathf.Rad2Deg*dt,360);
+            lean = Mathf.MoveTowards(lean,-Mathf.Atan(speed*rate/9.81f)*Mathf.Rad2Deg*(auto ? .08f : .8f),75*dt);
+            float accel = (speed-before)/dt;
+            dive = Mathf.Lerp(dive,-accel*.32f,dt*7);
+            controls = new Controls { speed=speed, steer=steer, front=front, rear=rear,
+                throttle=reverse && auto ? .5f : gas, clutch=Mathf.Clamp01(1-v/1.8f),
+                dive=dive*.024f, squat=-dive*.016f, reverse=reverse, foot=reverse && !auto ? 1 : 0 };
         }
     }
 
@@ -36,7 +48,7 @@ namespace HR.Game
         readonly Vehicle[] models = new Vehicle[2];
         BoxCollider box;
         GameObject ground;
-        float lastImpact = -1, trapped, nextGroundCheck;
+        float lastImpact = -1, nextGroundCheck;
         Vector3 lastGroundCheck;
         readonly RaycastHit[] groundHits = new RaycastHit[8];
         const int Mask = (1<<Layers.Static) | (1<<Layers.Traffic);
@@ -55,7 +67,7 @@ namespace HR.Game
             script = Streets.Arg("-keys")?.Split(',');
         }
 
-        // Scripted keys for automated checks, e.g. -keys W4,WD1.5,S2: letters held, then seconds.
+        // Scripted keys for automated checks, e.g. -keys W4,WD1.5,S2: B rolls back/reverses, _ rear brake, letters held, then seconds.
         string[] script;
         float scriptTime;
         bool Key(KeyCode k)
@@ -102,7 +114,7 @@ namespace HR.Game
             lastP = nextP = p;
             lastQ = nextQ = q;
             state = new Handling { yaw = q.eulerAngles.y };
-            Hub.PlayerSpeed = impact = trapped = throttle = 0;
+            Hub.PlayerSpeed = impact = throttle = 0;
             resets++;
         }
 
@@ -167,7 +179,8 @@ namespace HR.Game
             float front = Key(KeyCode.S) || Input.GetKey(KeyCode.DownArrow) ? 1 : 0;
             float rear = Key(KeyCode.Space) ? 1 : 0;
             scriptTime += dt;
-            state.Step(throttle,turn,front,rear,auto,Hub.Wetness,dt);
+            state.Step(throttle,turn,front,rear,auto,Hub.Wetness,dt,Key(KeyCode.B));
+            throttle = state.controls.throttle;
             transform.rotation = Quaternion.Euler(0,state.yaw,0);
             Move(transform.forward*state.speed*dt,dt);
             Animate(dt);
@@ -179,14 +192,14 @@ namespace HR.Game
             impact = Mathf.MoveTowards(impact,0,dt*3);
             Hub.PlayerSpeed = state.speed;
             model.root.localRotation = Quaternion.Euler(0,0,state.lean);
-            model.Animate(state.speed,state.steer/(1+state.speed*.25f),state.dive>.55f,dt);
+            state.controls.speed = state.speed;
+            model.Animate(in state.controls,dt);
         }
 
         void Move(Vector3 delta,float dt)
         {
             Vector3 p = transform.position, half = box.size*.5f;
             var q = transform.rotation;
-            bool blocked = false;
             for (int i=0; i<3 && delta.sqrMagnitude>1e-8f; i++)
             {
                 if (!Physics.BoxCast(p+box.center,half,delta.normalized,out var hit,q,delta.magnitude+.025f,Mask,QueryTriggerInteraction.Ignore))
@@ -198,16 +211,15 @@ namespace HR.Game
                 p += delta.normalized*travel;
                 Vector3 normal = Vector3.ProjectOnPlane(hit.normal,Vector3.up).normalized;
                 float strength = Mathf.Abs(Vector3.Dot(normal,transform.forward));
-                if (state.speed*strength > 1 && Time.time-lastImpact>.45f)
+                if (Mathf.Abs(state.speed)*strength > 1 && Time.time-lastImpact>.45f)
                 {
                     crashes++;
                     lastImpact = Time.time;
-                    impact = Mathf.Clamp01(state.speed*strength*.095f+.12f);
+                    impact = Mathf.Clamp01(Mathf.Abs(state.speed)*strength*.095f+.12f);
                     state.yaw += Vector3.Dot(normal,transform.right)*impact*14;
                 }
                 state.speed *= 1-.85f*strength;
                 delta = Vector3.ProjectOnPlane(delta.normalized*(delta.magnitude-travel),normal);
-                blocked = true;
             }
             int count = Physics.OverlapBoxNonAlloc(p+box.center,half,overlaps,q,Mask,QueryTriggerInteraction.Ignore);
             for (int i=0; i<count; i++)
@@ -216,12 +228,9 @@ namespace HR.Game
                 if (Physics.ComputePenetration(box,p,q,other,other.transform.position,other.transform.rotation,out var n,out float distance))
                 {
                     p += Vector3.ProjectOnPlane(n,Vector3.up)*(distance+.03f);
-                    blocked = true;
                 }
             }
             transform.position = p;
-            trapped = blocked && (throttle>0 || count>0) ? trapped+dt : 0;
-            if (trapped>1.3f) ResetLane();
         }
 
         void CheckGround()

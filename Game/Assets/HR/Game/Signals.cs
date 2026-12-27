@@ -28,6 +28,8 @@ namespace HR.Game
             ReplayTime = -1;
             TimeOffset = 0;
             Hub.Signals.Clear();
+            offsets.Clear();
+            Hub.Signalled = (node,edge) => offsets.ContainsKey((node,edge));
             Hub.SignalState = State;
             var claimed = new bool[w.nodes.Length];
             for (int i=0; i<w.nodes.Length; i++)
