@@ -6,7 +6,7 @@ def _mirror(s, base, head, glass, stem='chrome'):
 
 def _glass(root, parent, ms, round_=False):
     for s, x, y, z in ms:
-        g = cyl('mirror', (0, .001, 0), (0, -.002, 0), .064, seg=32) if round_ else ball('mirror', (0, 0, 0), (.066, .003, .045), sq=.72)
+        g = cyl('mirror', (0, .001, 0), (0, -.002, 0), .060, seg=32) if round_ else ball('mirror', (0, 0, 0), (.066, .003, .045), sq=.72)
         if round_: g.data.transform(Matrix.Scale(.74, 4, (0, 0, 1)))
         g.data.transform(Matrix.Translation((x, y - .006, z)) @ euler((4, 0, -s * 9))); node('Mirror_' + ('L' if s < 0 else 'R'), [g], (x, y - .006, z), parent)
 

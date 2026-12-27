@@ -11,3 +11,4 @@ Builds/
 *.blend1
 *.part
 art/source/
+__pycache__/

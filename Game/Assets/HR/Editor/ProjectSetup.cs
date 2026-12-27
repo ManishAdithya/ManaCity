@@ -1,0 +1,122 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using HR.Core;
+using HR.World;
+using UnityEditor;
+using UnityEditor.Build;
+using UnityEditor.Build.Reporting;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
+
+namespace HR.EditorTools
+{
+    /// Batch entry points: -executeMethod HR.EditorTools.ProjectSetup.Run | .Build
+    public static class ProjectSetup
+    {
+        const string Src = "Assets/HR/World/Source/", Mats = "Assets/HR/World/Materials/", Res = "Assets/Resources/", Scene = "Assets/Scenes/Main.unity";
+        static Shader Lit => Shader.Find("Universal Render Pipeline/Lit");
+
+        [MenuItem("Hyderabad Rush/Set up project")]
+        public static void Run()
+        {
+            foreach (var d in new[] { Mats, Res + "World", "Assets/Scenes", "Assets/Settings" }) Directory.CreateDirectory(d); AssetDatabase.Refresh();
+            Pipeline(); Textures(); var mats = Materials(); Models(mats); Library(mats); MainScene(); Player(); AssetDatabase.SaveAssets(); Debug.Log("HR SETUP DONE");
+        }
+
+        static void Pipeline()
+        {
+            const string path = "Assets/Settings/URP.asset"; var a = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>(path);
+            if (!a)
+            {
+                var data = ScriptableObject.CreateInstance<UniversalRendererData>(); AssetDatabase.CreateAsset(data, "Assets/Settings/Renderer.asset"); ResourceReloader.TryReloadAllNullIn(data, "Packages/com.unity.render-pipelines.universal"); data.postProcessData = AssetDatabase.LoadAssetAtPath<PostProcessData>("Packages/com.unity.render-pipelines.universal/Runtime/Data/PostProcessData.asset");
+                var t = typeof(UniversalRendererData).Assembly.GetType("UnityEngine.Rendering.Universal.ScreenSpaceAmbientOcclusion"); if (t != null) { var f = (ScriptableRendererFeature)ScriptableObject.CreateInstance(t); f.name = "SSAO"; AssetDatabase.AddObjectToAsset(f, data); var s = new SerializedObject(f); void Set(string n, float v) { var p = s.FindProperty("m_Settings." + n); if (p == null) return; if (p.propertyType == SerializedPropertyType.Float) p.floatValue = v; else if (p.propertyType == SerializedPropertyType.Boolean) p.boolValue = v > 0; else p.intValue = (int)v; } Set("Intensity", 1.6f); Set("Radius", .35f); Set("Downsample", 1); Set("DirectLightingStrength", .2f); s.ApplyModifiedPropertiesWithoutUndo(); data.rendererFeatures.Add(f); }
+                EditorUtility.SetDirty(data); a = UniversalRenderPipelineAsset.Create(data); AssetDatabase.CreateAsset(a, path);
+            }
+            var so = new SerializedObject(a); void P(string n, Action<SerializedProperty> f) { var p = so.FindProperty(n); if (p != null) f(p); else Debug.LogWarning("URP property missing: " + n); }
+            P("m_ShadowCascadeCount", p => p.intValue = 4); P("m_ShadowDistance", p => p.floatValue = 150); P("m_MainLightShadowmapResolution", p => p.intValue = 2048); P("m_SoftShadowsSupported", p => p.boolValue = true); P("m_SupportsHDR", p => p.boolValue = true); P("m_MSAA", p => p.intValue = 1); P("m_RequireDepthTexture", p => p.boolValue = true); P("m_UseSRPBatcher", p => p.boolValue = true); P("m_AdditionalLightsRenderingMode", p => p.intValue = 0);
+            so.ApplyModifiedPropertiesWithoutUndo(); GraphicsSettings.defaultRenderPipeline = a; int q = QualitySettings.GetQualityLevel(); for (int i = 0; i < QualitySettings.names.Length; i++) { QualitySettings.SetQualityLevel(i, false); QualitySettings.renderPipeline = a; QualitySettings.vSyncCount = 1; QualitySettings.anisotropicFiltering = AnisotropicFiltering.ForceEnable; QualitySettings.lodBias = 1.5f; } QualitySettings.SetQualityLevel(q, false);
+        }
+
+        static void Textures()
+        {
+            var dirs = new[] { Src.TrimEnd('/'), Res + "People/Textures", Res + "Props/Textures", Res + "World" }.Where(AssetDatabase.IsValidFolder).ToArray();
+            foreach (var g in AssetDatabase.FindAssets("t:Texture", dirs))
+            {
+                var p = AssetDatabase.GUIDToAssetPath(g); if (AssetImporter.GetAtPath(p) is not TextureImporter t) continue; string n = Path.GetFileNameWithoutExtension(p); if (t.userData == "hr1") continue; t.userData = "hr1"; t.maxTextureSize = n.StartsWith("asphalt") || n == "signs" || n == "leaves" ? 4096 : 2048; t.anisoLevel = 8; t.mipmapEnabled = true; t.streamingMipmaps = false;
+                if (p.EndsWith(".hdr")) { t.textureShape = TextureImporterShape.TextureCube; t.generateCubemap = TextureImporterGenerateCubemap.AutoCubemap; t.sRGBTexture = false; var s = new TextureImporterSettings(); t.ReadTextureSettings(s); s.cubemapConvolution = TextureImporterCubemapConvolution.Specular; s.seamlessCubemap = true; t.SetTextureSettings(s); t.maxTextureSize = 1024; }
+                else if (n.EndsWith("_nor") || n.EndsWith("_normal")) { t.textureType = TextureImporterType.NormalMap; if (p.Contains("People")) t.maxTextureSize = 512; }
+                else if (n.EndsWith("_arm")) t.sRGBTexture = false; else if (p.EndsWith(".png")) { t.alphaIsTransparency = true; t.mipMapsPreserveCoverage = true; t.alphaTestReferenceValue = .4f; }
+                t.SaveAndReimport();
+            }
+        }
+
+        static Texture2D T(string p) => AssetDatabase.LoadAssetAtPath<Texture2D>(p);
+        static Material M(string name, Shader s) { string p = Mats + name + ".mat"; var m = AssetDatabase.LoadAssetAtPath<Material>(p); if (!m) { m = new Material(s) { name = name }; AssetDatabase.CreateAsset(m, p); } m.shader = s; m.enableInstancing = true; EditorUtility.SetDirty(m); return m; }
+        static Material Scan(string name, string shader, string tex, float tile, float bump = 1, float gloss = 1, float wet = 0, float world = 0)
+        {
+            var m = M(name, Shader.Find("HR/" + shader)); m.SetTexture("_Albedo", T(Src + "textures/" + tex + "_diff.jpg")); m.SetTexture("_Normal", T(Src + "textures/" + tex + "_nor.jpg")); m.SetTexture("_Mask", T(Src + "textures/" + tex + "_arm.jpg")); m.SetFloat("_Tile", tile); m.SetFloat("_Bump", bump); if (shader == "Surface") { m.SetFloat("_Gloss", gloss); m.SetFloat("_WetAmount", wet); m.SetFloat("_Mode", world); } return m;
+        }
+        static Material Plain(string name, Color c, float metal, float smooth, bool clear = false)
+        {
+            var m = M(name, Lit); m.SetColor("_BaseColor", c); m.SetFloat("_Metallic", metal); m.SetFloat("_Smoothness", smooth);
+            if (clear) { m.SetFloat("_Surface", 1); m.SetFloat("_Blend", 0); m.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha); m.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha); m.SetFloat("_ZWrite", 0); m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT"); m.renderQueue = 3000; m.SetOverrideTag("RenderType", "Transparent"); } return m;
+        }
+        static Color L(float r, float g, float b) => new Color(r, g, b).gamma; // art/blender/lib.py stores linear colours
+
+        static Dictionary<string, Material> Materials()
+        {
+            var d = new Dictionary<string, Material>(); void A(Material m) => d[m.name] = m;
+            A(Plain("paint", L(.55f, .03f, .03f), .25f, .86f)); var paints = new[] { L(.75f, .75f, .74f), L(.42f, .43f, .45f), L(.03f, .03f, .035f), L(.02f, .05f, .16f), L(.42f, .02f, .02f), L(.16f, .17f, .18f), L(.03f, .14f, .3f), L(.36f, .24f, .13f), L(.7f, .7f, .68f), L(.05f, .12f, .09f) }; for (int i = 0; i < paints.Length; i++) { var m = Plain("paint_" + i, paints[i], i == 0 || i == 8 ? 0 : .35f, .88f); A(m); Directory.CreateDirectory(Res + "Paints"); var pp = Res + "Paints/paint_" + i + ".mat"; if (!AssetDatabase.LoadAssetAtPath<Material>(pp)) AssetDatabase.CopyAsset(Mats + "paint_" + i + ".mat", pp); }
+            A(Plain("paint2", L(.8f, .8f, .78f), .05f, .8f)); A(Plain("auto_yellow", L(.80f, .42f, .02f), 0, .7f)); A(Plain("auto_green", L(.02f, .22f, .08f), 0, .7f)); A(Plain("canvas", L(.018f, .018f, .02f), 0, .25f)); A(Plain("black", L(.012f, .012f, .013f), 0, .5f)); A(Plain("gap", Color.black, 0, .1f)); A(Plain("rubber", L(.014f, .014f, .014f), 0, .2f)); A(Plain("grip", L(.02f, .02f, .02f), 0, .3f)); A(Plain("chrome", L(.8f, .8f, .82f), 1, .93f)); A(Plain("steel", L(.42f, .42f, .43f), 1, .62f)); A(Plain("alloy", L(.5f, .5f, .52f), 1, .7f)); A(Plain("engine", L(.2f, .2f, .205f), .9f, .5f));
+            A(Plain("glass", new Color(.05f, .06f, .065f, .62f), 0, .96f, true)); A(Plain("mirror", L(.9f, .9f, .9f), 1, .98f)); A(Plain("seat", L(.022f, .02f, .02f), 0, .42f)); A(Plain("interior", L(.035f, .033f, .032f), 0, .2f)); A(Plain("lamp", L(.92f, .93f, .95f), .3f, .94f)); A(Plain("lamp_red", L(.45f, .01f, .01f), 0, .88f)); var lr = d["lamp_red"]; lr.EnableKeyword("_EMISSION"); lr.SetColor("_EmissionColor", new Color(.5f, .01f, .01f)); A(Plain("lamp_amber", L(.85f, .26f, .02f), 0, .85f)); A(Plain("plate_white", L(.8f, .8f, .78f), 0, .5f)); A(Plain("plate_yellow", L(.82f, .58f, .03f), 0, .5f)); A(Plain("wood", L(.23f, .11f, .05f), 0, .3f)); A(Plain("cargo", L(.35f, .1f, .03f), 0, .4f)); A(Plain("needle", L(.8f, .03f, .01f), 0, .6f)); A(Plain("red", L(.5f, .015f, .015f), 0, .6f)); A(Plain("concrete", L(.42f, .4f, .37f), 0, .15f)); A(Plain("insulator", L(.3f, .13f, .07f), 0, .7f)); A(Plain("paint_yellow", L(.7f, .5f, .05f), 0, .4f)); A(Plain("lampcase", L(.6f, .6f, .6f), .2f, .6f));
+            var g = Plain("gauge", Color.white, 0, .5f); g.SetTexture("_BaseMap", T(Res + "World/dial.jpg")); A(g); var bark = Plain("bark", Color.white * .8f, 0, .1f); bark.SetTexture("_BaseMap", T(Src + "textures/bark_brown_02_diff.jpg")); bark.SetTexture("_BumpMap", T(Src + "textures/bark_brown_02_nor.jpg")); bark.EnableKeyword("_NORMALMAP"); A(bark); var lv = M("leaves", Shader.Find("HR/Foliage")); lv.SetTexture("_Albedo", T(Res + "Props/Textures/leaves.png")); lv.SetFloat("_Cut", .35f); A(lv);
+            foreach (var f in Directory.Exists(Res + "People/Textures") ? Directory.GetFiles(Res + "People/Textures", "*_color.*").Where(x => !x.EndsWith(".meta")) : new string[0]) { var n = Path.GetFileNameWithoutExtension(f).Replace("_color", ""); var m = Plain(n, Color.white, 0, .22f); m.SetTexture("_BaseMap", T(f.Replace('\\', '/'))); var nr = T(Res + "People/Textures/" + n + "_normal.jpg"); if (nr) { m.SetTexture("_BumpMap", nr); m.EnableKeyword("_NORMALMAP"); } if (n.Contains("opacity")) { m.SetFloat("_AlphaClip", 1); m.SetFloat("_Cutoff", .4f); m.SetFloat("_Cull", 0); m.EnableKeyword("_ALPHATEST_ON"); m.renderQueue = 2450; } A(m); }
+            foreach (var f in Directory.Exists(Res + "Props/Textures") ? Directory.GetFiles(Res + "Props/Textures", "*_diff.*").Where(x => !x.EndsWith(".meta")) : new string[0]) { var n = Path.GetFileNameWithoutExtension(f).Replace("_diff", ""); Material m; if (n == "shrub" || n == "weed") { m = M("prop_" + n, Shader.Find("HR/Foliage")); m.SetTexture("_Albedo", T(f.Replace('\\', '/'))); m.SetFloat("_Cut", .4f); m.SetFloat("_Sway", .02f); } else { m = Plain("prop_" + n, Color.white, 0, .32f); m.SetTexture("_BaseMap", T(f.Replace('\\', '/'))); var nr = T(Res + "Props/Textures/" + n + "_nor.jpg"); if (nr) { m.SetTexture("_BumpMap", nr); m.EnableKeyword("_NORMALMAP"); } if (f.EndsWith(".png")) { m.SetFloat("_AlphaClip", 1); m.SetFloat("_Cutoff", .4f); m.EnableKeyword("_ALPHATEST_ON"); m.renderQueue = 2450; } } A(m); }
+            var rd = Scan("W_Road", "Road", "asphalt_02", .28f, 1.1f); rd.SetTexture("_Second", T(Src + "textures/asphalt_04_diff.jpg")); A(rd); A(Scan("W_Ground", "Surface", "brown_mud_dry", .22f, 1.2f, .7f, 1, 1)); A(Scan("W_Paver", "Surface", "concrete_pavers", .5f, 1, 1, 1, 1)); A(Scan("W_Kerb", "Surface", "concrete_wall_008", .5f, .8f, .8f, .8f)); A(Scan("W_Concrete", "Surface", "grey_plaster_02", .35f, .8f, .5f, .5f)); A(Scan("W_Facade", "Facade", "painted_plaster_wall", .3f, .7f)); A(Scan("W_Roof", "Surface", "concrete_floor_worn_001", .3f, 1, .8f, .8f, 1)); A(Scan("W_Shutter", "Surface", "painted_metal_shutter", .42f, 1, 1)); A(Scan("W_Metal", "Surface", "concrete_wall_008", .8f, .15f, 1.6f)); A(Scan("W_Paint", "Surface", "painted_plaster_wall", .8f, .3f, 1)); A(Scan("W_Grass", "Surface", "dirt", .3f, 1, .5f, .6f, 1)); A(Scan("W_Tank", "Surface", "painted_plaster_wall", .5f, .15f, 2.2f));
+            var sg = Plain("W_Sign", Color.white, 0, .55f); sg.SetTexture("_BaseMap", T(Res + "World/signs.jpg")); A(sg); A(Plain("W_Water", L(.03f, .045f, .035f), 0, .95f)); A(Plain("W_Cable", L(.01f, .01f, .01f), 0, .3f)); var sig = M("W_Signal", Shader.Find("Universal Render Pipeline/Unlit")); A(sig); return d;
+        }
+
+        static void Models(Dictionary<string, Material> mats)
+        {
+            foreach (var g in AssetDatabase.FindAssets("t:Model", new[] { "Assets/Resources" }))
+            {
+                var p = AssetDatabase.GUIDToAssetPath(g); var i = (ModelImporter)AssetImporter.GetAtPath(p); bool ped = p.Contains("/People/"); i.materialImportMode = ModelImporterMaterialImportMode.ImportViaMaterialDescription; i.importCameras = i.importLights = false; i.importNormals = ModelImporterNormals.Import; i.importTangents = ModelImporterTangents.CalculateMikk; i.meshCompression = ModelImporterMeshCompression.Off; i.animationType = ped ? ModelImporterAnimationType.Legacy : ModelImporterAnimationType.None; i.importAnimation = ped; i.isReadable = false;
+                if (!ped) { var pr = typeof(ModelImporter).GetProperty("generateMeshLods"); if (pr != null) pr.SetValue(i, true); }
+                if (ped) i.clipAnimations = new[] { new ModelImporterClipAnimation { name = "walk", takeName = i.defaultClipAnimations.FirstOrDefault()?.takeName ?? "Take 001", firstFrame = 0, lastFrame = 30, loopTime = true, wrapMode = WrapMode.Loop }, new ModelImporterClipAnimation { name = "idle", takeName = i.defaultClipAnimations.FirstOrDefault()?.takeName ?? "Take 001", firstFrame = 40, lastFrame = 100, loopTime = true, wrapMode = WrapMode.Loop } };
+                var names = AssetDatabase.LoadAllAssetsAtPath(p).OfType<Material>().Select(m => m.name).Concat(i.GetExternalObjectMap().Keys.Where(k => k.type == typeof(Material)).Select(k => k.name)).Distinct().ToArray(); foreach (var n in names) if (mats.TryGetValue(n, out var m)) i.AddRemap(new AssetImporter.SourceAssetIdentifier(typeof(Material), n), m); else Debug.LogWarning($"No material '{n}' for {p}"); i.SaveAndReimport();
+            }
+        }
+
+        static void Library(Dictionary<string, Material> m)
+        {
+            const string path = Res + "World/Library.asset"; var l = AssetDatabase.LoadAssetAtPath<HR.World.Library>(path); if (!l) { l = ScriptableObject.CreateInstance<HR.World.Library>(); AssetDatabase.CreateAsset(l, path); }
+            l.materials = new[] { "Road", "Ground", "Paver", "Kerb", "Concrete", "Facade", "Roof", "Shutter", "Metal", "Paint", "Sign", "Water", "Grass", "Cable", "Tank" }.Select(n => m["W_" + n]).ToArray(); GameObject G(string n) => AssetDatabase.LoadAssetAtPath<GameObject>(Res + n + ".fbx");
+            l.props = new[] { "Props/tree0", "Props/tree1", "Props/tree2", "Props/palm", "Props/shrub", "Props/weed", "Props/pole", "Props/lamp", "Vehicles/scooter", "Vehicles/motorcycle", "Props/coveredcar", "Props/cart", "Props/crate", "Props/crateb", "Props/trash", "Props/cement", "Props/box", "Props/bench", "Props/tyre", "Props/lpg", "Props/bottle", "Props/utilitybox", "Props/powerbox", "Props/bin" }.Select(G).ToArray(); l.boards = T(Res + "World/boards.jpg"); l.signalPole = m["W_Signal"];
+            var hdr = SkyName; var cube = AssetDatabase.LoadAssetAtPath<Cubemap>(Src + "hdris/" + hdr + ".hdr"); l.reflection = cube; l.sky = M("W_Sky", Shader.Find("Skybox/Cubemap")); l.sky.SetTexture("_Tex", cube); l.sky.SetFloat("_Exposure", SkyExposure); l.sky.SetFloat("_Rotation", SkyRotation); l.sky.SetColor("_Tint", new Color(.52f, .5f, .48f)); l.sunDirection = SunDirection; EditorUtility.SetDirty(l);
+        }
+        // sun placement measured from the sky image (see art/README.md)
+        const string SkyName = "industrial_sunset_02_puresky"; const float SkyExposure = 1.1f, SkyRotation = 0; static Vector3 SunDirection => Quaternion.Euler(19, 215, 0) * Vector3.forward;
+
+        static void MainScene()
+        {
+            var s = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single); new GameObject("Bootstrap").AddComponent<Bootstrap>(); EditorSceneManager.SaveScene(s, Scene); EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(Scene, true) };
+        }
+
+        static void Player()
+        {
+            PlayerSettings.productName = "Hyderabad Rush - North Edition"; PlayerSettings.companyName = "ManaCity"; PlayerSettings.colorSpace = ColorSpace.Linear; PlayerSettings.defaultScreenWidth = 1920; PlayerSettings.defaultScreenHeight = 1080; PlayerSettings.fullScreenMode = FullScreenMode.FullScreenWindow; PlayerSettings.runInBackground = true; PlayerSettings.SetScriptingBackend(NamedBuildTarget.Standalone, ScriptingImplementation.Mono2x); PlayerSettings.gcIncremental = true; PlayerSettings.SplashScreen.show = false;
+            var so = new SerializedObject(AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/GraphicsSettings.asset")[0]); var arr = so.FindProperty("m_AlwaysIncludedShaders"); foreach (var n in new[] { "Universal Render Pipeline/Unlit", "Universal Render Pipeline/Lit" }) { var sh = Shader.Find(n); bool has = false; for (int i = 0; i < arr.arraySize; i++) has |= arr.GetArrayElementAtIndex(i).objectReferenceValue == sh; if (!has && n.EndsWith("Unlit")) { arr.InsertArrayElementAtIndex(arr.arraySize); arr.GetArrayElementAtIndex(arr.arraySize - 1).objectReferenceValue = sh; } } so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        [MenuItem("Hyderabad Rush/Build Windows game")]
+        public static void Build()
+        {
+            var r = BuildPipeline.BuildPlayer(new BuildPlayerOptions { scenes = new[] { Scene }, locationPathName = "../Builds/HyderabadRush/HyderabadRush.exe", target = BuildTarget.StandaloneWindows64, options = BuildOptions.CompressWithLz4 });
+            Debug.Log($"HR BUILD {r.summary.result} {r.summary.totalSize / 1048576} MB, {r.summary.totalErrors} errors"); if (Application.isBatchMode) EditorApplication.Exit(r.summary.result == BuildResult.Succeeded ? 0 : 1);
+        }
+    }
+}

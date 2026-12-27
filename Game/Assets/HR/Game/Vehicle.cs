@@ -20,7 +20,7 @@ namespace HR.Game
             half = sizes[type]*.5f;
             string id = player ? (type == 0 ? VehicleIds.PlayerAuto : VehicleIds.PlayerBike) : VehicleIds.Traffic[type];
             var prefab = VehicleIds.Load(id);
-            if (prefab) root = Object.Instantiate(prefab,parent,false).transform;
+            if (prefab) { root = Object.Instantiate(prefab,parent,false).transform; Dress(id,player); }
             else
             {
                 root = new GameObject(id).transform;
@@ -47,6 +47,29 @@ namespace HR.Game
                     default: if (t.name.StartsWith("Wheel_")) wheels.Add(t); break;
                 }
             }
+        }
+
+        static Material[] paints;
+        static int dressed;
+        /// Gives each traffic vehicle its own paint and a posed rider; the player gets first-person arms.
+        void Dress(string id, bool player)
+        {
+            int n = dressed++;
+            if (!player)
+            {
+                paints ??= Resources.LoadAll<Material>("Paints");
+                if (paints.Length>0) foreach (var r in root.GetComponentsInChildren<Renderer>(true))
+                {
+                    var mats = r.sharedMaterials; bool hit = false;
+                    for (int i=0; i<mats.Length; i++) if (mats[i] && mats[i].name=="paint") { mats[i] = paints[(n*7+n/3)%paints.Length]; hit = true; }
+                    if (hit) r.sharedMaterials = mats;
+                }
+            }
+            var prefab = player ? Resources.Load<GameObject>("Riders/"+id+"_arms") : null;
+            for (int k=4; !player && k>0 && !prefab; k--) prefab = Resources.Load<GameObject>("Riders/"+id+"_"+(n*5+n/4)%k);
+            if (!prefab) return;
+            var body = Object.Instantiate(prefab,root,false).transform;
+            if (player) foreach (var t in root.GetComponentsInChildren<Transform>(true)) if (t.name=="Steer") { body.SetParent(t,true); break; }
         }
 
         public void Animate(float speed, float turn, bool braking, float dt)

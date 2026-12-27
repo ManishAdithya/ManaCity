@@ -1,7 +1,7 @@
 """Poses the MIT-licensed Rocketbox people as riders, drivers, first-person arms and pedestrians.
 blender -b --factory-startup -P art/blender/people.py -- riders|arms|peds|textures [--preview dir]"""
 import sys, os; HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
-import json, glob, numpy as np; from lib import *; import autos, bikes
+import subprocess, zlib, glob, numpy as np; from lib import *; import autos, bikes
 from mathutils import Quaternion
 ROOT = os.path.abspath(os.path.join(HERE, '../..')); SRC = os.path.join(ROOT, 'art/source/people'); RES = os.path.join(ROOT, 'Game/Assets/Resources')
 args = sys.argv[sys.argv.index('--') + 1:]; PREV = args[args.index('--preview') + 1] if '--preview' in args else None
@@ -26,10 +26,10 @@ class Person:
         S, to = s.head(up), Vector(to); a, c = (s.head(lo) - S).length, (s.head(end) - s.head(lo)).length; d = to - S; L = min(d.length, (a + c) * .995); d.normalize()
         pole = Vector(pole); pole = (pole - d * pole.dot(d)).normalized(); x = (a * a - c * c + L * L) / (2 * L); s.aim(up, lo, S + d * x + pole * math.sqrt(max(a * a - x * x, 0))); s.aim(lo, end, S + d * L)
     def rx(s, n, deg): s.turn(n, Quaternion((1, 0, 0), math.radians(deg)))
-    def grip(s, side, at, curl=(38, 62, 50), back=(0, -.085, .034)):
+    def grip(s, side, at, curl=(46, 74, 56), back=(0, -.072, .004)):
         """Hand on a bar running along X at point `at`."""
         k = -1 if side == 'L' else 1; at = Vector(at); s.ik(f'{side} UpperArm', f'{side} Forearm', f'{side} Hand', at + Vector(back), (k * .55, -.35, -1))
-        s.aim(f'{side} Hand', f'{side} Finger2', s.head(f'{side} Hand') + Vector((-k * .05, .1, .012)))
+        s.aim(f'{side} Hand', f'{side} Finger2', s.head(f'{side} Hand') + Vector((-k * .05, .1, .022)))
         f, t = s.head(f'{side} Finger1'), s.head(f'{side} Finger4'); fwd = (s.head(f'{side} Finger2') - s.head(f'{side} Hand')).normalized(); a = f - t; a -= fwd * a.dot(fwd); w = Vector((-k, 0, .05)); w -= fwd * w.dot(fwd); s.turn(f'{side} Hand', a.rotation_difference(w))
         for i in (1, 2, 3, 4):
             for j, c in enumerate(curl): s.rx(f'{side} Finger{i}{j or ""}', -c)
@@ -60,11 +60,13 @@ def textures():
     """Copies people textures, shifting light skin towards South Indian tones."""
     os.makedirs(f'{RES}/People/Textures', exist_ok=True)
     for i, f in enumerate(sorted(glob.glob(f'{SRC}/*/*_color.*'))):
-        im = bpy.data.images.load(f); im.colorspace_settings.name = 'Non-Color'; a = np.empty(len(im.pixels), 'f'); im.pixels.foreach_get(a); a = a.reshape(-1, 4); r, g, b = a[:, 0], a[:, 1], a[:, 2]; mx = np.maximum(r, 1e-3)
+        size = 1024; raw = subprocess.run(["ffmpeg", "-v", "error", "-i", f, "-vf", f"scale={size}:{size}", "-f", "rawvideo", "-pix_fmt", "rgba", "-"], capture_output=True, check=True).stdout
+        a = np.frombuffer(raw, "u1").reshape(-1, 4).astype("f") / 255
+        r, g, b = a[:, 0], a[:, 1], a[:, 2]; mx = np.maximum(r, 1e-3)
         sat = (mx - np.minimum(g, b)) / mx; mask = np.clip((r - g - .035) / .05, 0, 1) * np.clip((g - b + .02) / .04, 0, 1) * np.clip((sat - .16) / .08, 0, 1) * np.clip((.72 - sat) / .1, 0, 1) * np.clip((r - .42) / .12, 0, 1)
         if '_head_' in f: mask = np.maximum(mask, np.clip((r - .35) / .2, 0, 1) * np.clip((r - b - .06) / .05, 0, 1))
-        k = .62 + .1 * ((hash(os.path.basename(os.path.dirname(f))) % 100) / 100); tone = np.array([k, k * .84, k * .72], 'f'); a[:, :3] *= 1 - mask[:, None] * (1 - tone); im.pixels.foreach_set(a)
-        png = f.endswith('.png'); im.filepath_raw = f'{RES}/People/Textures/{os.path.basename(f)}'; im.file_format = 'PNG' if png else 'JPEG'; im.save(); bpy.data.images.remove(im)
+        k = .74 + .12 * ((zlib.crc32(os.path.basename(os.path.dirname(f)).encode()) % 100) / 100); tone = np.array([k, k * .88, k * .79], 'f'); a[:, :3] *= 1 - mask[:, None] * (1 - tone); 
+        out = f'{RES}/People/Textures/{os.path.basename(f)}'; subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', f'{size}x{size}', '-i', '-', '-q:v', '2', out], input=(np.clip(a, 0, 1) * 255).astype('u1').tobytes(), check=True)
     import shutil
     for f in glob.glob(f'{SRC}/*/*_normal.jpg'): shutil.copy(f, f'{RES}/People/Textures/')
     print('TEXTURES', len(os.listdir(f'{RES}/People/Textures')))
@@ -77,7 +79,7 @@ RIDERS = [('scooter', 'Male_Adult_08', 'black'), ('scooter', 'Business_Male_06',
 def pos(n): return world_pivot(bpy.data.objects[n])
 
 def ride(p, bars=True):
-    p.sit(pos('Seat_Driver'), 9)
+    p.sit(pos('Seat_Driver') + Vector((0, .02, 0)), 15)
     for s in 'LR': p.foot(s, pos('Peg_' + s)); p.grip(s, pos('Grip_' + s))
 
 def riders():
@@ -86,7 +88,7 @@ def riders():
         reset(); getattr(bikes, vid)(); p = Person(pid); ride(p); extra = helmet(p, hel) if hel else []; i = n.get(vid, 0); n[vid] = i + 1; ob = p.bake('body', 4200); root = node(f'{vid}_{i}', [ob] + extra); export(root, f'{RES}/Riders/{vid}_{i}.fbx')
         if PREV: render(f'{PREV}/r_{vid}_{i}.jpg', (-1.9, 2.6, 1.6), (0, 0, .85), res=(480, 480), lens=50, hdri=HD, samples=16)
     for i, pid in enumerate(('Male_Adult_14', 'Male_Adult_20')):
-        reset(); autos.auto(); p = Person(pid); p.sit(pos('Seat_Driver'), 5, .08)
+        reset(); autos.auto(); p = Person(pid); p.sit(pos('Seat_Driver') + Vector((0, .04, -.04)), 12, .05)
         for s, k in (('L', -1), ('R', 1)): p.foot(s, (k * .16, .55, .37)); p.grip(s, (k * .385, .608, .993))
         ob = p.bake('body', 3500); root = node(f'auto_{i}', [ob]); export(root, f'{RES}/Riders/auto_{i}.fbx')
         if PREV: render(f'{PREV}/r_auto_{i}.jpg', (-2.2, 3.4, 1.7), (0, 0, .85), res=(480, 480), lens=50, hdri=HD, samples=16)
@@ -94,11 +96,11 @@ def riders():
 def arms():
     for vid, mod, pid in (('player_bike', bikes, 'Male_Adult_08'), ('player_auto', autos, 'Male_Adult_14')):
         reset(); getattr(mod, vid)(); p = Person(pid)
-        if vid == 'player_bike': p.sit(pos('Seat_Driver') + Vector((0, -.06, 0)), 6); g = {s: pos('Grip_' + s) for s in 'LR'}
-        else: p.sit(pos('Seat_Driver'), 4, .08); g = {'L': Vector((-.385, .608, .993)), 'R': Vector((.385, .608, .993))}
-        for s in 'LR': p.grip(s, g[s], curl=(34, 58, 48))
+        if vid == 'player_bike': p.sit(pos('Seat_Driver') + Vector((0, .05, .02)), 14); g = {s: pos('Grip_' + s) for s in 'LR'}
+        else: p.sit(pos('Seat_Driver') + Vector((0, .06, 0)), 12, .08); g = {'L': Vector((-.385, .608, .993)), 'R': Vector((.385, .608, .993))}
+        for s in 'LR': p.grip(s, g[s], curl=(46, 74, 56))
         ob = p.bake('Arms', None, ('Forearm', 'Hand', 'Finger', 'UpperArm')); root = node(f'{vid}_arms', [ob]); export(root, f'{RES}/Riders/{vid}_arms.fbx')
-        if PREV: e = pos('Eye'); render(f'{PREV}/a_{vid}.jpg', e, e + Vector((0, 1, -.30)), lens=19, hdri=HD, samples=24); render(f'{PREV}/a_{vid}_side.jpg', (-1.3, .9, 1.6), (0, .15, 1.05), lens=45, samples=16)
+        if PREV: e = pos('Eye'); render(f'{PREV}/a_{vid}.jpg', e, e + Vector((0, 1, -.30)), lens=19, hdri=HD, samples=24); render(f'{PREV}/a_{vid}_side.jpg', (-.75, .75, 1.35), (-.36, .2, 1.03), lens=45, samples=16)
 
 PEDS = ['Business_Male_06', 'Male_Adult_08', 'Male_Adult_11', 'Male_Adult_14', 'Male_Adult_15', 'Male_Adult_20', 'Female_Adult_03', 'Female_Adult_06', 'Female_Adult_10']
 def peds():

@@ -9,6 +9,7 @@ namespace HR.Game
         sealed class Walker
         {
             public Transform body;
+            public Animation gait;
             public Lane lane;
             public float speed, wait;
             public bool crossing;
@@ -29,7 +30,7 @@ namespace HR.Game
                     var art = Instantiate(models[i%models.Length],obj.transform,false);
                     foreach (var t in art.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = Layers.Pedestrian;
                 }
-                var p = people[i] = new Walker { body=obj.transform, speed=1.1f+(float)rng.NextDouble()*.65f };
+                var p = people[i] = new Walker { body=obj.transform, gait=obj.GetComponentInChildren<Animation>(), speed=1.1f+(float)rng.NextDouble()*.65f };
                 Place(p);
             }
         }
@@ -67,6 +68,7 @@ namespace HR.Game
                     if (p.lane.s>=p.lane.Stop && (here-p.target).sqrMagnitude<.04f)
                     {
                         p.wait += Time.deltaTime;
+                        if (p.gait) p.gait.CrossFade("idle",.25f);
                         if (p.wait<2 || Hub.SignalState(p.lane.Exit,p.lane.edge.index)==HR.Core.Light.Amber) continue;
                         p.lane.Pose(out _,out var d);
                         var across = here+RoadMath.Right(d)*(p.lane.edge.width+1.4f);
@@ -77,6 +79,8 @@ namespace HR.Game
                     }
                 }
                 if ((p.target-here).sqrMagnitude>.00001f) p.body.forward = (p.target-here).normalized;
+                bool moving = (p.target-here).sqrMagnitude>.0004f;
+                if (p.gait) { p.gait.CrossFade(moving ? "walk" : "idle",.25f); if (moving) p.gait["walk"].speed = p.speed/1.25f; }
                 p.body.position = Vector3.MoveTowards(here,p.target,step);
                 if (p.crossing && (p.target-p.body.position).sqrMagnitude<.01f)
                 {
