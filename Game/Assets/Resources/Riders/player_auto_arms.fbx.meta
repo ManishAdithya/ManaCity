@@ -7,8 +7,23 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: hand
+    second: {fileID: 2100000, guid: 9eac4e5a0b1b8ed44a1ed91fd93f74ad, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: m012_body
     second: {fileID: 2100000, guid: 889f79dc28cc507418c63597f6355449, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: sleeve_khaki
+    second: {fileID: 2100000, guid: db2d8bd2cfce49a4b9ee3b41ad950c8b, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: thread
+    second: {fileID: 2100000, guid: 703d3b849383589469bb8886d9a863a3, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0
@@ -111,6 +126,6 @@ ModelImporter:
   importBlendShapeDeformPercent: 1
   remapMaterialsIfMaterialImportModeIsNone: 0
   additionalBone: 0
-  userData: 
+  userData: hr4 3021980
   assetBundleName: 
   assetBundleVariant: 

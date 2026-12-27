@@ -7,8 +7,28 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: alloy
+    second: {fileID: 2100000, guid: f7e3f2155aa6f6f4ebd6d1080e0edd86, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: auto_canvas
+    second: {fileID: 2100000, guid: 4b46c867e3c77e547852f50cfd68be19, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: auto_deco
+    second: {fileID: 2100000, guid: 31b363f9230c1a446be82b88a6f10559, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: auto_green
     second: {fileID: 2100000, guid: f690138d26a47e0418807de638442645, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: auto_quilt
+    second: {fileID: 2100000, guid: 97685df91ce68fe49b65338c3313cc1f, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
@@ -29,6 +49,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: chrome
     second: {fileID: 2100000, guid: dfa73500b022d1a45b92bb46a334629e, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: dash
+    second: {fileID: 2100000, guid: b1b1475305219fd46a0bdda7e87650e3, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
@@ -67,8 +92,18 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: plate
+    second: {fileID: 2100000, guid: c61dd27983da9ad4888f365f3cb5b56b, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: plate_yellow
     second: {fileID: 2100000, guid: 4bb3bb123cba9254ebf158c75c400ecc, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: red
+    second: {fileID: 2100000, guid: 47cf54aa1c482f442920287fd1dbb049, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
@@ -121,7 +156,7 @@ ModelImporter:
     sortHierarchyByName: 1
     importPhysicalCameras: 1
     importVisibility: 1
-    importBlendShapes: 1
+    importBlendShapes: 0
     importCameras: 0
     importLights: 0
     nodeNameCollisionStrategy: 1
@@ -186,6 +221,6 @@ ModelImporter:
   importBlendShapeDeformPercent: 1
   remapMaterialsIfMaterialImportModeIsNone: 0
   additionalBone: 0
-  userData: hr3
+  userData: hr4 1514364
   assetBundleName: 
   assetBundleVariant: 

@@ -14,6 +14,16 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: m204_head
     second: {fileID: 2100000, guid: 44c8a52db5314ee4fb0e8363f6fa6128, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: plate_white
+    second: {fileID: 2100000, guid: 0f06fb90ff5600944bec2e7ae872825c, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: water_can
+    second: {fileID: 2100000, guid: f0d050e01522bb6448963758ad0a4e94, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0
@@ -51,7 +61,7 @@ ModelImporter:
     sortHierarchyByName: 1
     importPhysicalCameras: 1
     importVisibility: 1
-    importBlendShapes: 1
+    importBlendShapes: 0
     importCameras: 0
     importLights: 0
     nodeNameCollisionStrategy: 1
@@ -116,6 +126,6 @@ ModelImporter:
   importBlendShapeDeformPercent: 1
   remapMaterialsIfMaterialImportModeIsNone: 0
   additionalBone: 0
-  userData: 
+  userData: hr4 197452
   assetBundleName: 
   assetBundleVariant: 

@@ -65,7 +65,7 @@ def body(low, top, canvas, player):
     # front panel with a pressed edge, windscreen frame, glass and seal
     sh = solid(loft(low, [shield(z) for z in (.34, .40, .50, .60, .68, .76, .85, .92, .95)], closed=False, sub=2), .010); p.append(sh); p += [tube('black', [Vector(q) + Vector((0, .003, 0)) for q in shield(.40)], .009, sub=2, seg=8)]
     p += [box('gap', (.20, .012, .012), (0, 1.262 - .01 * k, .835 - k * .022), .003) for k in range(3)] # vents under the screen
-    ro, ri = rounded(-1.03, -.03, 1.03, 1.02, .16), rounded(-.915, .085, .915, .90, .17); ring = [[screen(u, v, o) for u, v in s] for s, o in ((ro, -.022), (ro, .018), (ri, .012), (ri, -.024), (ro, -.022))]; p.append(loft(top, ring, sub=1, cap=False, smooth=50)); seal = [screen(u, v, -.006) for u, v in ri]; p.append(tube('black', seal + [seal[0], seal[1]], .010, sub=1, seg=8, cap=False))
+    ro, ri = rounded(-1.03, -.03, 1.03, 1.02, .16), rounded(-.915, .085, .915, .90, .17); ring = [[screen(u, v, o) for u, v in s] for s, o in ((ro, -.022), (ro, .018), (ri, .012), (ri, -.024), (ro, -.022))]; p.append(loft(top, ring, sub=2, cap=False, smooth=60)); seal = [screen(u, v, -.006) for u, v in ri]; p.append(tube('black', seal + [seal[0], seal[1]], .010, sub=1, seg=8, cap=False))
     if not player: p.append(loft('glass', [[screen(u, lerp(.07, .92, v / 6)) for u in [-.93 + 1.86 * k / 12 for k in range(13)]] for v in range(7)], closed=False, sub=0))
     p += [tube('black', [screen(.0, .10, .03), screen(-.12, .28, .032), screen(-.30, .52, .03)], .005, sub=3), tube('rubber', [screen(-.10, .14, .028), screen(-.50, .74, .022)], .006, sub=2)]  # wiper
     # headlamp, indicators, wheel cover
@@ -93,6 +93,8 @@ def body(low, top, canvas, player):
     p.append(tube('black', [(x, -1.258, z) for x, z in ((-.30, 1.085), (.30, 1.085), (.315, 1.10), (.315, 1.31), (.30, 1.325), (-.30, 1.325), (-.315, 1.31), (-.315, 1.10), (-.30, 1.085))], .010, sub=1, seg=8))
     for y in (.34, -.13, -.62, -1.10): p.append(tube(canvas if y != .34 else 'black', [(a * 1.006, b, c + .003) for a, b, c in hoop(y, hw(y), 1.41, tp(y))], .008, sub=2, seg=8))
     p += [both(tube('black', [(hw(y) + .004, y, 1.425 - .02 * smoothstep(.9, .2, y)) for y in (.95, .7, .4, 0, -.3, -.62)], .010, sub=2, seg=8)), both(tube('black', [(.650, -.562, .90), (.660, -.605, 1.05), (.660, -.625, 1.22), (.650, -.625, 1.40)], .009, sub=3, seg=8)), tube('black', [(a, b + .012, c - .004) for a, b, c in hoop(.965, hw(.965), 1.43, tp(.965))], .012, sub=2, seg=8)]
+    # header between the screen and the hood
+    top_ = hoop(.955, hw(.965) - .006, 1.425, tp(.965) - .008, 25); p.append(solid(loft(top, [[(max(-.585, min(.585, x)) * lerp(1, .985, v), lerp(screen(max(-1, min(1, x / .575)), 1.0).y, .955, v), lerp(min(1.505, z - .004), z, v)) for x, _, z in top_] for v in (0, .5, 1)], closed=False, sub=1), .006))
     # frame inside, partition, seats
     p += [both(tube('black', [(.585, -.16, .35), (.600, -.17, .85), (.600, -.19, 1.42)], .014)), [tube('black', [(-.6, -.17, z), (.6, -.17, z)], .012, sub=1) for z in (.80, 1.06)], [tube('steel', [(x, -.17, .80), (x, -.17, 1.06)], .006, sub=1, seg=8) for x in [-.5 + .125 * k for k in range(9)]], [tube('black', [(a * .975, b, c - .03) for a, b, c in hoop(y, hw(y), 1.40, tp(y))], .010, sub=1, seg=8) for y in (.34, -.17, -.62, -1.05)]]
     def cushion(w, d, h, loc, rot=(0, 0, 0), m='auto_quilt'): return loft(m, [[Vector((sx * w / 2 * k, sy * d / 2 * k, z)) @ euler(rot).to_3x3().transposed() + Vector(loc) for sx, sy in ((-1, -1), (-.33, -1.03), (.33, -1.03), (1, -1), (1.02, 0), (1, 1), (.33, 1.03), (-.33, 1.03), (-1, 1), (-1.02, 0))] for z, k in ((-h / 2, .96), (-h / 2, .97), (h * .2, 1), (h * .42, .97), (h / 2, .80), (h * .52, .4))], sub=2)
@@ -124,7 +126,7 @@ def dash(player):
         v = screen(x / .56, .965, -.045)
         for j in range(5): p.append(ball(('red', 'flower', 'red', 'plate_white', 'red')[j], (x, v.y, v.z - .035 - .017 * j), (.0085, .0085, .0095), seg=8))
         p.append(cyl('red', (x, v.y, v.z - .118), (x, v.y, v.z - .150), .004, .010, seg=10))
-    b = deco('banner', .96, .062, (0, 0, 0), (22, 0, 0), bow=-.10, n=16); b.data.transform(Matrix.Translation((0, .985, 1.500)) @ Matrix.Rotation(math.pi, 4, 'Z')); p.append(b)
+    b = deco('banner', .96, .062, (0, 0, 0), (22, 0, 0), bow=.10, n=16); b.data.transform(Matrix.Translation((0, .985, 1.500)) @ Matrix.Rotation(math.pi, 4, 'Z')); p.append(b)
     return p
 
 def steer(root, player):

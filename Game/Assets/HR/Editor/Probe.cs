@@ -28,12 +28,12 @@ namespace HR.EditorTools
             RenderSettings.skybox = lib.sky; var sun = new GameObject("sun").AddComponent<UnityEngine.Light>(); sun.type = LightType.Directional; sun.intensity = 2.5f; sun.transform.rotation = Quaternion.Euler(35, 30, 0); sun.shadows = LightShadows.Soft;
             foreach (var id in new[] { VehicleIds.PlayerBike, VehicleIds.PlayerAuto })
             {
-                var v = Object.Instantiate(VehicleIds.Load(id)); v.transform.rotation = Quaternion.identity; var a = Object.Instantiate(Resources.Load<GameObject>("Riders/" + id + "_arms"), v.transform, false); a.transform.localRotation = Quaternion.identity; Tell(log, v.transform, 0); var eye = v.GetComponentsInChildren<Transform>().First(t => t.name == "Eye");
+                var v = Object.Instantiate(VehicleIds.Load(id)); v.transform.rotation = Quaternion.identity; var a = Object.Instantiate(Resources.Load<GameObject>("Riders/" + id + "_arms"), v.transform, false); a.transform.localRotation = Quaternion.Euler(0, 180, 0); Tell(log, v.transform, 0); var eye = v.GetComponentsInChildren<Transform>().First(t => t.name == "Eye");
                 cam.fieldOfView = 73; cam.transform.SetPositionAndRotation(eye.position, Quaternion.Euler(9, 0, 0)); Save(cam, id + "_eye"); cam.fieldOfView = 40; Look(cam, new Vector3(-2.2f, 1.7f, 2.2f), new Vector3(0, .8f, 0)); Save(cam, id + "_front"); Object.DestroyImmediate(v);
             }
-            foreach (var id in VehicleIds.Traffic)
+            foreach (var id in VehicleIds.Traffic.Concat(new[] { "auto_cng", "scooter_b", "motorcycle_b", "motorcycle_c", "hatchback_b", "suv_b", "bus_b", "truck_b" }))
             {
-                var v = Object.Instantiate(VehicleIds.Load(id)); v.transform.rotation = Quaternion.identity; var r = Resources.Load<GameObject>("Riders/" + id + "_0"); if (r) Object.Instantiate(r, v.transform, false).transform.localRotation = Quaternion.identity; float d = id == "bus" || id == "truck" ? 3f : id == "scooter" || id == "motorcycle" ? 1f : 1.7f; cam.fieldOfView = 40; Look(cam, new Vector3(-2.1f, 1.8f, 2.4f) * d, new Vector3(0, .8f, 0)); Save(cam, "t_" + id + "_f"); Look(cam, new Vector3(1.9f, 1.7f, -2.6f) * d, new Vector3(0, .8f, 0)); Save(cam, "t_" + id + "_r"); Object.DestroyImmediate(v);
+                var v = Object.Instantiate(VehicleIds.Load(id)); v.transform.rotation = Quaternion.identity; var r = Resources.Load<GameObject>("Riders/" + id + "_0"); if (r) Object.Instantiate(r, v.transform, false).transform.localRotation = Quaternion.identity; float d = id.StartsWith("bus") || id == "truck" ? 3f : id.StartsWith("scooter") || id.StartsWith("motorcycle") ? 1f : 1.7f; cam.fieldOfView = 40; Look(cam, new Vector3(-2.1f, 1.8f, 2.4f) * d, new Vector3(0, .8f, 0)); Save(cam, "t_" + id + "_f"); Look(cam, new Vector3(1.9f, 1.7f, -2.6f) * d, new Vector3(0, .8f, 0)); Save(cam, "t_" + id + "_r"); Object.DestroyImmediate(v);
             }
             // walkers move towards +Z, so the camera in front must see faces
             for (int i = 0; i < 9; i++)
@@ -50,7 +50,7 @@ namespace HR.EditorTools
         }
         static Texture2D Shot(Camera c, int w, int h, RenderTextureFormat f)
         {
-            var rt = RenderTexture.GetTemporary(w, h, 24, f); c.targetTexture = rt; c.Render(); RenderTexture.active = rt; var t = new Texture2D(w, h, f == RenderTextureFormat.ARGBFloat ? TextureFormat.RGBAFloat : TextureFormat.RGB24, false); t.ReadPixels(new Rect(0, 0, w, h), 0, 0); t.Apply(); RenderTexture.active = null; c.targetTexture = null; RenderTexture.ReleaseTemporary(rt); return t;
+            var rt = RenderTexture.GetTemporary(w, h, 24, f); c.targetTexture = rt; c.Render(); if (w > 100) { c.Render(); c.Render(); } RenderTexture.active = rt; var t = new Texture2D(w, h, f == RenderTextureFormat.ARGBFloat ? TextureFormat.RGBAFloat : TextureFormat.RGB24, false); t.ReadPixels(new Rect(0, 0, w, h), 0, 0); t.Apply(); RenderTexture.active = null; c.targetTexture = null; RenderTexture.ReleaseTemporary(rt); return t;
         }
         static void Save(Camera c, string n) { var t = Shot(c, 960, 540, RenderTextureFormat.ARGB32); File.WriteAllBytes(Out + n + ".jpg", t.EncodeToJPG(88)); Object.DestroyImmediate(t); }
     }

@@ -7,6 +7,26 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: alloy
+    second: {fileID: 2100000, guid: f7e3f2155aa6f6f4ebd6d1080e0edd86, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: auto_canvas
+    second: {fileID: 2100000, guid: 4b46c867e3c77e547852f50cfd68be19, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: auto_deco
+    second: {fileID: 2100000, guid: 31b363f9230c1a446be82b88a6f10559, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: auto_quilt
+    second: {fileID: 2100000, guid: 97685df91ce68fe49b65338c3313cc1f, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: auto_yellow
     second: {fileID: 2100000, guid: 1fe94b4cb48d50e47bc5e7f74b171d7f, type: 2}
   - first:
@@ -14,6 +34,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: black
     second: {fileID: 2100000, guid: dd0174e84dadb75408b25ec0963e4d73, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: brass
+    second: {fileID: 2100000, guid: f853c9620b67a9b42abdf0bb535bff63, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
@@ -27,6 +52,21 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: dash
+    second: {fileID: 2100000, guid: b1b1475305219fd46a0bdda7e87650e3, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: dash_grey
+    second: {fileID: 2100000, guid: 36b62ed06e9b8be45a62fad0e2b4a31f, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: flower
+    second: {fileID: 2100000, guid: c72413697edb01f478730955f85e7038, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: gap
     second: {fileID: 2100000, guid: ca7b93d4a8bcc6a4aa9e10728b7a87c7, type: 2}
   - first:
@@ -34,6 +74,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: gauge
     second: {fileID: 2100000, guid: 48d6fed39d0b2a14c956b7d7e8f0f60e, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: gauge_auto
+    second: {fileID: 2100000, guid: 9eb433598a7992a4eb91425490f5463c, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
@@ -62,6 +107,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: leaf
+    second: {fileID: 2100000, guid: 2a185fd93b5e8764ea01083d0b975a74, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: mirror
     second: {fileID: 2100000, guid: 5c5dc00d2cdd85440b28cb432ab83422, type: 2}
   - first:
@@ -69,6 +119,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: needle
     second: {fileID: 2100000, guid: b98e88531dde3924a870c200567f8592, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: plate
+    second: {fileID: 2100000, guid: c61dd27983da9ad4888f365f3cb5b56b, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
@@ -136,7 +191,7 @@ ModelImporter:
     sortHierarchyByName: 1
     importPhysicalCameras: 1
     importVisibility: 1
-    importBlendShapes: 1
+    importBlendShapes: 0
     importCameras: 0
     importLights: 0
     nodeNameCollisionStrategy: 1
@@ -201,6 +256,6 @@ ModelImporter:
   importBlendShapeDeformPercent: 1
   remapMaterialsIfMaterialImportModeIsNone: 0
   additionalBone: 0
-  userData: hr3
+  userData: hr4 2676252
   assetBundleName: 
   assetBundleVariant: 

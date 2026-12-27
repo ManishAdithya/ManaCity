@@ -47,6 +47,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: plate
+    second: {fileID: 2100000, guid: c61dd27983da9ad4888f365f3cb5b56b, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: plate_white
     second: {fileID: 2100000, guid: 0f06fb90ff5600944bec2e7ae872825c, type: 2}
   - first:
@@ -64,6 +69,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: steel
     second: {fileID: 2100000, guid: d43ca45736468a3448ae0c7523d1fbbf, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: tint
+    second: {fileID: 2100000, guid: 7c614a8913ccb7841911f1397ef5bed9, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0
@@ -101,7 +111,7 @@ ModelImporter:
     sortHierarchyByName: 1
     importPhysicalCameras: 1
     importVisibility: 1
-    importBlendShapes: 1
+    importBlendShapes: 0
     importCameras: 0
     importLights: 0
     nodeNameCollisionStrategy: 1
@@ -166,6 +176,6 @@ ModelImporter:
   importBlendShapeDeformPercent: 1
   remapMaterialsIfMaterialImportModeIsNone: 0
   additionalBone: 0
-  userData: hr3
+  userData: hr4 2741836
   assetBundleName: 
   assetBundleVariant: 

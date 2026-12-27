@@ -27,6 +27,21 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: f201_body
+    second: {fileID: 2100000, guid: ace70bc10e36158498838ab6009b5ef6, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: f201_head
+    second: {fileID: 2100000, guid: 28ff634fea2262446bcb766f3f0a6cf1, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: f201_opacity
+    second: {fileID: 2100000, guid: 59f2813265c75dc488ca2e6df271cf9d, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: gap
     second: {fileID: 2100000, guid: ca7b93d4a8bcc6a4aa9e10728b7a87c7, type: 2}
   - first:
@@ -76,7 +91,7 @@ ModelImporter:
     sortHierarchyByName: 1
     importPhysicalCameras: 1
     importVisibility: 1
-    importBlendShapes: 1
+    importBlendShapes: 0
     importCameras: 0
     importLights: 0
     nodeNameCollisionStrategy: 1
@@ -141,6 +156,6 @@ ModelImporter:
   importBlendShapeDeformPercent: 1
   remapMaterialsIfMaterialImportModeIsNone: 0
   additionalBone: 0
-  userData: 
+  userData: hr4 476092
   assetBundleName: 
   assetBundleVariant: 

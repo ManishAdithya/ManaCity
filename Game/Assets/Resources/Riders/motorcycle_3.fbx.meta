@@ -22,6 +22,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: lamp
+    second: {fileID: 2100000, guid: d6acd201f179e3b4987cc2eb8648f1d7, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: m027_body
     second: {fileID: 2100000, guid: 0ec1b597d740ea64b995919820cd4ea4, type: 2}
   - first:
@@ -29,6 +34,16 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: m027_head
     second: {fileID: 2100000, guid: ab3e1c89d5c3c854f997acf943272e7b, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: paint_yellow
+    second: {fileID: 2100000, guid: 381b837a8760bcb4a9ceaf8d0b0c0988, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: plate_white
+    second: {fileID: 2100000, guid: 0f06fb90ff5600944bec2e7ae872825c, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
@@ -71,7 +86,7 @@ ModelImporter:
     sortHierarchyByName: 1
     importPhysicalCameras: 1
     importVisibility: 1
-    importBlendShapes: 1
+    importBlendShapes: 0
     importCameras: 0
     importLights: 0
     nodeNameCollisionStrategy: 1
@@ -136,6 +151,6 @@ ModelImporter:
   importBlendShapeDeformPercent: 1
   remapMaterialsIfMaterialImportModeIsNone: 0
   additionalBone: 0
-  userData: 
+  userData: hr4 221388
   assetBundleName: 
   assetBundleVariant: 

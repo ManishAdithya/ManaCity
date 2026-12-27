@@ -7,8 +7,43 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: chrome
+    second: {fileID: 2100000, guid: dfa73500b022d1a45b92bb46a334629e, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: hand
+    second: {fileID: 2100000, guid: 9eac4e5a0b1b8ed44a1ed91fd93f74ad, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: m014_body
     second: {fileID: 2100000, guid: a66d2f2f0d0985847a51295a2031f6fa, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: sleeve_check
+    second: {fileID: 2100000, guid: 0252a45b50a09af49b66355b627611fe, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: steel
+    second: {fileID: 2100000, guid: d43ca45736468a3448ae0c7523d1fbbf, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: strap
+    second: {fileID: 2100000, guid: 706ef8e8999eb0d439d798e6822ee072, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: thread
+    second: {fileID: 2100000, guid: 703d3b849383589469bb8886d9a863a3, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: watch
+    second: {fileID: 2100000, guid: 02e9f6075c1b13044abb2b82cd5b0eaf, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0
@@ -111,6 +146,6 @@ ModelImporter:
   importBlendShapeDeformPercent: 1
   remapMaterialsIfMaterialImportModeIsNone: 0
   additionalBone: 0
-  userData: 
+  userData: hr4 4293404
   assetBundleName: 
   assetBundleVariant: 

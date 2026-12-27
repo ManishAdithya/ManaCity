@@ -7,6 +7,16 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: m025_body
+    second: {fileID: 2100000, guid: 5dd0ffa0ef62bdf4bab2bf2bf1764a09, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: m025_head
+    second: {fileID: 2100000, guid: aeb5a2d21ff40494081aae6ba01f12ca, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: m027_body
     second: {fileID: 2100000, guid: 0ec1b597d740ea64b995919820cd4ea4, type: 2}
   - first:
@@ -51,7 +61,7 @@ ModelImporter:
     sortHierarchyByName: 1
     importPhysicalCameras: 1
     importVisibility: 1
-    importBlendShapes: 1
+    importBlendShapes: 0
     importCameras: 0
     importLights: 0
     nodeNameCollisionStrategy: 1
@@ -116,6 +126,6 @@ ModelImporter:
   importBlendShapeDeformPercent: 1
   remapMaterialsIfMaterialImportModeIsNone: 0
   additionalBone: 0
-  userData: 
+  userData: hr4 296828
   assetBundleName: 
   assetBundleVariant: 

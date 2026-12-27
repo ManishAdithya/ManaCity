@@ -34,6 +34,16 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: m013_opacity
     second: {fileID: 2100000, guid: 8b9bf2c5bc08a8140b23b561897e09d7, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: m204_body
+    second: {fileID: 2100000, guid: 46fdfbe45221c0e44bfa848eca800bd1, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: m204_head
+    second: {fileID: 2100000, guid: 44c8a52db5314ee4fb0e8363f6fa6128, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0
@@ -71,7 +81,7 @@ ModelImporter:
     sortHierarchyByName: 1
     importPhysicalCameras: 1
     importVisibility: 1
-    importBlendShapes: 1
+    importBlendShapes: 0
     importCameras: 0
     importLights: 0
     nodeNameCollisionStrategy: 1
@@ -136,6 +146,6 @@ ModelImporter:
   importBlendShapeDeformPercent: 1
   remapMaterialsIfMaterialImportModeIsNone: 0
   additionalBone: 0
-  userData: 
+  userData: hr4 340892
   assetBundleName: 
   assetBundleVariant: 

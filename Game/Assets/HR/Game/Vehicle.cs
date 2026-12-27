@@ -1,91 +1,252 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using HR.Core;
 using UnityEngine;
 
 namespace HR.Game
 {
+    /// One vehicle model: picks a body and paint for traffic, turns inputs into visible motion for both.
     internal class Vehicle
     {
         public readonly Transform root, eye;
         public readonly Vector3 half;
-        readonly Transform steer, needle, brake;
-        readonly List<Transform> wheels = new();
-        readonly Quaternion bars, dial;
         public readonly List<Renderer> glass = new();
+        readonly List<Transform> wheels = new();
+        readonly Transform steer, brake, fork, throttle, leverF, leverC, needle, rpm;
+        readonly Quaternion bars, dial, rpmDial, roll, restF, restC;
+        readonly Vector3 forkRest;
+        readonly bool player, auto;
+        readonly ArmRig arms;
+        float spin, revs = .1f, shownSpeed, gas, pullF, pullC, dive;
+
         static readonly Vector3[] sizes = { new(1.42f,1.8f,2.7f), new(.68f,1.2f,1.85f),
             new(.74f,1.2f,2.1f), new(1.7f,1.5f,3.8f), new(1.78f,1.45f,4.5f), new(1.9f,1.8f,4.6f),
             new(2.5f,3.2f,10.5f), new(2.45f,3.1f,7.5f) };
+        /// Bodies per traffic type; repeats make a body more common. A size is given where it differs from the type's own.
+        static readonly (string id, Vector3 size)[][] bodies = {
+            new (string, Vector3)[] { ("auto",default), ("auto_cng",default), ("auto",default) },
+            new (string, Vector3)[] { ("scooter",default), ("scooter",default), ("scooter_b",default), ("scooter",default) },
+            new (string, Vector3)[] { ("motorcycle",default), ("motorcycle_b",default), ("motorcycle",default), ("motorcycle_c",default), ("motorcycle_b",default) },
+            new (string, Vector3)[] { ("hatchback",new(1.6f,1.7f,3.55f)), ("hatchback_b",new(1.5f,1.85f,3.4f)) },
+            new (string, Vector3)[] { ("sedan",default) },
+            new (string, Vector3)[] { ("suv",default), ("suv_b",default) },
+            new (string, Vector3)[] { ("bus",default), ("bus_b",new(2.5f,3,7.1f)), ("bus",default) },
+            new (string, Vector3)[] { ("truck",default), ("truck_b",new(1.6f,1.9f,3.9f)), ("truck_b",new(1.6f,1.9f,3.9f)) } };
+        static int dressed;
+        static readonly int[] made = new int[8];
+        static Material[] paints, plates;
+        static readonly Dictionary<string, Material[]> skins = new();
+
         public Vehicle(Transform parent, int type, bool player)
         {
+            this.player = player;
+            auto = type==0;
+            string id;
             half = sizes[type]*.5f;
-            string id = player ? (type == 0 ? VehicleIds.PlayerAuto : VehicleIds.PlayerBike) : VehicleIds.Traffic[type];
-            var prefab = VehicleIds.Load(!player && type==0 && dressed%3==1 ? "auto_cng" : id);
-            if (prefab) { root = Object.Instantiate(prefab,parent,false).transform; root.localRotation = Quaternion.identity; Dress(id,player); }
+            if (player) id = auto ? VehicleIds.PlayerAuto : VehicleIds.PlayerBike;
             else
             {
-                root = new GameObject(id).transform;
-                root.SetParent(parent,false);
-                var cube = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                cube.GetComponent<Collider>().enabled = false;
-                cube.transform.SetParent(root,false);
-                cube.transform.localScale = new Vector3(half.x*2,player ? .68f : half.y*1.7f,half.z*2);
-                cube.transform.localPosition = Vector3.up*(player ? .5f : half.y);
+                var body = bodies[type][made[type]++%bodies[type].Length];
+                id = body.id;
+                if (body.size!=default) half = body.size*.5f;
             }
-            foreach (var c in root.GetComponentsInChildren<Collider>(true)) c.enabled = false;
+            var prefab = VehicleIds.Load(id);
+            if (!prefab) prefab = VehicleIds.Load(VehicleIds.Traffic[type]);
+            root = prefab ? Object.Instantiate(prefab,parent,false).transform : new GameObject(id).transform;
+            if (!prefab) root.SetParent(parent,false);
+            root.localRotation = Quaternion.identity; // imported models carry a half turn on their root
             foreach (var t in root.GetComponentsInChildren<Transform>(true))
-            {
-                t.gameObject.layer = player ? Layers.Player : Layers.Traffic;
                 switch (t.name)
                 {
                     case "Eye": eye = t; break;
                     case "Steer": steer = t; bars = t.localRotation; break;
+                    case "Fork": fork = t; forkRest = t.localPosition; break;
+                    case "Throttle": throttle = t; roll = t.localRotation; break;
+                    case "Lever_F": leverF = t; restF = t.localRotation; break;
+                    case "Lever_C": leverC = t; restC = t.localRotation; break;
                     case "Needle_Speed": needle = t; dial = t.localRotation; break;
+                    case "Needle_Rpm": rpm = t; rpmDial = t.localRotation; break;
                     case "Light_Brake": brake = t; break;
                     case "Mirror_L": case "Mirror_R":
                         if (t.TryGetComponent<Renderer>(out var r)) glass.Add(r);
                         break;
                     default: if (t.name.StartsWith("Wheel_")) wheels.Add(t); break;
                 }
-            }
+            if (player) arms = ArmRig.Load(id,root,steer);
+            else Dress(id);
+            foreach (var c in root.GetComponentsInChildren<Collider>(true)) c.enabled = false;
+            foreach (var t in root.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = player ? Layers.Player : Layers.Traffic;
         }
 
-        static Material[] paints;
-        static int dressed;
-        /// Gives each traffic vehicle its own paint and a posed rider; the player gets first-person arms.
-        void Dress(string id, bool player)
+        static T Pick<T>(T[] from, int n) => from[(n%from.Length+from.Length)%from.Length];
+        /// Paint, registration plate and a posed rider for a traffic vehicle.
+        void Dress(string id)
         {
             int n = dressed++;
-            if (!player)
+            paints ??= Resources.LoadAll<Material>("Paints");
+            plates ??= Resources.LoadAll<Material>("Plates");
+            bool hire = id.StartsWith("auto") || id.StartsWith("bus") || id.StartsWith("truck");
+            foreach (var r in root.GetComponentsInChildren<Renderer>(true))
             {
-                paints ??= Resources.LoadAll<Material>("Paints");
-                if (paints.Length>0) foreach (var r in root.GetComponentsInChildren<Renderer>(true))
+                var mats = r.sharedMaterials;
+                bool hit = false;
+                for (int i=0; i<mats.Length; i++)
                 {
-                    var mats = r.sharedMaterials; bool hit = false;
-                    for (int i=0; i<mats.Length; i++) if (mats[i] && mats[i].name=="paint") { mats[i] = paints[(n*7+n/3)%paints.Length]; hit = true; }
-                    if (hit) r.sharedMaterials = mats;
+                    if (!mats[i]) continue;
+                    string name = mats[i].name;
+                    if (name=="paint" && paints.Length>0) { mats[i] = Pick(paints,n*7+n/3); hit = true; }
+                    else if (name=="plate" && plates.Length==16) { mats[i] = Resources.Load<Material>("Plates/plate_"+(hire ? 10+n%6 : n*3%10)); hit = true; }
+                    else if (name=="scooter" || name=="ybr" || name=="classic_metal")
+                    {
+                        if (!skins.TryGetValue(name,out var set))
+                        {
+                            var all = new List<Material> { mats[i] };
+                            for (int k=1; k<8; k++) { var v = Resources.Load<Material>("Variants/"+name+"_v"+k); if (v) all.Add(v); }
+                            skins[name] = set = all.ToArray();
+                        }
+                        mats[i] = Pick(set,n*3+n/5);
+                        hit = true;
+                    }
                 }
+                if (hit) r.sharedMaterials = mats;
             }
-            var prefab = player ? Resources.Load<GameObject>("Riders/"+id+"_arms") : null;
-            for (int k=4; !player && k>0 && !prefab; k--) prefab = Resources.Load<GameObject>("Riders/"+id+"_"+(n*5+n/4)%k);
-            if (!prefab) return; // imported models carry a half turn on their root; clear it so +Z is forward
-            var body = Object.Instantiate(prefab,root,false).transform;
-            body.localRotation = Quaternion.identity;
-            if (player) foreach (var t in root.GetComponentsInChildren<Transform>(true)) if (t.name=="Steer") { body.SetParent(t,true); break; }
+            string crew = id.StartsWith("auto") ? "auto" : id;
+            GameObject prefab = null;
+            for (int k=4; k>0 && !prefab; k--) prefab = Resources.Load<GameObject>("Riders/"+crew+"_"+(n*5+n/4)%k);
+            if (prefab) Object.Instantiate(prefab,root,false).transform.localRotation = Quaternion.identity;
         }
 
-        /// Player vehicles: full cockpit animation.
+        /// Player vehicles: bars, levers, throttle, fork, clocks and the rider's arms.
         public void Animate(in Controls c, float dt)
         {
-            Animate(c.speed,c.steer,c.front+c.rear>.05f,dt);
+            float ease = 1-Mathf.Exp(-dt*16), pace = Mathf.Abs(c.speed);
+            gas = Mathf.Lerp(gas,c.throttle,1-Mathf.Exp(-dt*10));
+            pullF = Mathf.Lerp(pullF,c.front,ease);
+            pullC = Mathf.Lerp(pullC,Mathf.Max(c.clutch,auto ? 0 : c.reverse ? .8f : 0),ease);
+            dive = Mathf.Lerp(dive,Mathf.Clamp(c.dive,-.02f,.055f),ease);
+            Spin(c.speed,dt);
+            // the bars barely move at speed; engine and road shake them a little
+            float buzz = Mathf.Sin(Time.time*83)*Mathf.Lerp(.10f,.05f,Mathf.Clamp01(pace/8))+(Mathf.PerlinNoise(Time.time*9,3)-.5f)*Mathf.Clamp01(pace/12)*.5f;
+            float lockTo = Mathf.Lerp(auto ? 30 : 26,auto ? 9 : 5.5f,Mathf.Clamp01(pace/11));
+            if (steer) steer.localRotation = bars*Quaternion.AngleAxis(c.steer*lockTo+buzz,Rake(auto));
+            if (throttle) throttle.localRotation = roll*Quaternion.AngleAxis(gas*34,Vector3.left);
+            if (leverF) leverF.localRotation = restF*Quaternion.Euler(0,pullF*9.7f,0);
+            if (leverC) leverC.localRotation = restC*Quaternion.Euler(0,-pullC*9.7f,0);
+            if (fork) fork.localPosition = forkRest+Rake(false)*dive;
+            shownSpeed = Mathf.Lerp(shownSpeed,pace*3.6f,1-Mathf.Exp(-dt*7));
+            float top = auto ? 80 : 140;
+            if (needle) needle.localRotation = dial*Quaternion.Euler(0,0,130-Mathf.Min(shownSpeed,top)*260/top);
+            float kmh = pace*3.6f, gear = kmh<14 ? 14 : kmh<27 ? 27 : kmh<42 ? 42 : kmh<60 ? 60 : 105;
+            float want = Mathf.Lerp(1.3f,8.2f,Mathf.Clamp01(kmh/gear))*Mathf.Lerp(.62f,1,gas)+gas*.8f;
+            if (kmh<2) want = 1.35f+gas*2.6f;
+            revs = Mathf.Lerp(revs,want,1-Mathf.Exp(-dt*6));
+            if (rpm) rpm.localRotation = rpmDial*Quaternion.Euler(0,0,130-Mathf.Min(revs+Mathf.Sin(Time.time*31)*.03f,12)*260/12);
+            bool braking = c.front+c.rear>.05f;
+            if (brake && brake.gameObject.activeSelf!=braking) brake.gameObject.SetActive(braking);
+            arms?.Follow(gas,pullF,pullC,dt);
+        }
+        /// Steering axis: a motorcycle's leans back 26 degrees, the auto's bars turn on a steep column.
+        static Vector3 Rake(bool auto) => Quaternion.Euler(auto ? -12 : -26,0,0)*Vector3.up;
+
+        void Spin(float speed, float dt)
+        {
+            spin = speed*dt*Mathf.Rad2Deg/(auto ? .2f : .305f);
+            foreach (var wheel in wheels) wheel.Rotate(Vector3.right,spin);
         }
 
         /// Traffic.
         public void Animate(float speed, float turn, bool braking, float dt)
         {
+            if (player) return;
             if (steer) steer.localRotation = bars*Quaternion.Euler(0,turn*26,0);
-            if (needle) needle.localRotation = dial*Quaternion.Euler(0,0,130-Mathf.Min(speed*3.6f,120)*260/120);
-            if (brake && brake.gameObject.activeSelf != braking) brake.gameObject.SetActive(braking);
-            foreach (var wheel in wheels) wheel.Rotate(Vector3.right,speed*dt*190);
+            if (brake && brake.gameObject.activeSelf!=braking) brake.gameObject.SetActive(braking);
+            if (dt>0 && speed!=0) Spin(speed,dt);
+        }
+    }
+
+    /// First-person arms. The hands follow the bars exactly, the right one also rolls with the throttle, and the forearms keep pointing at the elbows.
+    internal sealed class ArmRig
+    {
+        sealed class Side
+        {
+            public Transform hand, fore;
+            public SkinnedMeshRenderer skin;
+            public Vector3 handP, foreP, elbow;      // rest pose in the space of the vehicle
+            public Quaternion handQ, foreQ;
+            public int reach = -1, pull = -1;
+            public Vector3 grip, axis;
+            public float shown;
+        }
+        readonly Side[] sides = { new(), new() };
+        readonly Transform body, bars;
+        readonly Matrix4x4 barsRest;
+
+        public static ArmRig Load(string id, Transform root, Transform bars)
+        {
+            var prefab = Resources.Load<GameObject>("Riders/"+id+"_arms");
+            return prefab && bars ? new ArmRig(prefab,root,bars) : null;
+        }
+
+        ArmRig(GameObject prefab, Transform root, Transform steer)
+        {
+            body = root;
+            bars = steer;
+            var rig = Object.Instantiate(prefab,root,false).transform;
+            rig.localRotation = Quaternion.Euler(0,180,0);
+            barsRest = (root.worldToLocalMatrix*bars.localToWorldMatrix).inverse;
+            foreach (var t in rig.GetComponentsInChildren<Transform>(true))
+            {
+                int k = t.name.EndsWith("_R") ? 0 : t.name.EndsWith("_L") ? 1 : -1;
+                if (k<0) continue;
+                if (t.name.StartsWith("Hand_")) sides[k].hand = t;
+                else if (t.name.StartsWith("Fore_")) sides[k].fore = t;
+                if (t.TryGetComponent<SkinnedMeshRenderer>(out var skin))
+                {
+                    sides[k].skin = skin;
+                    skin.updateWhenOffscreen = true;
+                    for (int i=0; i<skin.sharedMesh.blendShapeCount; i++)
+                    {
+                        string name = skin.sharedMesh.GetBlendShapeName(i);
+                        if (name.EndsWith("Reach")) sides[k].reach = i;
+                        else if (name.EndsWith("Pull")) sides[k].pull = i;
+                    }
+                }
+            }
+            for (int k=0; k<2; k++)
+            {
+                var s = sides[k];
+                if (!s.hand || !s.fore) continue;
+                s.handP = root.InverseTransformPoint(s.hand.position);
+                s.foreP = root.InverseTransformPoint(s.fore.position);
+                s.handQ = Quaternion.Inverse(root.rotation)*s.hand.rotation;
+                s.foreQ = Quaternion.Inverse(root.rotation)*s.fore.rotation;
+                s.elbow = s.foreP+s.foreQ*Vector3.up*.29f; // bones point along their own Y
+                Transform grip = null;
+                foreach (var t in root.GetComponentsInChildren<Transform>(true)) if (t.name==(k==0 ? "Grip_R" : "Grip_L")) grip = t;
+                s.grip = grip ? root.InverseTransformPoint(grip.position) : s.handP;
+            }
+        }
+
+        public void Follow(float gas, float front, float clutch, float dt)
+        {
+            // how far the bars have moved since the rest pose, in the space of the vehicle
+            var moved = body.worldToLocalMatrix*bars.localToWorldMatrix*barsRest;
+            for (int k=0; k<2; k++)
+            {
+                var s = sides[k];
+                if (!s.hand || !s.fore) continue;
+                var twist = k==0 ? Quaternion.AngleAxis(-gas*15,Vector3.right) : Quaternion.identity;
+                Vector3 wrist = moved.MultiplyPoint3x4(s.grip+twist*(s.handP-s.grip));
+                Quaternion hand = moved.rotation*twist*s.handQ;
+                // the elbow gives way a little, the rest is taken up by the wrist
+                Vector3 elbow = s.elbow+(wrist-s.handP)*.45f;
+                Quaternion fore = Quaternion.FromToRotation(s.elbow-s.foreP,elbow-wrist)*s.foreQ;
+                s.fore.SetPositionAndRotation(body.TransformPoint(wrist),body.rotation*fore);
+                s.hand.SetPositionAndRotation(body.TransformPoint(wrist),body.rotation*hand);
+                float pull = k==0 ? front : clutch;
+                s.shown = Mathf.MoveTowards(s.shown,pull>.02f ? 1 : 0,dt*7);
+                if (s.reach>=0) s.skin.SetBlendShapeWeight(s.reach,Mathf.SmoothStep(0,100,s.shown)*(1-pull));
+                if (s.pull>=0) s.skin.SetBlendShapeWeight(s.pull,pull*100*s.shown);
+            }
         }
     }
 }
