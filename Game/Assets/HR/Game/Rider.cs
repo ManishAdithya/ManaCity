@@ -1,0 +1,168 @@
+﻿using HR.Core;
+using UnityEngine;
+
+namespace HR.Game
+{
+    public struct Handling
+    {
+        public float speed, steer, lean, dive, yaw;
+        public void Step(float gas, float turn, float front, float rear, bool auto, float wet, float dt)
+        {
+            float grip = Mathf.Lerp(1,.68f,wet);
+            float limit = auto ? 16.7f : 25;
+            float power = (auto ? 3.3f : 5.7f)*(1-.65f*speed/limit);
+            float brake = Mathf.Min(9,front*6.8f+rear*3.8f)*grip;
+            float accel = gas*power - (1-gas)*(.65f+.035f*speed) - brake;
+            speed = Mathf.Clamp(speed+accel*dt,0,limit);
+            steer = Mathf.MoveTowards(steer,turn,dt*(auto ? 3 : 4.5f));
+            float lateral = (auto ? 4 : 7.4f)*grip*(1-brake*.045f);
+            float rate = Mathf.Min(speed*(auto ? .25f : .36f),lateral/Mathf.Max(1,speed));
+            yaw = Mathf.Repeat(yaw+steer*rate*Mathf.Rad2Deg*dt,360);
+            lean = Mathf.MoveTowards(lean,-Mathf.Atan(steer*speed*rate/9.81f)*Mathf.Rad2Deg*(auto ? .08f : .8f),85*dt);
+            dive = Mathf.Lerp(dive,speed > .1f ? -accel*.32f : 0,dt*7);
+        }
+    }
+
+    public sealed class Rider : MonoBehaviour, IGameSystem
+    {
+        public int Order => -900;
+        public static Rider Main;
+        public static int Quality = 2;
+        public Handling state;
+        public bool auto, horn, controlled;
+        public float throttle, impact;
+        public int crashes, resets;
+        internal Vehicle model;
+        readonly Vehicle[] models = new Vehicle[2];
+        BoxCollider box;
+        GameObject ground;
+        float lastImpact = -1, trapped;
+        const int Mask = (1<<Layers.Static) | (1<<Layers.Traffic);
+        readonly Collider[] overlaps = new Collider[16];
+
+        public void Begin(WorldData world)
+        {
+            Main = this;
+            Hub.Player = transform;
+            gameObject.layer = Layers.Player;
+            box = gameObject.AddComponent<BoxCollider>();
+            models[0] = new Vehicle(transform,2,true);
+            models[1] = new Vehicle(transform,0,true);
+            Switch(false);
+            Warp(Hub.StartPosition,Hub.StartRotation);
+        }
+
+        public void Switch(bool useAuto)
+        {
+            auto = useAuto;
+            model = models[auto ? 1 : 0];
+            foreach (var m in models) m.root.gameObject.SetActive(m == model);
+            box.size = new Vector3(model.half.x*2,auto ? 1.64f : 1.45f,model.half.z*2);
+            box.center = Vector3.up*(box.size.y*.5f+.13f);
+        }
+
+        public void Warp(Vector3 p, Quaternion q)
+        {
+            transform.SetPositionAndRotation(p,q);
+            state = new Handling { yaw = q.eulerAngles.y };
+            Hub.PlayerSpeed = impact = trapped = throttle = 0;
+            resets++;
+        }
+
+        public void ResetLane()
+        {
+            var lane = Streets.Map.Nearest(transform.position);
+            lane.Pose(out var p,out var dir);
+            Warp(p,Quaternion.LookRotation(dir));
+        }
+
+        void Update()
+        {
+            horn = !controlled && Time.timeScale > 0 && Input.GetKey(KeyCode.H);
+            if (controlled || Time.timeScale == 0) return;
+            if (Input.GetKeyDown(KeyCode.V)) Switch(!auto);
+            if (Input.GetKeyDown(KeyCode.R)) ResetLane();
+        }
+
+        void FixedUpdate()
+        {
+            if (!Hub.WorldReady()) return;
+            CheckGround();
+            if (controlled) return;
+            float dt = Time.fixedDeltaTime;
+            throttle = Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow) ? 1 : 0;
+            float turn = (Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow) ? 1 : 0)
+                - (Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow) ? 1 : 0);
+            float front = Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.DownArrow) ? 1 : 0;
+            float rear = Input.GetKey(KeyCode.Space) ? 1 : 0;
+            state.Step(throttle,turn,front,rear,auto,Hub.Wetness,dt);
+            transform.rotation = Quaternion.Euler(0,state.yaw,0);
+            Move(transform.forward*state.speed*dt,dt);
+            Animate(dt);
+        }
+
+        public void Animate(float dt)
+        {
+            impact = Mathf.MoveTowards(impact,0,dt*3);
+            Hub.PlayerSpeed = state.speed;
+            model.root.localRotation = Quaternion.Euler(0,0,state.lean);
+            model.Animate(state.speed,state.steer/(1+state.speed*.25f),state.dive>.55f,dt);
+        }
+
+        void Move(Vector3 delta,float dt)
+        {
+            Vector3 p = transform.position, half = box.size*.5f;
+            var q = transform.rotation;
+            bool blocked = false;
+            for (int i=0; i<3 && delta.sqrMagnitude>1e-8f; i++)
+            {
+                if (!Physics.BoxCast(p+box.center,half,delta.normalized,out var hit,q,delta.magnitude+.025f,Mask,QueryTriggerInteraction.Ignore))
+                {
+                    p += delta;
+                    break;
+                }
+                float travel = Mathf.Max(0,hit.distance-.025f);
+                p += delta.normalized*travel;
+                Vector3 normal = Vector3.ProjectOnPlane(hit.normal,Vector3.up).normalized;
+                float strength = Mathf.Abs(Vector3.Dot(normal,transform.forward));
+                if (state.speed*strength > 1 && Time.time-lastImpact>.45f)
+                {
+                    crashes++;
+                    lastImpact = Time.time;
+                    impact = Mathf.Clamp01(state.speed*strength*.095f+.12f);
+                    state.yaw += Vector3.Dot(normal,transform.right)*impact*14;
+                }
+                state.speed *= 1-.85f*strength;
+                delta = Vector3.ProjectOnPlane(delta.normalized*(delta.magnitude-travel),normal);
+                blocked = true;
+            }
+            int count = Physics.OverlapBoxNonAlloc(p+box.center,half,overlaps,q,Mask,QueryTriggerInteraction.Ignore);
+            for (int i=0; i<count; i++)
+            {
+                var other = overlaps[i];
+                if (Physics.ComputePenetration(box,p,q,other,other.transform.position,other.transform.rotation,out var n,out float distance))
+                {
+                    p += Vector3.ProjectOnPlane(n,Vector3.up)*(distance+.03f);
+                    blocked = true;
+                }
+            }
+            transform.position = p;
+            trapped = blocked && (throttle>0 || count>0) ? trapped+dt : 0;
+            if (trapped>1.3f) ResetLane();
+        }
+
+        void CheckGround()
+        {
+            if (ground) ground.SetActive(false);
+            if (Physics.Raycast(transform.position+Vector3.up*2,Vector3.down,4,1<<Layers.Ground)) return;
+            if (!ground)
+            {
+                ground = new GameObject("Temporary ground") { layer=Layers.Ground };
+                ground.AddComponent<BoxCollider>().size = new Vector3(50,.2f,50);
+            }
+            ground.transform.position = transform.position-Vector3.up*.1f;
+            ground.SetActive(true);
+        }
+        void OnDestroy() { if (ground) Destroy(ground); }
+    }
+}
