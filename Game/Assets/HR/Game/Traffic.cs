@@ -13,8 +13,8 @@ namespace HR.Game
         public float horn, density;
         readonly System.Random random = new(449);
         readonly HashSet<RoadEdge> nearby = new();
-        readonly List<RoadEdge> roads = new();
-        readonly Agent[] fleet = new Agent[70];
+        readonly List<RoadEdge> roads = new(), corridor = new();
+        Agent[] fleet = new Agent[116];
         Vector3 centre, rider, heading, riderHalf;
         int cursor;
         struct Snapshot
@@ -61,7 +61,7 @@ namespace HR.Game
             public int type;
             public bool active, turning, close;
             public Lane path, next;
-            public float speed, pace, offset, filter, change, wait, u, arc;
+            public float speed, pace, sway, offset, filter, change, wait, u, arc;
             public Vector3 p, d, a, b, c, end;
             public Vector3 Half => model.half;
             public bool Small => type == 1 || type == 2;
@@ -70,6 +70,7 @@ namespace HR.Game
         public void Begin(WorldData w)
         {
             Main = this;
+            if (Hub.Off("traffic")) fleet = new Agent[1];
             for (int i=0; i<fleet.Length; i++)
             {
                 int type = (i%20) switch { 0 => 6, 1 => 7, 2 => 5, 3 => 4, <7 => 3, <11 => 0, <16 => 1, _ => 2 };
@@ -77,9 +78,11 @@ namespace HR.Game
                 obj.transform.SetParent(transform,false);
                 obj.SetActive(false);
                 var a = fleet[i] = new Agent { type=type, model=new Vehicle(obj.transform,type,false),
-                    pace=.78f+(float)random.NextDouble()*.3f };
+                    pace=.5f+(float)random.NextDouble()*.24f };
+                a.sway = ((float)random.NextDouble()*2-1)*(a.Small ? .75f : .18f);
                 a.body = obj.AddComponent<Rigidbody>();
                 a.body.isKinematic = true;
+                a.body.interpolation = RigidbodyInterpolation.Interpolate;
                 var box = obj.AddComponent<BoxCollider>();
                 box.center = Vector3.up*a.Half.y;
                 box.size = a.Half*2;
@@ -100,12 +103,39 @@ namespace HR.Game
             centre = p;
             Streets.Map.Nearby(p,240,nearby);
             roads.Clear();
+            corridor.Clear();
+            Vector3 along = Hub.Player.forward, across = Hub.Player.right;
             foreach (var e in nearby)
             {
                 if (e.length-e.trimA-e.trimB < 6) continue;
-                int weight = e.Major ? 5 : 1;
+                if (e.Major) foreach (var v in e.line)
+                    if (Mathf.Abs(Vector3.Dot(v-p,across))<38 && Mathf.Abs(Vector3.Dot(v-p,along))<235)
+                    {
+                        for (int i=0; i<Mathf.CeilToInt(e.length*e.lanes/60); i++) corridor.Add(e);
+                        break;
+                    }
+                RoadMath.Sample(e,e.length*.5f,out var mid,out _);
+                float near = Mathf.Max(0,(mid-p).magnitude-e.length*.5f);
+                int weight = e.Major ? Mathf.CeilToInt((near<70 ? 9 : 3)*Mathf.Clamp(e.length/60,.5f,4)) : 1;
                 for (int i=0; i<weight; i++) roads.Add(e);
             }
+        }
+
+        /// Where the vehicles are, for automated runs.
+        public string Census()
+        {
+            int on=0, trunk=0, ahead=0, still=0, close=0;
+            foreach (var a in fleet)
+            {
+                if (!a.active) continue;
+                on++;
+                if (a.path.edge.cls=="trunk") trunk++;
+                if (a.speed<.2f) still++;
+                float f = Vector3.Dot(a.p-rider,heading), s = Mathf.Abs(Vector3.Dot(a.p-rider,Hub.Player.right));
+                if (s<9 && f>0 && f<120) ahead++;
+                if ((a.p-rider).sqrMagnitude<3600) close++;
+            }
+            return $"vehicles {on} trunk {trunk} still {still} ahead120 {ahead} within60 {close} roads {roads.Count}";
         }
 
         static void Disable(Agent a)
@@ -118,7 +148,7 @@ namespace HR.Game
         {
             for (int trial=0; trial<12 && roads.Count>0; trial++)
             {
-                var e = roads[random.Next(roads.Count)];
+                var e = corridor.Count>0 && random.Next(100)<70 ? corridor[random.Next(corridor.Count)] : roads[random.Next(roads.Count)];
                 if (a.type>=6 && (!e.Major || e.length<14)) continue;
                 var l = new Lane { edge=e, forward=e.oneway || random.Next(2)==0, lane=random.Next(e.lanes) };
                 l.s = Mathf.Lerp(l.Start,l.Stop,(float)random.NextDouble());
@@ -127,8 +157,9 @@ namespace HR.Game
                 if (range>215*215 || range<40*40 || (!initial && range<145*145 && Vector3.Dot(p-rider,heading)>0)) continue;
                 if (!Clear(a,p,d,1.4f)) continue;
                 a.path = l;
-                a.speed = e.speed*a.pace/5;
-                a.filter = a.offset = a.u = a.wait = a.change = 0;
+                a.speed = e.speed*a.pace/4.5f;
+                a.offset = a.u = a.wait = a.change = 0;
+                a.filter = a.sway;
                 a.close = a.turning = false;
                 a.p = p;
                 a.d = d;
@@ -153,7 +184,7 @@ namespace HR.Game
                 bool forward = e.a==l.Exit;
                 if (e==l.edge || (!forward && e.oneway) || (a.type==6 && !e.Major) || e.length<.1f) continue;
                 float score = Vector3.Dot(dir,RoadMath.DirectionFrom(e,forward)) + (float)random.NextDouble()*.95f
-                    + (e.Major ? .25f : 0);
+                    + (e.Major ? .25f : 0) + (e.cls==l.edge.cls ? .5f : 0);
                 if (score<=best) continue;
                 best = score;
                 result = new Lane { edge=e, forward=forward, lane=Mathf.Min(l.lane,e.lanes-1) };
@@ -285,7 +316,7 @@ namespace HR.Game
                 var l = a.path;
                 l.s += step;
                 l.Pose(out p,out d);
-                if (remain<3 || a.speed>8) a.filter = 0;
+                if (remain<3 || a.speed>5) a.filter = a.sway;
                 offset = Mathf.MoveTowards(offset,a.filter,dt*1.45f);
                 p += RoadMath.Right(d)*offset;
             }
@@ -319,7 +350,7 @@ namespace HR.Game
             int lane = l.lane+1<l.edge.lanes ? l.lane+1 : l.lane-1;
             float shift = RoadMath.LaneOffset(l.edge,lane)-RoadMath.LaneOffset(l.edge,l.lane);
             a.change = 3;
-            if (Mathf.Abs(a.offset)>.1f) return;
+            if (Mathf.Abs(a.offset-a.sway)>.15f) return;
             if (a.Small && Clear(a,a.p+right*(shift*.5f),a.d,.12f))
             {
                 a.filter = shift*.5f;
@@ -328,7 +359,7 @@ namespace HR.Game
             if (!Clear(a,a.p+right*shift,a.d,1)) return;
             l.lane = lane;
             a.path = l;
-            a.offset = -shift;
+            a.offset -= shift;
             a.next = Choose(a);
         }
 

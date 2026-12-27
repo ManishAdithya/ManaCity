@@ -13,28 +13,32 @@ namespace HR.World
     public sealed class WorldStreamer : MonoBehaviour, IGameSystem
     {
         public int Order => -1000;
-        sealed class Tile { public TileData data; public GameObject root, near; public int tx, tz; public List<(Prop p, Matrix4x4[] m, Bounds b)> props = new List<(Prop, Matrix4x4[], Bounds)>(); }
-        struct Part { public Mesh mesh; public Material mat; public int sub; public Matrix4x4 local; }
+        sealed class Tile { public TileData data; public GameObject root, near; public int tx, tz; public List<(Prop p, Matrix4x4[] m, Bounds b, int hue)> props = new List<(Prop, Matrix4x4[], Bounds, int)>(); }
+        struct Part { public bool paint; public Mesh mesh; public Material mat; public int sub; public Matrix4x4 local; }
 
         CityIndex index; Library lib; readonly Dictionary<string, Tile> live = new Dictionary<string, Tile>(); readonly HashSet<string> pending = new HashSet<string>(), known = new HashSet<string>(); readonly ConcurrentQueue<(int x, int z, TileData d, Exception e)> done = new ConcurrentQueue<(int, int, TileData, Exception)>();
         readonly List<Part>[] parts = new List<Part>[(int)Prop.Count]; static readonly float[] Reach = { 330, 330, 330, 330, 70, 45, 230, 260, 130, 130, 140, 90, 70, 70, 80, 70, 60, 80, 70, 60, 50, 90, 80, 80 };
         int radius = 3; float detail = 150, reachScale = 1; SemaphoreSlim gate; Transform boards; float S;
-        readonly Plane[] frustum = new Plane[6];
+        Material[] paints; readonly bool offProps = Hub.Off("props");
 
         public void Begin(WorldData w)
         {
             lib = Library.Get; if (!lib) { Debug.LogError("World library missing: run HR.EditorTools.ProjectSetup.Run"); return; }
-            S = w.tileSize; index = new CityIndex(w); gate = new SemaphoreSlim(Mathf.Clamp(SystemInfo.processorCount / 4, 1, 3)); foreach (var t in w.tiles) known.Add(t); foreach (var k in index.edgesByTile.Keys) known.Add(k);
+            paints = Resources.LoadAll<Material>("Paints"); S = w.tileSize; index = new CityIndex(w); gate = new SemaphoreSlim(Mathf.Clamp(SystemInfo.processorCount / 4, 1, 3)); foreach (var t in w.tiles) known.Add(t); foreach (var k in index.edgesByTile.Keys) known.Add(k);
             for (int i = 0; i < parts.Length; i++) parts[i] = Collect(i < lib.props.Length ? lib.props[i] : null);
             Hub.WorldReady = Ready; Hub.ApplyQuality += Quality; Quality(2); Signs(w);
         }
-        void OnDestroy() { Hub.ApplyQuality -= Quality; }
+        volatile bool closing; int working;
+        void OnDestroy() { Hub.ApplyQuality -= Quality; Settle(); }
+        void OnApplicationQuit() => Settle();
+        /// Workers must not outlive the scripting runtime.
+        void Settle() { closing = true; for (int i = 0; i < 300 && Volatile.Read(ref working) > 0; i++) Thread.Sleep(10); }
         void Quality(int q) { radius = q == 0 ? 2 : q == 1 ? 3 : 4; detail = q == 0 ? 90 : q == 1 ? 140 : 190; reachScale = q == 0 ? .6f : q == 1 ? .85f : 1.1f; }
 
         static List<Part> Collect(GameObject g)
         {
             var l = new List<Part>(); if (!g) return l;
-            foreach (var f in g.GetComponentsInChildren<MeshFilter>(true)) { var r = f.GetComponent<MeshRenderer>(); if (!r || f.name.StartsWith("Mirror") || f.name == "Gauge") continue; for (int s = 0; s < f.sharedMesh.subMeshCount; s++) { var m = r.sharedMaterials[Mathf.Min(s, r.sharedMaterials.Length - 1)]; if (m) l.Add(new Part { mesh = f.sharedMesh, mat = m, sub = s, local = g.transform.worldToLocalMatrix * f.transform.localToWorldMatrix }); } }
+            foreach (var f in g.GetComponentsInChildren<MeshFilter>(true)) { var r = f.GetComponent<MeshRenderer>(); if (!r || f.name.StartsWith("Mirror") || f.name == "Gauge") continue; for (int s = 0; s < f.sharedMesh.subMeshCount; s++) { var m = r.sharedMaterials[Mathf.Min(s, r.sharedMaterials.Length - 1)]; if (m) l.Add(new Part { paint = m.name == "paint", mesh = f.sharedMesh, mat = m, sub = s, local = g.transform.worldToLocalMatrix * f.transform.localToWorldMatrix }); } }
             return l;
         }
 
@@ -49,10 +53,15 @@ namespace HR.World
                     {
                         if (Mathf.Max(Mathf.Abs(i), Mathf.Abs(j)) != ring || i * i + j * j > (radius + .5f) * (radius + .5f) || pending.Count >= 5) continue; int x = cx + i, z = cz + j; string k = WorldData.TileKey(x, z);
                         if (!known.Contains(k) || live.ContainsKey(k) || !pending.Add(k)) continue;
-                        Task.Run(() => { gate.Wait(); try { done.Enqueue((x, z, TileBuilder.Build(index, x, z), null)); } catch (Exception e) { done.Enqueue((x, z, null, e)); } finally { gate.Release(); } });
+                        Interlocked.Increment(ref working); Task.Run(() => { gate.Wait(); try { if (!closing) done.Enqueue((x, z, TileBuilder.Build(index, x, z), null)); } catch (Exception e) { done.Enqueue((x, z, null, e)); } finally { gate.Release(); Interlocked.Decrement(ref working); } });
                     }
-            int budget = Ready() ? 1 : 6;
-            while (budget-- > 0 && done.TryDequeue(out var r)) { string k = WorldData.TileKey(r.x, r.z); pending.Remove(k); if (r.e != null) { Debug.LogException(r.e); known.Remove(k); } else live[k] = Raise(r.d, r.x, r.z); }
+            // while riding, spend at most about 2 ms a frame on new tiles
+            double limit = Ready() ? .002 : .05, t0 = Time.realtimeSinceStartupAsDouble;
+            do
+            {
+                if (raising == null) { if (!done.TryDequeue(out var r)) break; string k = WorldData.TileKey(r.x, r.z); if (r.e != null) { Debug.LogException(r.e); known.Remove(k); pending.Remove(k); continue; } raising = Raise(r.d, r.x, r.z); }
+                if (!raising.MoveNext()) raising = null; else if (raising.Current is Task) break;
+            } while (Time.realtimeSinceStartupAsDouble - t0 < limit);
             List<string> drop = null;
             foreach (var kv in live)
             {
@@ -64,23 +73,25 @@ namespace HR.World
 
         void Drop(Tile t) { foreach (var m in t.root.GetComponentsInChildren<MeshFilter>(true)) Destroy(m.sharedMesh); foreach (var c in t.root.GetComponentsInChildren<MeshCollider>(true)) Destroy(c.sharedMesh); Destroy(t.root); }
 
-        Tile Raise(TileData d, int x, int z)
+        System.Collections.IEnumerator raising;
+        System.Collections.IEnumerator Raise(TileData d, int x, int z)
         {
             var t = new Tile { data = d, tx = x, tz = z, root = new GameObject("Tile " + d.key), near = new GameObject("Detail") }; t.root.transform.SetParent(transform, false); t.root.transform.position = d.origin; t.near.transform.SetParent(t.root.transform, false);
-            for (int i = 0; i < (int)Mat.Count; i++) { Show(d.far[i], (Mat)i, t.root.transform, true); Show(d.near[i], (Mat)i, t.near.transform, i != (int)Mat.Cable); }
+            for (int i = 0; i < (int)Mat.Count; i++) { Show(d.far[i], (Mat)i, t.root.transform, true); yield return null; Show(d.near[i], (Mat)i, t.near.transform, i != (int)Mat.Cable); yield return null; }
             t.near.SetActive(false);
             var g = new GameObject("Ground") { layer = Layers.Ground }; g.transform.SetParent(t.root.transform, false); var bc = g.AddComponent<BoxCollider>(); bc.center = new Vector3(S / 2, -.5f, S / 2); bc.size = new Vector3(S, 1, S);
             var s = new GameObject("Solid") { layer = Layers.Static }; s.transform.SetParent(t.root.transform, false);
-            if (d.solid.t.Count > 0) { var mc = s.AddComponent<MeshCollider>(); mc.cookingOptions = MeshColliderCookingOptions.UseFastMidphase; mc.sharedMesh = d.solid.Upload("Solid"); }
+            if (d.solid.t.Count > 0) { var mc = s.AddComponent<MeshCollider>(); mc.cookingOptions = MeshColliderCookingOptions.UseFastMidphase; var sm = d.solid.Upload("Solid"); var id = sm.GetEntityId(); Interlocked.Increment(ref working); var bake = Task.Run(() => { try { Physics.BakeMesh(id, false, MeshColliderCookingOptions.UseFastMidphase); } finally { Interlocked.Decrement(ref working); } }); while (!bake.IsCompleted) yield return bake; mc.sharedMesh = sm; yield return null; }
             foreach (var (p, r, h) in d.posts) { var c = s.AddComponent<CapsuleCollider>(); c.center = p - d.origin + Vector3.up * h * .5f; c.radius = r; c.height = h; }
             for (int i = 0; i < d.props.Length; i++)
             {
                 var l = d.props[i]; if (l == null || parts[i].Count == 0) continue;
                 // small spatial batches cull well and stay under the instancing limit
-                var cells = new Dictionary<int, List<Matrix4x4>>(); foreach (var m in l) { int k = Mathf.Clamp((int)((m.m03 - d.origin.x) / S * 3), 0, 2) + 3 * Mathf.Clamp((int)((m.m23 - d.origin.z) / S * 3), 0, 2); if (!cells.TryGetValue(k, out var q)) cells[k] = q = new List<Matrix4x4>(); q.Add(m); }
-                foreach (var q in cells.Values) for (int a = 0; a < q.Count; a += 400) { var arr = q.GetRange(a, Mathf.Min(400, q.Count - a)).ToArray(); var b = new Bounds(arr[0].GetColumn(3), Vector3.zero); foreach (var m in arr) b.Encapsulate(m.GetColumn(3)); b.Expand(new Vector3(8, 20, 8)); t.props.Add(((Prop)i, arr, b)); }
+                var cells = new Dictionary<int, List<Matrix4x4>>(); foreach (var m in l) { int grid = i < 4 ? 4 : 7, k = Mathf.Clamp((int)((m.m03 - d.origin.x) / S * grid), 0, grid - 1) + grid * Mathf.Clamp((int)((m.m23 - d.origin.z) / S * grid), 0, grid - 1); if (i == (int)Prop.Scooter || i == (int)Prop.Bike) k += 49 * (int)((uint)(m.m03 * 13.7f + m.m23 * 7.3f + 1e6f) % 3); if (!cells.TryGetValue(k, out var q)) cells[k] = q = new List<Matrix4x4>(); q.Add(m); }
+                foreach (var (k, q) in cells) for (int a = 0; a < q.Count; a += 400) { var arr = q.GetRange(a, Mathf.Min(400, q.Count - a)).ToArray(); var b = new Bounds(arr[0].GetColumn(3), Vector3.zero); foreach (var m in arr) b.Encapsulate(m.GetColumn(3)); b.Expand(new Vector3(8, 20, 8)); t.props.Add(((Prop)i, arr, b, k * 7 + x * 3 + z)); }
+                yield return null;
             }
-            return t;
+            live[d.key] = t; pending.Remove(d.key);
         }
 
         void Show(MeshBuf b, Mat m, Transform parent, bool shadow)
@@ -91,13 +102,13 @@ namespace HR.World
 
         void LateUpdate()
         {
-            var cam = Hub.Camera; if (!cam || index == null) return; var eye = cam.transform.position;
-            foreach (var t in live.Values) foreach (var (p, m, b) in t.props)
+            var cam = Hub.Camera; if (!cam || index == null || offProps) return; var eye = cam.transform.position;
+            foreach (var t in live.Values) foreach (var (p, m, b, hue) in t.props)
                 {
-                    float dist = Mathf.Sqrt(b.SqrDistance(eye)), reach = Reach[(int)p] * reachScale; if (dist > reach) continue;
+                    float dist = Mathf.Sqrt(b.SqrDistance(eye)), reach = Reach[(int)p] * reachScale; if (dist > reach) continue; bool tall = p <= Prop.Palm || p == Prop.Pole || p == Prop.Lamp; int lod = p <= Prop.Weed ? 0 : Mathf.Clamp(Mathf.FloorToInt(Mathf.Log(Mathf.Max(1, dist / 9), 2)), 0, 5);
                     foreach (var q in parts[(int)p])
                     {
-                        var rp = new RenderParams(q.mat) { worldBounds = b, shadowCastingMode = dist < 90 ? ShadowCastingMode.On : ShadowCastingMode.Off, receiveShadows = true, layer = 0 };
+                        var rp = new RenderParams(q.paint ? paints[(hue & 0xffff) % paints.Length] : q.mat) { worldBounds = b, forceMeshLod = lod, shadowCastingMode = dist < (tall ? 80 : 26) ? ShadowCastingMode.On : ShadowCastingMode.Off, receiveShadows = true, layer = tall ? 0 : 1 };
                         if (q.local.isIdentity) Graphics.RenderMeshInstanced(rp, q.mesh, q.sub, m); else { var x = Scratch(m, q.local); Graphics.RenderMeshInstanced(rp, q.mesh, q.sub, x, m.Length); }
                     }
                 }

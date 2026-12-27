@@ -63,9 +63,27 @@ namespace HR.Game
             box.center = Vector3.up*(box.size.y*.5f+.13f);
         }
 
+        // Physics runs at 50 Hz; the drawn pose is blended between steps so the camera does not judder.
+        Vector3 lastP, nextP;
+        Quaternion lastQ = Quaternion.identity, nextQ = Quaternion.identity;
+        bool shown;
+        void Blend()
+        {
+            if (!shown) { transform.GetPositionAndRotation(out nextP,out nextQ); shown = true; }
+            float t = Mathf.Clamp01((Time.time-Time.fixedTime)/Time.fixedDeltaTime);
+            transform.SetPositionAndRotation(Vector3.Lerp(lastP,nextP,t),Quaternion.Slerp(lastQ,nextQ,t));
+        }
+        void Unblend()
+        {
+            if (shown) { transform.SetPositionAndRotation(nextP,nextQ); shown = false; }
+            transform.GetPositionAndRotation(out lastP,out lastQ);
+        }
+
         public void Warp(Vector3 p, Quaternion q)
         {
             transform.SetPositionAndRotation(p,q);
+            lastP = nextP = p;
+            lastQ = nextQ = q;
             state = new Handling { yaw = q.eulerAngles.y };
             Hub.PlayerSpeed = impact = trapped = throttle = 0;
             resets++;
@@ -94,13 +112,17 @@ namespace HR.Game
         void Update()
         {
             horn = !controlled && Time.timeScale > 0 && Input.GetKey(KeyCode.H);
-            if (controlled || Time.timeScale == 0) return;
-            if (Input.GetKeyDown(KeyCode.V)) Switch(!auto);
-            if (Input.GetKeyDown(KeyCode.R)) ResetLane();
+            if (!controlled && Time.timeScale > 0)
+            {
+                if (Input.GetKeyDown(KeyCode.V)) Switch(!auto);
+                if (Input.GetKeyDown(KeyCode.R)) ResetLane();
+            }
+            Blend();
         }
 
         void FixedUpdate()
         {
+            Unblend();
             if (!Hub.WorldReady()) return;
             CheckGround();
             if (controlled) return;

@@ -39,7 +39,7 @@ namespace HR.Game
             scaler.referenceResolution = new Vector2(1600,900);
             scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
             var root = (RectTransform)canvas.transform;
-            for (int i=0; i<speeds.Length; i++) speeds[i] = i.ToString("000");
+            for (int i=0; i<speeds.Length; i++) speeds[i] = i.ToString();
             BuildDash(root);
             BuildStart(root);
             menu = Panel(root,0,0,570,550,Ink);
@@ -56,12 +56,12 @@ namespace HR.Game
         void BuildDash(RectTransform root)
         {
             dash = Box(root,0,0,1600,900);
-            var panel = Panel(dash,-620,-272,286,288,Ink);
-            minimap = Map(panel,0,12,270,248,false);
-            Label(panel,Credit,0,-128,280,24,15,Color.white);
-            var dial = Panel(dash,650,-350,215,130,Ink);
-            speed = Label(dial,"000",0,12,200,90,72,Color.white);
-            Label(dial,"K M / H",0,-40,160,26,18,Gold);
+            var panel = Panel(dash,-682,320,212,236,Ink);
+            minimap = Map(panel,0,10,200,204,false);
+            Label(panel,Credit,0,-105,212,20,11,Color.white);
+            var dial = Panel(dash,-508,396,124,84,Ink);
+            speed = Label(dial,"0",0,10,120,60,46,Color.white);
+            Label(dial,"KM/H",0,-27,110,20,14,Gold);
             race = Panel(dash,0,376,730,80,Ink);
             goal = Label(race,"", -202,0,310,74,22,Color.white);
             timer = Label(race,"",30,0,140,68,36,Gold);

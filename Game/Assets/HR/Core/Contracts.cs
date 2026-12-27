@@ -25,7 +25,9 @@ namespace HR.Core
         // --- set by HR.World ---
         public static Func<bool> WorldReady = () => true;       // colliders exist around Player
         public static Action<int> ApplyQuality = q => { };       // 0 low, 1 medium, 2 high
-        public static float Wetness = 0.7f;
+        /// Profiling aid: -off planar,ssao,shadows,post,props,traffic,mirrors
+        public static bool Off(string what) { var a = Environment.GetCommandLineArgs(); int i = Array.IndexOf(a, "-off"); return i >= 0 && i + 1 < a.Length && a[i + 1].Split(',').Contains(what); }
+        public static float Wetness = 0.55f;
     }
 
     /// Collision layers (indices only; no names needed).

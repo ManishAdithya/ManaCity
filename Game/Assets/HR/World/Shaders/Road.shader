@@ -29,7 +29,7 @@ Shader "HR/Road"
                 float2 p = i.ws.xz; float2 uv = p * _Tile; float2 uv2 = float2(uv.y, -uv.x) * .37 + .31; float big = fbm(p * .07), mid = fbm(p * .45 + 11), fine = vnoise(p * 5);
                 half3 a = SAMPLE_TEXTURE2D(_Albedo, sampler_Albedo, uv).rgb; half3 a2 = SAMPLE_TEXTURE2D(_Albedo, sampler_Albedo, uv2).rgb; a = lerp(a, a2, .4); half3 m = SAMPLE_TEXTURE2D(_Mask, sampler_Albedo, uv).rgb;
                 half3 ts = UnpackNormalScale(SAMPLE_TEXTURE2D(_Normal, sampler_Albedo, uv), _Bump);
-                float patchy = smoothstep(.56, .6, vnoise(p * float2(.16, .21) + 40)); a = lerp(a, SAMPLE_TEXTURE2D(_Second, sampler_Albedo, uv * 1.3).rgb * .72, patchy * .75); a *= lerp(.55, .95, big + .15);
+                float patchy = smoothstep(.56, .6, vnoise(p * float2(.16, .21) + 40)); a = lerp(a, SAMPLE_TEXTURE2D(_Second, sampler_Albedo, uv * 1.3).rgb * .72, patchy * .75); a *= lerp(.42, .72, big + .15);
                 float across = i.uv.x, along = i.uv.y, W = i.uv.z, L = i.uv.w, lanes = max(1, i.uv1.x), lw = W / lanes, fromEdge = min(across, W - across);
                 float track = 0, crack = smoothstep(.035, .0, abs(vnoise(p * .55 + vnoise(p * 2.3) * .5) - .5)) * step(.52, big); a *= 1 - crack * .5;
                 if (i.col.g > .5)
@@ -44,13 +44,13 @@ Shader "HR/Road"
                     float worn = smoothstep(.28, .62, fbm(p * 1.7 + 3) * .7 + fine * .35 + (1 - track) * .16); half3 paint = lerp(half3(.62, .61, .57), half3(.66, .42, .06), yellow); a = lerp(a, paint * lerp(.75, 1, fine), saturate(line_) * worn * .9);
                 }
                 // standing water gathers in the low, noisy areas and wheel tracks
-                float level = fbm(p * float2(.16, .13) + 21) + track * .05 + smoothstep(1.4, 0, fromEdge) * .1 - m.g * .03; float puddle = smoothstep(.60 - _HRWet * .12, .68 - _HRWet * .1, level) * saturate(_HRWet * 1.6); float damp = saturate(_HRWet * 1.25 - .15 + (level - .5));
+                float level = fbm(p * float2(.16, .13) + 21) + track * .05 + smoothstep(1.4, 0, fromEdge) * .1 - m.g * .03; float puddle = smoothstep(.655 - _HRWet * .12, .72 - _HRWet * .1, level) * saturate(_HRWet * 1.6); float damp = saturate(_HRWet * 1.25 - .15 + (level - .5));
                 a *= lerp(1, .46, max(damp * .85, puddle)); half sm = lerp(1 - m.g, .66, damp * .8); sm = lerp(sm, .965, puddle); ts = normalize(lerp(ts, half3(0, 0, 1), puddle * .94));
                 float3 N = HRNormal(normalize(i.n), ts, float3(1, 0, 0)); half4 c = HRLit(i, N, a, sm * lerp(1, .45, _HRPlanarOn * max(puddle, damp * .5)), lerp(1, m.r, .7), 0, 0);
                 if (_HRPlanarOn > .5)
                 {
                     float2 s = GetNormalizedScreenSpaceUV(i.cs); s += N.xz * lerp(.10, .02, puddle); half3 r = SAMPLE_TEXTURE2D_LOD(_HRPlanar, sampler_HRPlanar, s, lerp(4.2, .4, puddle)).rgb;
-                    float3 V = GetWorldSpaceNormalizeViewDir(i.ws); float f = .02 + .98 * pow(1 - saturate(V.y), 5); c.rgb = lerp(c.rgb, r, saturate(f * lerp(damp * .5, 1.0, puddle)) * exp(-length(i.ws - _WorldSpaceCameraPos) * .004));
+                    float3 V = GetWorldSpaceNormalizeViewDir(i.ws); float f = .02 + .98 * pow(1 - saturate(V.y), 5); c.rgb = lerp(c.rgb, r, saturate(f * lerp(damp * .34, .9, puddle)) * exp(-length(i.ws - _WorldSpaceCameraPos) * .004));
                 }
                 return c;
             }

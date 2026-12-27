@@ -24,7 +24,7 @@ namespace HR.EditorTools
         public static void Run()
         {
             foreach (var d in new[] { Mats, Res + "World", "Assets/Scenes", "Assets/Settings" }) Directory.CreateDirectory(d); AssetDatabase.Refresh();
-            Pipeline(); Textures(); var mats = Materials(); Models(mats); Library(mats); MainScene(); Player(); AssetDatabase.SaveAssets(); Debug.Log("HR SETUP DONE");
+            if (File.Exists(Scene)) EditorSceneManager.OpenScene(Scene); Pipeline(); Textures(); var mats = Materials(); Models(mats); Library(mats); MainScene(); Player(); AssetDatabase.SaveAssets(); Debug.Log("HR SETUP DONE");
         }
 
         static void Pipeline()
@@ -84,7 +84,7 @@ namespace HR.EditorTools
         {
             foreach (var g in AssetDatabase.FindAssets("t:Model", new[] { "Assets/Resources" }))
             {
-                var p = AssetDatabase.GUIDToAssetPath(g); var i = (ModelImporter)AssetImporter.GetAtPath(p); bool ped = p.Contains("/People/"); i.materialImportMode = ModelImporterMaterialImportMode.ImportViaMaterialDescription; i.importCameras = i.importLights = false; i.importNormals = ModelImporterNormals.Import; i.importTangents = ModelImporterTangents.CalculateMikk; i.meshCompression = ModelImporterMeshCompression.Off; i.animationType = ped ? ModelImporterAnimationType.Legacy : ModelImporterAnimationType.None; i.importAnimation = ped; i.isReadable = false;
+                var p = AssetDatabase.GUIDToAssetPath(g); var i = (ModelImporter)AssetImporter.GetAtPath(p); bool ped = p.Contains("/People/"), car = p.Contains("/Vehicles/"); if (car ? i.userData == "hr3" : i.GetExternalObjectMap().Count > 0) continue; i.userData = "hr3"; i.materialImportMode = ModelImporterMaterialImportMode.ImportViaMaterialDescription; i.importCameras = i.importLights = false; i.importNormals = ModelImporterNormals.Import; i.importTangents = ModelImporterTangents.CalculateMikk; i.meshCompression = ModelImporterMeshCompression.Off; i.animationType = ped ? ModelImporterAnimationType.Legacy : ModelImporterAnimationType.None; i.importAnimation = ped; i.isReadable = false; i.bakeAxisConversion = false;
                 if (!ped) { var pr = typeof(ModelImporter).GetProperty("generateMeshLods"); if (pr != null) pr.SetValue(i, true); }
                 if (ped) i.clipAnimations = new[] { new ModelImporterClipAnimation { name = "walk", takeName = i.defaultClipAnimations.FirstOrDefault()?.takeName ?? "Take 001", firstFrame = 0, lastFrame = 30, loopTime = true, wrapMode = WrapMode.Loop }, new ModelImporterClipAnimation { name = "idle", takeName = i.defaultClipAnimations.FirstOrDefault()?.takeName ?? "Take 001", firstFrame = 40, lastFrame = 100, loopTime = true, wrapMode = WrapMode.Loop } };
                 var names = AssetDatabase.LoadAllAssetsAtPath(p).OfType<Material>().Select(m => m.name).Concat(i.GetExternalObjectMap().Keys.Where(k => k.type == typeof(Material)).Select(k => k.name)).Distinct().ToArray(); foreach (var n in names) if (mats.TryGetValue(n, out var m)) i.AddRemap(new AssetImporter.SourceAssetIdentifier(typeof(Material), n), m); else Debug.LogWarning($"No material '{n}' for {p}"); i.SaveAndReimport();
@@ -95,11 +95,18 @@ namespace HR.EditorTools
         {
             const string path = Res + "World/Library.asset"; var l = AssetDatabase.LoadAssetAtPath<HR.World.Library>(path); if (!l) { l = ScriptableObject.CreateInstance<HR.World.Library>(); AssetDatabase.CreateAsset(l, path); }
             l.materials = new[] { "Road", "Ground", "Paver", "Kerb", "Concrete", "Facade", "Roof", "Shutter", "Metal", "Paint", "Sign", "Water", "Grass", "Cable", "Tank" }.Select(n => m["W_" + n]).ToArray(); GameObject G(string n) => AssetDatabase.LoadAssetAtPath<GameObject>(Res + n + ".fbx");
-            l.props = new[] { "Props/tree0", "Props/tree1", "Props/tree2", "Props/palm", "Props/shrub", "Props/weed", "Props/pole", "Props/lamp", "Vehicles/scooter", "Vehicles/motorcycle", "Props/coveredcar", "Props/cart", "Props/crate", "Props/crateb", "Props/trash", "Props/cement", "Props/box", "Props/bench", "Props/tyre", "Props/lpg", "Props/bottle", "Props/utilitybox", "Props/powerbox", "Props/bin" }.Select(G).ToArray(); l.boards = T(Res + "World/boards.jpg"); l.signalPole = m["W_Signal"];
-            var hdr = SkyName; var cube = AssetDatabase.LoadAssetAtPath<Cubemap>(Src + "hdris/" + hdr + ".hdr"); l.reflection = cube; l.sky = M("W_Sky", Shader.Find("Skybox/Cubemap")); l.sky.SetTexture("_Tex", cube); l.sky.SetFloat("_Exposure", SkyExposure); l.sky.SetFloat("_Rotation", SkyRotation); l.sky.SetColor("_Tint", new Color(.52f, .5f, .48f)); l.sunDirection = SunDirection; EditorUtility.SetDirty(l);
+            l.props = new[] { "Props/tree0", "Props/tree1", "Props/tree2", "Props/palm", "Props/shrub", "Props/weed", "Props/pole", "Props/lamp", "Props/parked_scooter", "Props/parked_motorcycle", "Props/coveredcar", "Props/cart", "Props/crate", "Props/crateb", "Props/trash", "Props/cement", "Props/box", "Props/bench", "Props/tyre", "Props/lpg", "Props/bottle", "Props/utilitybox", "Props/powerbox", "Props/bin" }.Select(G).ToArray(); l.boards = T(Res + "World/boards.jpg"); l.signalPole = m["W_Signal"];
+            var hdr = SkyName; var cube = AssetDatabase.LoadAssetAtPath<Cubemap>(Src + "hdris/" + hdr + ".hdr"); l.reflection = cube; l.sky = M("W_Sky", Shader.Find("Skybox/Cubemap")); l.sky.SetTexture("_Tex", cube); l.sky.SetFloat("_Exposure", SkyExposure); l.sky.SetFloat("_Rotation", SkyRotation); l.sky.SetColor("_Tint", new Color(.52f, .5f, .48f)); l.sunDirection = SunDirection; l.reflection = Reflection(l.sky) ?? cube; EditorUtility.SetDirty(l);
         }
-        // sun placement measured from the sky image (see art/README.md)
-        const string SkyName = "industrial_sunset_02_puresky"; const float SkyExposure = 1.1f, SkyRotation = 0; static Vector3 SunDirection => Quaternion.Euler(19, 215, 0) * Vector3.forward;
+        // Probe.cs finds the sun at azimuth 35 in the image; turning it by 140 puts it at 255, a west-south-west evening sun.
+        const string SkyName = "kloofendal_48d_partly_cloudy_puresky"; const float SkyExposure = 1.3f, SkyRotation = 140; static Vector3 SunDirection => Quaternion.Euler(24, 75, 0) * Vector3.forward;
+
+        /// Blurred reflections of the sky as it is actually turned in the game.
+        static Cubemap Reflection(Material sky)
+        {
+            const string path = "Assets/HR/World/Source/sky_reflection.exr"; var old = UnityEngine.SceneManagement.SceneManager.GetActiveScene(); if (string.IsNullOrEmpty(old.path)) old = EditorSceneManager.OpenScene(Scene); sky = AssetDatabase.LoadAssetAtPath<Material>(Mats + "W_Sky.mat"); var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Additive); UnityEngine.SceneManagement.SceneManager.SetActiveScene(scene); RenderSettings.skybox = sky; var p = new GameObject("probe").AddComponent<ReflectionProbe>(); p.mode = ReflectionProbeMode.Baked; p.clearFlags = ReflectionProbeClearFlags.Skybox; p.cullingMask = 0; p.resolution = 256; p.hdr = true;
+            bool ok = Lightmapping.BakeReflectionProbe(p, path); AssetDatabase.ImportAsset(path); var c = AssetDatabase.LoadAssetAtPath<Cubemap>(path); Debug.Log("HR SETUP reflection " + ok + " " + (c ? c.width : 0)); UnityEngine.SceneManagement.SceneManager.SetActiveScene(old); EditorSceneManager.CloseScene(scene, true); return c ? c : null;
+        }
 
         static void MainScene()
         {
@@ -108,7 +115,7 @@ namespace HR.EditorTools
 
         static void Player()
         {
-            PlayerSettings.productName = "Hyderabad Rush - North Edition"; PlayerSettings.companyName = "ManaCity"; PlayerSettings.colorSpace = ColorSpace.Linear; PlayerSettings.defaultScreenWidth = 1920; PlayerSettings.defaultScreenHeight = 1080; PlayerSettings.fullScreenMode = FullScreenMode.FullScreenWindow; PlayerSettings.runInBackground = true; PlayerSettings.SetScriptingBackend(NamedBuildTarget.Standalone, ScriptingImplementation.Mono2x); PlayerSettings.gcIncremental = true; PlayerSettings.SplashScreen.show = false;
+            PlayerSettings.productName = "Hyderabad Rush - North Edition"; PlayerSettings.companyName = "ManaCity"; PlayerSettings.colorSpace = ColorSpace.Linear; PlayerSettings.defaultScreenWidth = 1920; PlayerSettings.defaultScreenHeight = 1080; PlayerSettings.fullScreenMode = FullScreenMode.FullScreenWindow; PlayerSettings.runInBackground = true; PlayerSettings.SetScriptingBackend(NamedBuildTarget.Standalone, ScriptingImplementation.Mono2x); PlayerSettings.gcIncremental = true; PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.StandaloneWindows64, false); PlayerSettings.SetGraphicsAPIs(BuildTarget.StandaloneWindows64, new[] { GraphicsDeviceType.Direct3D11 }); /* Unity's D3D12 runtime faults on exit here */ PlayerSettings.enableFrameTimingStats = true; PlayerSettings.SplashScreen.show = false;
             var so = new SerializedObject(AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/GraphicsSettings.asset")[0]); var arr = so.FindProperty("m_AlwaysIncludedShaders"); foreach (var n in new[] { "Universal Render Pipeline/Unlit", "Universal Render Pipeline/Lit" }) { var sh = Shader.Find(n); bool has = false; for (int i = 0; i < arr.arraySize; i++) has |= arr.GetArrayElementAtIndex(i).objectReferenceValue == sh; if (!has && n.EndsWith("Unlit")) { arr.InsertArrayElementAtIndex(arr.arraySize); arr.GetArrayElementAtIndex(arr.arraySize - 1).objectReferenceValue = sh; } } so.ApplyModifiedPropertiesWithoutUndo();
         }
 

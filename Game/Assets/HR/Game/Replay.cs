@@ -27,6 +27,9 @@ namespace HR.Game
         string folder;
         float seconds, elapsed, nextShot = 4, progress;
         readonly List<Lane> highway = new();
+        readonly FrameTiming[] timing = new FrameTiming[1];
+        double main, render, gpu;
+        int timed, skip;
         readonly List<float> times = new(65536);
         readonly WaitForEndOfFrame endOfFrame = new();
 
@@ -84,6 +87,33 @@ namespace HR.Game
             progress = highway[0].s;
         }
 
+        float side = float.NaN, aim, nextLook;
+        /// Picks the clearest line through traffic, like a commuter filtering between lanes.
+        float Weave(Lane l,Transform t,float dt)
+        {
+            float lane = RoadMath.LaneOffset(l.edge,0), w = (l.edge.oneway ? l.edge.width : l.edge.width*.5f)/l.edge.lanes;
+            int n = l.edge.lanes*2-1;
+            if (float.IsNaN(side)) side = aim = RoadMath.LaneOffset(l.edge,l.lane);
+            if (Time.time>=nextLook)
+            {
+                nextLook = Time.time+.35f;
+                float best = float.NegativeInfinity;
+                for (int k=0; k<n; k++)
+                {
+                    float o = lane+w*.5f*k;
+                    float free = Physics.BoxCast(t.position+t.right*(o-side)+Vector3.up*.88f-t.forward*1.5f,new Vector3(.5f,.6f,.5f),t.forward,out var hit,t.rotation,45,
+                        (1<<Layers.Traffic)|(1<<Layers.Static),QueryTriggerInteraction.Ignore) ? hit.distance : 45;
+                    float score = free-Mathf.Abs(o-side)*2.2f-(Mathf.Abs(o-aim)>.1f ? 5 : 0);
+                    if (score>best) { best = score; aim = o; }
+                }
+            }
+            aim = Mathf.Clamp(aim,lane-w*.2f,lane+w*(l.edge.lanes-.8f));
+            float move = Mathf.Clamp(aim-side,-1,1)*Mathf.Min(2.4f,rider.state.speed*.22f)*dt;
+            var beside = t.position+Vector3.up*.88f+t.right*(Mathf.Sign(move)*.55f);
+            if (!Physics.CheckBox(beside,new Vector3(.45f,.6f,1.3f),t.rotation,1<<Layers.Traffic,QueryTriggerInteraction.Ignore)) side += move;
+            return side-RoadMath.LaneOffset(l.edge,l.lane);
+        }
+
         void Drive(float dt)
         {
             var l = highway[routeIndex];
@@ -91,7 +121,7 @@ namespace HR.Game
             float gap = 60;
             if (Hub.SignalState(l.Exit,l.edge.index)!=HR.Core.Light.Green && progress<l.Stop)
                 gap = Mathf.Max(0,l.Stop-progress-1);
-            if (Physics.BoxCast(t.position+Vector3.up*.88f,new Vector3(.45f,.65f,1),t.forward,
+            if (Physics.BoxCast(t.position+Vector3.up*.88f,new Vector3(.4f,.6f,1),t.forward,
                 out var hit,t.rotation,40,(1<<Layers.Traffic)|(1<<Layers.Static),QueryTriggerInteraction.Ignore))
                 gap = Mathf.Min(gap,hit.distance);
             float v = Traffic.Follow(rider.state.speed,Mathf.Min(18,l.edge.speed/3.6f),gap,0,dt);
@@ -110,11 +140,12 @@ namespace HR.Game
             }
             l.s = progress;
             l.Pose(out var point,out var dir);
+            point += RoadMath.Right(dir)*Weave(l,t,dt);
             float turn = Mathf.Clamp(Vector3.SignedAngle(t.forward,dir,Vector3.up)/22,-1,1);
             rider.throttle = v>=rider.state.speed ? .7f : 0;
             rider.state.Step(rider.throttle,turn,1-rider.throttle,0,false,Hub.Wetness,dt);
             rider.state.speed = v;
-            t.SetPositionAndRotation(Vector3.MoveTowards(t.position,point,v*dt*1.25f),
+            t.SetPositionAndRotation(Vector3.MoveTowards(t.position,point,(v*1.25f+.4f)*dt),
                 Quaternion.RotateTowards(t.rotation,Quaternion.LookRotation(dir),dt*78));
             rider.state.yaw = t.eulerAngles.y;
             rider.Animate(dt);
@@ -184,10 +215,16 @@ namespace HR.Game
             }
             if (done || (!shots && !perf) || !Hub.WorldReady()) return;
             float dt = Time.unscaledDeltaTime;
-            if (perf && elapsed>0) times.Add(dt);
+            if (perf && elapsed>3 && skip--<=0) // screenshots stall a frame or two and must not count
+            {
+                times.Add(dt);
+                FrameTimingManager.CaptureFrameTimings();
+                if (FrameTimingManager.GetLatestTimings(1,timing)>0) { main += timing[0].cpuMainThreadFrameTime; render += timing[0].cpuRenderThreadFrameTime; gpu += timing[0].gpuFrameTime; timed++; }
+            }
             elapsed += dt;
+            if (elapsed==dt) QualitySettings.vSyncCount = 0;
             bool snap = shots && elapsed>=nextShot && nextShot<=seconds;
-            if (snap) nextShot += 4;
+            if (snap) { nextShot += 4; skip = 4; }
             done = elapsed>=seconds;
             if (snap || done) StartCoroutine(Capture(snap,done));
         }
@@ -197,6 +234,7 @@ namespace HR.Game
             yield return endOfFrame;
             if (snap)
             {
+                Debug.Log("HR SHOT "+(photo+1)+" "+Traffic.Main.Census());
                 var image = ScreenCapture.CaptureScreenshotAsTexture();
                 File.WriteAllBytes(Path.Combine(folder,$"ride-{++photo:000}.png"),image.EncodeToPNG());
                 Destroy(image);
@@ -215,7 +253,7 @@ namespace HR.Game
                 double average = total>0 ? times.Count/total : 0;
                 double low = slow>0 ? n/slow : 0;
                 File.WriteAllText(Path.Combine(folder,"perf.json"),
-                    FormattableString.Invariant($"{{\"averageFps\":{average:F2},\"onePercentLowFps\":{low:F2}}}"));
+                    FormattableString.Invariant($"{{ \"averageFps\": {average:F2}, \"onePercentLowFps\": {low:F2}, \"mainMs\": {main/Mathf.Max(1,timed):F2}, \"renderMs\": {render/Mathf.Max(1,timed):F2}, \"gpuMs\": {gpu/Mathf.Max(1,timed):F2} }}"));
             }
             Application.Quit();
         }

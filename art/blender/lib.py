@@ -202,11 +202,33 @@ def wheel(r, w, style='alloy', hub=.62, spokes=5, side=1):
 def put_wheel(name, loc, root, **k):
     parts = [move(p, loc) for p in flat(wheel(**k))]; return node(name, parts, loc, root)
 
+def dial_uv(o, r, up=1, c=(0, 0, 0)):
+    """Flat texture projection for an instrument face of radius r; up is the local axis (1 = y, 2 = z) that points to 12 o'clock."""
+    l = o.data.uv_layers.new(name='UVMap').data
+    for k in o.data.loops: v = o.data.vertices[k.vertex_index].co; l[k.index].uv = (.5 + (v.x - c[0]) / (2 * r), .5 + (v[up] - c[up]) / (2 * r))
+    return o
+
+def parked(root, name, tris):
+    """One light mesh for kerbside copies: a whole vehicle joined, thinned and limited to six materials."""
+    same = {**dict.fromkeys(('engine', 'steel', 'alloy', 'needle'), 'steel'), **dict.fromkeys(('grip', 'gap', 'canvas', 'interior', 'seat', 'black', 'rubber'), 'black'), 'mirror': 'chrome', 'gauge': 'chrome', 'plate_white': 'lamp', 'paint2': 'paint', 'red': 'lamp_red', 'lamp_amber': 'lamp_red', 'glass': 'chrome'}
+    obs = [o for o in bpy.data.objects if o.type == 'MESH']; bpy.context.view_layer.update()
+    for o in obs: o.data.transform(o.matrix_world); [o.material_slots.__getitem__(i).__setattr__('material', mat(same.get(s.name, s.name))) for i, s in enumerate(o.material_slots)]
+    for o in obs: o.parent = None; o.matrix_world = Matrix()
+    out = node(name, obs); m = out.modifiers.new('d', 'DECIMATE'); m.ratio = tris / sum(len(p.vertices) - 2 for p in out.data.polygons); apply(out); return out
+
 def export(root, path):
+    """Nested models are turned to Unity's axes here, because the exporter's own baking misplaces grandchildren. Every part ends up with clean local axes."""
+    nested = bool(root.children)
     os.makedirs(os.path.dirname(path), exist_ok=True); bpy.ops.object.select_all(action='DESELECT')
     def sel(o): o.select_set(True); [sel(c) for c in o.children]
     sel(root)
-    bpy.ops.export_scene.fbx(filepath=path, use_selection=True, axis_forward='Z', axis_up='Y', bake_space_transform=True, apply_scale_options='FBX_SCALE_ALL', object_types={'MESH', 'EMPTY'}, mesh_smooth_type='FACE', use_tspace=False, add_leaf_bones=False, bake_anim=False)
+    if nested:
+        R = Matrix(((-1, 0, 0), (0, 0, 1), (0, 1, 0)))
+        def turn(o):
+            if o.type == 'MESH': o.data.transform(R.to_4x4())
+            o.rotation_mode = 'QUATERNION'; q = (R @ o.rotation_euler.to_matrix() @ R.transposed()).to_quaternion(); o.location = R @ o.location; o.rotation_quaternion = q; [turn(c) for c in o.children]
+        turn(root); bpy.context.view_layer.update()
+    bpy.ops.export_scene.fbx(filepath=path, use_selection=True, axis_forward='Z', axis_up='Y', use_space_transform=not nested, bake_space_transform=not nested, apply_scale_options='FBX_SCALE_ALL', object_types={'MESH', 'EMPTY'}, mesh_smooth_type='FACE', use_tspace=False, add_leaf_bones=False, bake_anim=False)
     tris = sum(sum(len(p.vertices) - 2 for p in o.data.polygons) for o in bpy.data.objects if o.type == 'MESH' and o.select_get())
     print(f'EXPORT {os.path.basename(path)} tris={tris} mats={len({s.name for o in bpy.data.objects if o.type == "MESH" and o.select_get() for s in o.data.materials})}')
 

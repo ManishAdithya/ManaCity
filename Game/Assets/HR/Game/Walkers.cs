@@ -11,11 +11,11 @@ namespace HR.Game
             public Transform body;
             public Animation gait;
             public Lane lane;
-            public float speed, wait;
+            public float speed, wait, inset;
             public bool crossing;
             public Vector3 target;
         }
-        readonly Walker[] people = new Walker[32];
+        readonly Walker[] people = new Walker[52];
         readonly System.Random rng = new(521);
 
         public void Begin(WorldData w)
@@ -28,9 +28,11 @@ namespace HR.Game
                 if (models.Length>0)
                 {
                     var art = Instantiate(models[i%models.Length],obj.transform,false);
+                    art.transform.localRotation = Quaternion.Euler(0,180,0); // the skinned people face -Z
                     foreach (var t in art.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = Layers.Pedestrian;
                 }
-                var p = people[i] = new Walker { body=obj.transform, gait=obj.GetComponentInChildren<Animation>(), speed=1.1f+(float)rng.NextDouble()*.65f };
+                var p = people[i] = new Walker { body=obj.transform, gait=obj.GetComponentInChildren<Animation>(), speed=1.1f+(float)rng.NextDouble()*.65f, inset=.6f+(float)rng.NextDouble()*1.3f };
+                if (p.gait) p.gait.cullingType = AnimationCullingType.BasedOnRenderers;
                 Place(p);
             }
         }
@@ -38,19 +40,21 @@ namespace HR.Game
         void Place(Walker p)
         {
             float angle = (float)rng.NextDouble()*Mathf.PI*2;
-            var point = Hub.Player.position+new Vector3(Mathf.Cos(angle),0,Mathf.Sin(angle))*rng.Next(50,155);
+            var point = Hub.Player.position+new Vector3(Mathf.Cos(angle),0,Mathf.Sin(angle))*rng.Next(15,125);
             p.lane = Streets.Map.Nearest(point);
-            p.lane.forward = rng.Next(2)==0;
+            p.lane.lane = 0;
+            p.lane.forward = p.lane.edge.oneway || rng.Next(2)==0;
             p.lane.s = Mathf.Lerp(p.lane.Start,p.lane.Stop,(float)rng.NextDouble());
             p.crossing = false;
             p.wait = 0;
-            p.body.position = Kerb(p.lane);
+            p.body.position = Kerb(p);
         }
 
-        static Vector3 Kerb(Lane lane)
+        static Vector3 Kerb(Walker w)
         {
+            var lane = w.lane;
             lane.Pose(out var p,out var d);
-            return p-RoadMath.Right(d)*(RoadMath.LaneOffset(lane.edge,0)+lane.edge.width*.5f+.7f);
+            return p-RoadMath.Right(d)*(RoadMath.LaneOffset(lane.edge,0)+lane.edge.width*.5f+w.inset)+Vector3.up*(lane.edge.Major ? .165f : 0);
         }
 
         void Update()
@@ -64,14 +68,14 @@ namespace HR.Game
                 if (!p.crossing)
                 {
                     p.lane.s = Mathf.Min(p.lane.Stop,p.lane.s+step);
-                    p.target = Kerb(p.lane);
+                    p.target = Kerb(p);
                     if (p.lane.s>=p.lane.Stop && (here-p.target).sqrMagnitude<.04f)
                     {
                         p.wait += Time.deltaTime;
                         if (p.gait) p.gait.CrossFade("idle",.25f);
                         if (p.wait<2 || Hub.SignalState(p.lane.Exit,p.lane.edge.index)==HR.Core.Light.Amber) continue;
                         p.lane.Pose(out _,out var d);
-                        var across = here+RoadMath.Right(d)*(p.lane.edge.width+1.4f);
+                        var across = here+RoadMath.Right(d)*(p.lane.edge.width+2*p.inset);
                         if (Physics.CheckCapsule(here+Vector3.up,across+Vector3.up,3,
                             (1<<Layers.Traffic)|(1<<Layers.Player),QueryTriggerInteraction.Ignore)) continue;
                         p.target = across;

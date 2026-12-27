@@ -96,10 +96,10 @@ def riders():
 def arms():
     for vid, mod, pid in (('player_bike', bikes, 'Male_Adult_08'), ('player_auto', autos, 'Male_Adult_14')):
         reset(); getattr(mod, vid)(); p = Person(pid)
-        if vid == 'player_bike': p.sit(pos('Seat_Driver') + Vector((0, .05, .02)), 14); g = {s: pos('Grip_' + s) for s in 'LR'}
+        if vid == 'player_bike': p.sit(pos('Seat_Driver') + Vector((0, -.07, -.21)), 14); g = {s: pos('Grip_' + s) for s in 'LR'}
         else: p.sit(pos('Seat_Driver') + Vector((0, .06, 0)), 12, .08); g = {'L': Vector((-.385, .608, .993)), 'R': Vector((.385, .608, .993))}
         for s in 'LR': p.grip(s, g[s], curl=(46, 74, 56))
-        ob = p.bake('Arms', None, ('Forearm', 'Hand', 'Finger', 'UpperArm')); root = node(f'{vid}_arms', [ob]); export(root, f'{RES}/Riders/{vid}_arms.fbx')
+        ob = p.bake('Arms', None, ('Forearm', 'Hand', 'Finger', 'UpperArm')); top = max(v.co.z for v in ob.data.vertices) - .12; bm = bmesh.new(); bm.from_mesh(ob.data); bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.z > top], context='VERTS'); bm.to_mesh(ob.data); bm.free(); root = node(f'{vid}_arms', [ob]); export(root, f'{RES}/Riders/{vid}_arms.fbx')
         if PREV: e = pos('Eye'); render(f'{PREV}/a_{vid}.jpg', e, e + Vector((0, 1, -.30)), lens=19, hdri=HD, samples=24); render(f'{PREV}/a_{vid}_side.jpg', (-.75, .75, 1.35), (-.36, .2, 1.03), lens=45, samples=16)
 
 PEDS = ['Business_Male_06', 'Male_Adult_08', 'Male_Adult_11', 'Male_Adult_14', 'Male_Adult_15', 'Male_Adult_20', 'Female_Adult_03', 'Female_Adult_06', 'Female_Adult_10']

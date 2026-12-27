@@ -11,6 +11,7 @@ namespace HR.Game
         Material mirror;
         RenderTexture feed;
         float look, phase;
+        readonly bool offMirrors = Hub.Off("mirrors");
 
         public void Begin(WorldData world)
         {
@@ -56,7 +57,7 @@ namespace HR.Game
                 transform.SetPositionAndRotation(eye+Vector3.up*shake+t.forward*(s.dive*.018f),
                     t.rotation*Quaternion.Euler(9+s.dive+shake*9,look+s.steer*3,s.lean*.34f));
             }
-            rear.enabled = Rider.Quality>0 && m.glass.Count>0 && Time.frameCount%3==0 && !Cinematic;
+            rear.enabled = !offMirrors && Rider.Quality>0 && m.glass.Count>0 && Time.frameCount%3==0 && !Cinematic;
             if (!rear.enabled) return;
             if (!feed)
             {

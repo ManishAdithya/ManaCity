@@ -19,8 +19,8 @@ namespace HR.Game
         {
             half = sizes[type]*.5f;
             string id = player ? (type == 0 ? VehicleIds.PlayerAuto : VehicleIds.PlayerBike) : VehicleIds.Traffic[type];
-            var prefab = VehicleIds.Load(id);
-            if (prefab) { root = Object.Instantiate(prefab,parent,false).transform; Dress(id,player); }
+            var prefab = VehicleIds.Load(!player && type==0 && dressed%3==1 ? "auto_cng" : id);
+            if (prefab) { root = Object.Instantiate(prefab,parent,false).transform; root.localRotation = Quaternion.identity; Dress(id,player); }
             else
             {
                 root = new GameObject(id).transform;
@@ -67,15 +67,16 @@ namespace HR.Game
             }
             var prefab = player ? Resources.Load<GameObject>("Riders/"+id+"_arms") : null;
             for (int k=4; !player && k>0 && !prefab; k--) prefab = Resources.Load<GameObject>("Riders/"+id+"_"+(n*5+n/4)%k);
-            if (!prefab) return;
+            if (!prefab) return; // imported models carry a half turn on their root; clear it so +Z is forward
             var body = Object.Instantiate(prefab,root,false).transform;
+            body.localRotation = Quaternion.identity;
             if (player) foreach (var t in root.GetComponentsInChildren<Transform>(true)) if (t.name=="Steer") { body.SetParent(t,true); break; }
         }
 
         public void Animate(float speed, float turn, bool braking, float dt)
         {
             if (steer) steer.localRotation = bars*Quaternion.Euler(0,turn*26,0);
-            if (needle) needle.localRotation = dial*Quaternion.Euler(0,0,-speed*7.2f);
+            if (needle) needle.localRotation = dial*Quaternion.Euler(0,0,130-Mathf.Min(speed*3.6f,120)*260/120);
             if (brake && brake.gameObject.activeSelf != braking) brake.gameObject.SetActive(braking);
             foreach (var wheel in wheels) wheel.Rotate(Vector3.right,speed*dt*190);
         }

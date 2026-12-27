@@ -33,16 +33,21 @@ namespace HR.World
         public static TileData Build(CityIndex ix, int tx, int tz)
         {
             string key = WorldData.TileKey(tx, tz); var b = new TileBuilder(ix, key); float S = ix.w.tileSize; b.O = b.d.origin = new Vector3(tx * S, 0, tz * S);
-            for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) foreach (var q in ix.Buildings(WorldData.TileKey(tx + i, tz + j)))
-                    { var p = Poly(q.pts); Vector2 lo = p[0], hi = p[0]; foreach (var v in p) { lo = Vector2.Min(lo, v); hi = Vector2.Max(hi, v); } b.solids.Add((p, Rect.MinMaxRect(lo.x - 2, lo.y - 2, hi.x + 2, hi.y + 2))); }
+            for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) { string k = WorldData.TileKey(tx + i, tz + j); foreach (var q in ix.Buildings(k)) b.Block(q); if (ix.edgesByTile.TryGetValue(k, out var near)) foreach (int e in near) foreach (var q in ix.Frontage(e)) b.Block(q); }
             b.Ground(S);
             if (ix.areasByTile.TryGetValue(key, out var al)) foreach (int a in al) b.Zone(ix.w.areas[a]);
             if (ix.edgesByTile.TryGetValue(key, out var el)) foreach (int e in el) b.Road(ix.w.edges[e]);
             if (ix.nodesByTile.TryGetValue(key, out var nl)) foreach (int n in nl) b.Junction(ix.w.nodes[n]);
-            foreach (var q in ix.Buildings(key)) b.House(q);
+            foreach (var q in ix.Buildings(key)) b.House(q); if (el != null) foreach (int e in el) foreach (var q in ix.Frontage(e)) { b.House(q); b.Forecourt(q); }
             return b.d;
         }
 
+        void Block(Building q) { var p = Poly(q.pts); Vector2 lo = p[0], hi = p[0]; foreach (var v in p) { lo = Vector2.Min(lo, v); hi = Vector2.Max(hi, v); } solids.Add((p, Rect.MinMaxRect(lo.x - 2, lo.y - 2, hi.x + 2, hi.y + 2))); }
+        /// Paved strip between a shop row and the footpath.
+        void Forecourt(Building b)
+        {
+            var p = Poly(b.pts); var f = (p[1] - p[0]).normalized; var o = new Vector2(f.y, -f.x) * b.frontDist; d.Far(Mat.Paver).Panel(L(p[0] + o, .03f), L(p[0], .03f), L(p[1], .03f), L(p[1] + o, .03f), White);
+        }
         static Vector2[] Poly(float[] p) { var r = new Vector2[p.Length / 2]; for (int i = 0; i < r.Length; i++) r[i] = new Vector2(p[i * 2], p[i * 2 + 1]); return r; }
         Vector3 L(Vector3 p) => p - O;
         Vector3 L(Vector2 p, float y = 0) => new Vector3(p.x - O.x, y, p.y - O.z);
@@ -71,7 +76,7 @@ namespace HR.World
             for (int i = 0; i < count; i++) { var t = new Vector3(rng.Range(lo.x, hi.x), 0, rng.Range(lo.y, hi.y)); if (Geo.Inside(new Vector2(t.x, t.z), p) && Free(t, 2, 2)) Tree(t, rng.Range(.8f, 1.2f)); }
         }
 
-        void Tree(Vector3 p, float s) { d.Put(rng.Next() < .06f ? Prop.Palm : (Prop)rng.Int(3), p, rng.Range(0, 360), s); d.posts.Add((p, .22f * s, 3)); }
+        void Tree(Vector3 p, float s) { float k = rng.Next(); d.Put(k < .06f ? Prop.Palm : k < .13f ? Prop.Tree2 : k < .56f ? Prop.Tree0 : Prop.Tree1, p, rng.Range(0, 360), s); d.posts.Add((p, .22f * s, 3)); }
 
         // ---------------------------------------------------------------- roads
 
@@ -181,7 +186,7 @@ namespace HR.World
                 // parapet, both faces and coping
                 float ph = ind ? .3f : .95f; Vector3 P = Vector3.up * ph, inn = -nrm * .15f; var xp = new Vector4(seed, -1, W, H + ph); fac.Quad(A + up, A + up + P, B + up + P, B + up, new Vector4(0, H), new Vector4(0, H + ph), new Vector4(W, H + ph), new Vector4(W, H), xp, trim); fac.Quad(B + up + inn, B + up + P + inn, A + up + P + inn, A + up + inn, new Vector4(0, H), new Vector4(0, H + ph), new Vector4(W, H + ph), new Vector4(W, H), xp, trim); d.Far(Mat.Concrete).Panel(A + up + P, A + up + P + inn, B + up + P + inn, B + up + P, Grey);
                 if (front && shop) Shops(A, dir, nrm, W, fh, ref r, paint);
-                if (bays > 0 && !ind && style < 2.5f) Trim(A, dir, nrm, W, H, fh, bays, floors, front, shop, seed + i * .13f, trim, ref r);
+                if (bays > 0 && !ind && style < 2.5f) Trim(A, dir, nrm, W, H, fh, bays, floors, front, floors > 6, shop, seed + i * .13f, trim, ref r);
             }
             var roof = new List<Vector2>(n); foreach (var q in p) roof.Add(new Vector2(q.x - O.x, q.y - O.z)); d.Far(Mat.Roof).Poly(roof, H + .02f, ind ? C(150, 156, 160) : Grey);
             if (!ind) RoofTop(p, b, H, paint, ref r);
@@ -189,9 +194,9 @@ namespace HR.World
         }
 
         /// Sunshades, balconies, air conditioners and pipes: the relief that makes a wall read as Hyderabad.
-        void Trim(Vector3 A, Vector3 dir, Vector3 nrm, float W, float H, float fh, int bays, int floors, bool front, bool shop, float seed, Color32 trim, ref Rng r)
+        void Trim(Vector3 A, Vector3 dir, Vector3 nrm, float W, float H, float fh, int bays, int floors, bool front, bool tower, bool shop, float seed, Color32 trim, ref Rng r)
         {
-            float bw = W / bays; var con = d.Near(Mat.Concrete); var met = d.Near(Mat.Metal); bool balc = front && floors > 1 && W > 5 && r.Next() < .8f; int b0 = balc ? r.Int(Mathf.Max(1, bays - 1)) : -1, b1 = balc ? Mathf.Min(bays - 1, b0 + 1 + r.Int(3)) : -2; float dep = r.Range(.9f, 1.3f); bool solidRail = r.Next() < .35f;
+            float bw = W / bays; var con = d.Near(Mat.Concrete); var met = d.Near(Mat.Metal); bool balc = front && floors > 1 && W > 5 && r.Next() < .8f; int b0 = balc ? r.Int(Mathf.Max(1, bays - 1)) : -1, b1 = balc ? Mathf.Min(bays - 1, b0 + 1 + r.Int(3)) : -2; float dep = r.Range(.9f, 1.3f); bool solidRail = r.Next() < .35f; if (tower) balc = false;
             for (int f = 0; f < floors; f++)
             {
                 float y = f * fh; if (front && shop && f == 0) continue;
@@ -204,7 +209,8 @@ namespace HR.World
                 }
                 for (int k = 0; k < bays; k++)
                 {
-                    if (balc && f > 0 && k >= b0 && k <= b1) continue; var c = A + dir * ((k + .5f) * bw) + Vector3.up * y; float ww = Mathf.Min(bw * .56f, Mathf.Lerp(1.1f, 1.75f, Mathf.Repeat(seed * 7.7f, 1))), top = Mathf.Min(fh - .55f, 2.22f);
+                    if (balc && f > 0 && k >= b0 && k <= b1) continue; var c = A + dir * ((k + .5f) * bw) + Vector3.up * y;
+                    if (tower && f > 0 && k % 3 == 1) { var s = c + nrm * .7f - Vector3.up * .12f; con.Box(s, dir, nrm, bw * .94f, .14f, 1.4f, White, true); con.Box(s + nrm * .66f, dir, nrm, bw * .94f, .75f, .07f, trim); met.Box(s + nrm * .66f + Vector3.up * 1.12f, dir, nrm, bw * .94f, .05f, .05f, Dark); foreach (int q in new[] { -1, 1 }) con.Box(s + dir * q * bw * .45f, dir, nrm, .1f, fh, 1.34f, White); continue; } float ww = Mathf.Min(bw * .56f, Mathf.Lerp(1.1f, 1.75f, Mathf.Repeat(seed * 7.7f, 1))), top = Mathf.Min(fh - .55f, 2.22f);
                     con.Box(c + nrm * .24f + Vector3.up * (top + .1f), dir, nrm, ww + .35f, .07f, .48f, trim, true); if (r.Next() < (front ? .16f : .08f)) { var ac = c + dir * (bw * .36f) + nrm * .2f + Vector3.up * .5f; met.Box(ac, dir, nrm, .8f, .55f, .3f, C(214, 212, 204), true); met.Box(ac + nrm * .151f + Vector3.up * .06f, dir, nrm, .44f, .44f, .01f, Dark); }
                 }
             }

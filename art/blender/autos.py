@@ -54,11 +54,11 @@ def _auto(name, player=False, low='auto_yellow', top='auto_yellow'):
         p += [ball('plate_white', (0, .93, 1.05), (.02, .02, .03), seg=10)]
     for s in both(node('mm', [tube('black', [(.60, .98, 1.05), (.69, 1.02, 1.08), (.71, 1.02, 1.16)], .008), ball('black', (.715, 1.02, 1.24), (.055, .025, .085), sq=.75)])): p.append(s)
     root = node(name, p)
-    for s, t in ((-1, 'L'), (1, 'R')): node('Mirror_' + t, [box('mirror', (.096, .003, .155), (s * .715, .994, 1.24), .02, rot=(4, 0, -s * 8))], (s * .715, .994, 1.24), root)
+    for s, t in ((-1, 'L'), (1, 'R')): node('Mirror_' + t, [dial_uv(box('mirror', (.096, .003, .155), (s * .715, .994, 1.24), .02, rot=(4, 0, -s * 8)), .08, 2, (s * .715, .994, 1.24))], (s * .715, .994, 1.24), root)
     st = [tube('steel', [(-.40, .60, .99), (-.32, .66, 1.0), (-.08, .72, .99), (.08, .72, .99), (.32, .66, 1.0), (.40, .60, .99)], .013), both(tube('grip', [(.33, .652, 1.0), (.44, .565, .985)], .021, sub=1)), both(box('black', (.07, .06, .055), (.305, .672, 1.0), .015)), box('black', (.17, .09, .09), (0, .72, .98), .03), cyl('black', (0, .72, .98), (0, .98, .45), .03), both(tube('steel', [(.31, .70, .995), (.45, .63, .975)], .006, sub=1))]
     node('Steer', st, (0, .72, .98), root)
     if player:
-        node('Gauge', [cyl('gauge', (0, .874, 1.0), (0, .879, 1.0), .06, seg=32)], (0, .876, 1.0), root)
+        node('Gauge', [move(dial_uv(cyl('gauge', (0, .874, 0), (0, .879, 0), .06, seg=32), .06, 2), (0, 0, 1.0))], (0, .876, 1.0), root)
         node('Needle_Speed', [box('needle', (.004, .003, .046), (0, .868, 1.018), .001)], (0, .868, 1.0), root)
     put_wheel('Wheel_F', (0, 1.0, .2), root, r=.2, w=.1, style='steel')
     for s, t in ((-1, 'L'), (1, 'R')): put_wheel('Wheel_R' + t, (s * .52, -.80, .2), root, r=.2, w=.1, style='steel', side=s)

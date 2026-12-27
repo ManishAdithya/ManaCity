@@ -8,7 +8,7 @@ def _glass(root, parent, ms, round_=False):
     for s, x, y, z in ms:
         g = cyl('mirror', (0, .001, 0), (0, -.002, 0), .060, seg=32) if round_ else ball('mirror', (0, 0, 0), (.066, .003, .045), sq=.72)
         if round_: g.data.transform(Matrix.Scale(.74, 4, (0, 0, 1)))
-        g.data.transform(Matrix.Translation((x, y - .006, z)) @ euler((4, 0, -s * 9))); node('Mirror_' + ('L' if s < 0 else 'R'), [g], (x, y - .006, z), parent)
+        dial_uv(g, .068, 2); g.data.transform(Matrix.Translation((x, y - .013, z)) @ euler((4, 0, -s * 9))); node('Mirror_' + ('L' if s < 0 else 'R'), [g], (x, y - .013, z), parent)
 
 def _motorcycle(name, classic=False):
     r, f, b = .305, .68, -.62; p = []
@@ -42,8 +42,8 @@ def _motorcycle(name, classic=False):
     ms = []
     for sd in (-1, 1): a = _mirror(sd, (sd * .245, .31, 1.065), (sd * .40, .33, 1.235), None, 'chrome' if classic else 'black'); s += a[:2]; ms.append(a[2])
     st = node('Steer', s, (0, .44, .9), root)
-    node('Gauge', [tilt(cyl('gauge', (0, 0, -.004), (0, 0, .001), .058, seg=40))], gc, st)
-    n = node('Needle_Speed', [box('needle', (.0035, .046, .002), (0, .018, .006), .0008), cyl('black', (0, 0, .001), (0, 0, .009), .007, seg=12)], (0, 0, 0), st); n.location = Vector(gc) - world_pivot(st); n.rotation_euler = (math.radians(38), 0, 0)
+    node('Gauge', [tilt(dial_uv(cyl('gauge', (0, 0, -.004), (0, 0, .001), .058, seg=40), .058))], gc, st)
+    n = node('Needle_Speed', [box('needle', (.0035, .002, .046), (0, -.006, .018), .0008), cyl('black', (0, -.001, 0), (0, -.009, 0), .007, seg=12)], (0, 0, 0), st); n.location = Vector(gc) - world_pivot(st); n.rotation_euler = (math.radians(-52), 0, 0)
     _glass(root, st, ms, classic)
     put_wheel('Wheel_F', (0, f, r), st, r=r, w=.09, style='wire' if classic else 'alloy'); put_wheel('Wheel_R', (0, b, r), root, r=r, w=.105, style='wire' if classic else 'alloy')
     empty('Eye', (0, -.24, 1.40), root); empty('Seat_Driver', (0, -.24, .845), root); empty('Seat_Rear1', (0, -.60, .885), root); empty('Grip_L', (-.355, .228, 1.042), st); empty('Grip_R', (.355, .228, 1.042), st); empty('Peg_L', (-.22, -.02, .27), root); empty('Peg_R', (.22, -.02, .27), root); empty('Light_Head', (0, .62, .85), root); empty('Light_Brake', (0, -.96, .75), root)
