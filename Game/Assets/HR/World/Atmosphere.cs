@@ -24,8 +24,8 @@ namespace HR.World
 
         void Apply(int q)
         {
-            quality = q; if (GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset a) { a.renderScale = q == 0 ? .75f : 1; a.shadowDistance = q == 0 ? 60 : q == 1 ? 85 : 120; a.msaaSampleCount = 1; if (Hub.Off("shadows")) a.shadowDistance = 0; if (Hub.Off("half")) a.renderScale = .5f; }
-            if (planar) { planar.Release(); Destroy(planar); planar = null; } if (q > 0) { int h = q == 1 ? 360 : 540; planar = new RenderTexture(h * 16 / 9, h, 24, RenderTextureFormat.ARGBHalf) { useMipMap = true, autoGenerateMips = true, filterMode = FilterMode.Trilinear, name = "Planar" }; }
+            quality = q; if (GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset a) { a.renderScale = q == 0 ? .75f : 1; a.shadowDistance = q == 0 ? 60 : q == 1 ? 80 : 105; a.msaaSampleCount = 1; if (Hub.Off("shadows")) a.shadowDistance = 0; if (Hub.Off("half")) a.renderScale = .5f; }
+            if (planar) { planar.Release(); Destroy(planar); planar = null; } if (q > 0) { int h = q == 1 ? 324 : 432; planar = new RenderTexture(h * 16 / 9, h, 24, RenderTextureFormat.ARGBHalf) { useMipMap = true, autoGenerateMips = true, filterMode = FilterMode.Trilinear, name = "Planar" }; }
             if (main) Setup(main);
         }
         void Setup(Camera c) { var d = c.GetUniversalAdditionalCameraData(); d.renderPostProcessing = !offPost; d.antialiasing = quality == 0 ? AntialiasingMode.FastApproximateAntialiasing : AntialiasingMode.TemporalAntiAliasing; d.taaSettings.quality = TemporalAAQuality.High; d.taaSettings.contrastAdaptiveSharpening = .35f; d.taaSettings.baseBlendFactor = .86f; d.dithering = true; d.renderShadows = true; }
@@ -33,7 +33,7 @@ namespace HR.World
         void LateUpdate()
         {
             Shader.SetGlobalFloat(Wet, Hub.Wetness); var c = Hub.Camera; if (!c) return; if (c != main) { main = c; Setup(c); } bool on = !offPlanar && planar && Hub.Wetness > .05f && c.transform.position.y > .1f; Shader.SetGlobalFloat(On, on ? 1 : 0); mirror.enabled = on; if (!on) return;
-            mirror.CopyFrom(c); mirror.targetTexture = planar; mirror.depth = c.depth - 5; mirror.farClipPlane = 260; mirror.cullingMask = ~((1 << 1) | (1 << 4) | (1 << Layers.Player) | (1 << 5)); mirror.allowMSAA = false; mirror.useOcclusionCulling = false; var d = mirror.GetUniversalAdditionalCameraData(); d.SetRenderer(1); d.renderPostProcessing = false; d.renderShadows = false; d.antialiasing = AntialiasingMode.None; d.requiresColorOption = d.requiresDepthOption = CameraOverrideOption.Off;
+            mirror.CopyFrom(c); mirror.targetTexture = planar; mirror.depth = c.depth - 5; mirror.farClipPlane = 150; mirror.cullingMask = ~((1 << 1) | (1 << 4) | (1 << Layers.Player) | (1 << 5)); mirror.allowMSAA = false; mirror.useOcclusionCulling = false; var d = mirror.GetUniversalAdditionalCameraData(); d.SetRenderer(1); d.renderPostProcessing = false; d.renderShadows = false; d.antialiasing = AntialiasingMode.None; d.requiresColorOption = d.requiresDepthOption = CameraOverrideOption.Off;
             var m = Matrix4x4.identity; m.m11 = -1; var v = c.worldToCameraMatrix * m; mirror.transform.position = Vector3.Scale(c.transform.position, new Vector3(1, -1, 1)); mirror.worldToCameraMatrix = v; Vector3 cp = v.MultiplyPoint(new Vector3(0, .03f, 0)), cn = v.MultiplyVector(Vector3.up).normalized; mirror.projectionMatrix = c.CalculateObliqueMatrix(new Vector4(cn.x, cn.y, cn.z, -Vector3.Dot(cp, cn))); mirror.nonJitteredProjectionMatrix = mirror.projectionMatrix; Shader.SetGlobalTexture(Tex, planar);
         }
         void Before(ScriptableRenderContext x, Camera c) { if (c == mirror) GL.invertCulling = true; }

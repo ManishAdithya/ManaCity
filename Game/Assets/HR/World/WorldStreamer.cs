@@ -56,12 +56,13 @@ namespace HR.World
                         if (!known.Contains(k) || live.ContainsKey(k) || !pending.Add(k)) continue;
                         Interlocked.Increment(ref working); Task.Run(() => { gate.Wait(); try { if (!closing) done.Enqueue((x, z, TileBuilder.Build(index, x, z), null)); } catch (Exception e) { done.Enqueue((x, z, null, e)); } finally { gate.Release(); Interlocked.Decrement(ref working); } });
                     }
+            if (countProps) { int gc = GC.CollectionCount(0); if (Time.unscaledDeltaTime > .021f && Time.timeSinceLevelLoad > 3) Debug.Log($"HR SPIKE {Time.unscaledDeltaTime * 1000:0.0} ms at {Time.timeSinceLevelLoad:0.0}s gc {gc - gcWas} streaming {spent * 1000:0.0} ms {step} drops {dropped}"); gcWas = gc; spent = 0; step = ""; dropped = 0; }
             // while riding, spend at most about 2 ms a frame on new tiles
             double limit = Ready() ? .002 : .05, t0 = Time.realtimeSinceStartupAsDouble;
             do
             {
                 if (raising == null) { if (!done.TryDequeue(out var r)) break; string k = WorldData.TileKey(r.x, r.z); if (r.e != null) { Debug.LogException(r.e); known.Remove(k); pending.Remove(k); continue; } raising = Raise(r.d, r.x, r.z); }
-                if (!raising.MoveNext()) raising = null; else if (raising.Current is Task) break;
+                double u0 = Time.realtimeSinceStartupAsDouble; bool more = raising.MoveNext(); if (countProps) { double u = Time.realtimeSinceStartupAsDouble - u0; spent += u; if (u > .002) step += $"{what} {u * 1000:0.0};"; } if (!more) raising = null; else if (raising.Current is Task) break;
             } while (Time.realtimeSinceStartupAsDouble - t0 < limit);
             List<string> drop = null;
             foreach (var kv in live)
@@ -70,31 +71,25 @@ namespace HR.World
                 var c = new Vector3(Mathf.Clamp(f.x, t.tx * S, t.tx * S + S), 0, Mathf.Clamp(f.z, t.tz * S, t.tz * S + S)); if ((c - new Vector3(f.x, 0, f.z)).magnitude > detail + 60) { foreach (var g in t.near) if (g && g.activeSelf) g.SetActive(false); continue; }
                 const int N = TileData.NearCells; float q = S / N; for (int i = 0; i < t.near.Length; i++) { var g = t.near[i]; if (!g) continue; float x0 = t.tx * S + i % N * q, z0 = t.tz * S + i / N * q, dx = f.x - Mathf.Clamp(f.x, x0, x0 + q), dz = f.z - Mathf.Clamp(f.z, z0, z0 + q), far = detail + (g.activeSelf ? 12 : 0); bool on = dx * dx + dz * dz < far * far; if (on != g.activeSelf) g.SetActive(on); }
             }
-            if (drop != null) foreach (var k in drop) { Drop(live[k]); live.Remove(k); index.Forget(k); }
+            if (drop != null) foreach (var k in drop) { dropped++; Drop(live[k]); live.Remove(k); index.Forget(k); }
         }
 
         void Drop(Tile t) { foreach (var m in t.root.GetComponentsInChildren<MeshFilter>(true)) Destroy(m.sharedMesh); foreach (var c in t.root.GetComponentsInChildren<MeshCollider>(true)) Destroy(c.sharedMesh); Destroy(t.root); }
 
+        int gcWas, dropped; double spent; string step = "", what = "";
         System.Collections.IEnumerator raising;
         System.Collections.IEnumerator Raise(TileData d, int x, int z)
         {
             var t = new Tile { data = d, tx = x, tz = z, root = new GameObject("Tile " + d.key), near = new GameObject[TileData.NearCells * TileData.NearCells] }; t.root.transform.SetParent(transform, false); t.root.transform.position = d.origin;
             for (int i = 0; i < (int)Mat.Count; i++) {
-                if (d.farCut[i] != null) foreach (var b in d.farCut[i]) { if (b == null) continue; Show(b, (Mat)i, t.root.transform, true); yield return null; }
-                if (d.nearCut[i] != null) for (int k = 0; k < d.nearCut[i].Length; k++) { var b = d.nearCut[i][k]; if (b == null) continue; if (!t.near[k]) { t.near[k] = new GameObject("Detail"); t.near[k].SetActive(false); t.near[k].transform.SetParent(t.root.transform, false); } Show(b, (Mat)i, t.near[k].transform, i != (int)Mat.Cable); yield return null; }
+                if (d.farCut[i] != null) foreach (var b in d.farCut[i]) { if (b == null) continue; if (countProps) what = $"far {(Mat)i} {b.t.Count / 3}"; Show(b, (Mat)i, t.root.transform, true); yield return null; }
+                if (d.nearCut[i] != null) for (int k = 0; k < d.nearCut[i].Length; k++) { var b = d.nearCut[i][k]; if (b == null) continue; if (!t.near[k]) { t.near[k] = new GameObject("Detail"); t.near[k].SetActive(false); t.near[k].transform.SetParent(t.root.transform, false); } if (countProps) what = $"near {(Mat)i} {b.t.Count / 3}"; Show(b, (Mat)i, t.near[k].transform, i != (int)Mat.Cable); yield return null; }
             }
-            var g = new GameObject("Ground") { layer = Layers.Ground }; g.transform.SetParent(t.root.transform, false); var bc = g.AddComponent<BoxCollider>(); bc.center = new Vector3(S / 2, -.5f, S / 2); bc.size = new Vector3(S, 1, S);
+            what = "colliders"; var g = new GameObject("Ground") { layer = Layers.Ground }; g.transform.SetParent(t.root.transform, false); var bc = g.AddComponent<BoxCollider>(); bc.center = new Vector3(S / 2, -.5f, S / 2); bc.size = new Vector3(S, 1, S);
             var s = new GameObject("Solid") { layer = Layers.Static }; s.transform.SetParent(t.root.transform, false);
-            if (d.solid.t.Count > 0) { var mc = s.AddComponent<MeshCollider>(); mc.cookingOptions = MeshColliderCookingOptions.UseFastMidphase; var sm = d.solid.Upload("Solid"); var id = sm.GetEntityId(); Interlocked.Increment(ref working); var bake = Task.Run(() => { try { Physics.BakeMesh(id, false, MeshColliderCookingOptions.UseFastMidphase); } finally { Interlocked.Decrement(ref working); } }); while (!bake.IsCompleted) yield return bake; mc.sharedMesh = sm; yield return null; }
-            foreach (var (p, r, h) in d.posts) { var c = s.AddComponent<CapsuleCollider>(); c.center = p - d.origin + Vector3.up * h * .5f; c.radius = r; c.height = h; }
-            for (int i = 0; i < d.props.Length; i++)
-            {
-                var l = d.props[i]; if (l == null || parts[i].Count == 0) continue;
-                // small spatial batches cull well and stay under the instancing limit
-                var cells = new Dictionary<int, List<Matrix4x4>>(); foreach (var m in l) { int grid = i <= (int)Prop.Palm ? 5 : 7, k = Mathf.Clamp((int)((m.m03 - d.origin.x) / S * grid), 0, grid - 1) + grid * Mathf.Clamp((int)((m.m23 - d.origin.z) / S * grid), 0, grid - 1); if (!cells.TryGetValue(k, out var q)) cells[k] = q = new List<Matrix4x4>(); q.Add(m); }
-                foreach (var (k, q) in cells) for (int a = 0; a < q.Count; a += 400) { var arr = q.GetRange(a, Mathf.Min(400, q.Count - a)).ToArray(); var b = new Bounds(arr[0].GetColumn(3), Vector3.zero); foreach (var m in arr) b.Encapsulate(m.GetColumn(3)); b.Expand(new Vector3(8, 20, 8)); t.props.Add(((Prop)i, arr, b)); }
-                yield return null;
-            }
+            if (d.solid.t.Count > 0) { var mc = s.AddComponent<MeshCollider>(); mc.cookingOptions = MeshColliderCookingOptions.UseFastMidphase; var sm = d.solid.Upload("Solid"); var id = sm.GetEntityId(); Interlocked.Increment(ref working); var bake = Task.Run(() => { try { Physics.BakeMesh(id, false, MeshColliderCookingOptions.UseFastMidphase); } finally { Interlocked.Decrement(ref working); } }); while (!bake.IsCompleted) yield return bake; mc.sharedMesh = sm; what = "posts"; yield return null; }
+            int placed = 0; foreach (var (p, r, h) in d.posts) { var c = s.AddComponent<CapsuleCollider>(); c.center = p - d.origin + Vector3.up * h * .5f; c.radius = r; c.height = h; if (++placed % 24 == 0) yield return null; }
+            foreach (var q in d.batches) if (parts[(int)q.p].Count > 0) t.props.Add(q);
             live[d.key] = t; pending.Remove(d.key);
         }
 
@@ -105,47 +100,57 @@ namespace HR.World
         }
 
         /// Every object picks its own detail level. What the rider sees and what only the mirrors or shadows need are drawn separately, so each camera can skip the other half.
-        sealed class Bucket { public Prop p; public int lod, hue; public bool front; public readonly List<Matrix4x4> m = new List<Matrix4x4>(64); public Bounds b; public float near; }
-        const int Lods = 9, Hues = 4; readonly Bucket[] buckets = new Bucket[(int)Prop.Count * Lods * Hues * 2]; readonly List<Bucket> live2 = new List<Bucket>(); readonly Plane[] planes = new Plane[6]; readonly Matrix4x4[] scratch = new Matrix4x4[400];
+        sealed class Bucket { public Prop p; public int lod; public bool front; public readonly List<Matrix4x4> m = new List<Matrix4x4>(64), shade = new List<Matrix4x4>(16); public readonly List<Matrix4x4>[] tint = new List<Matrix4x4>[Hues]; public Bounds b; public float near; }
+        const int Lods = 9, Hues = 4; readonly Bucket[] buckets = new Bucket[(int)Prop.Count * Lods * 2]; readonly List<Bucket> live2 = new List<Bucket>(); readonly Plane[] planes = new Plane[6]; readonly Matrix4x4[] scratch = new Matrix4x4[400];
         static float Size(Prop p) => p <= Prop.Palm ? 9 : p == Prop.Pole || p == Prop.Lamp ? 5 : p == Prop.Shelter ? 4 : 2.4f;
         void LateUpdate()
         {
-            var cam = Hub.Camera; if (!cam || index == null || offProps) return; var eye = cam.transform.position; GeometryUtility.CalculateFrustumPlanes(cam, planes); foreach (var k in live2) k.m.Clear(); live2.Clear();
+            var cam = Hub.Camera; if (!cam || index == null || offProps) return; var eye = cam.transform.position; GeometryUtility.CalculateFrustumPlanes(cam, planes); foreach (var k in live2) { k.m.Clear(); k.shade.Clear(); foreach (var l in k.tint) l?.Clear(); } live2.Clear();
             Vector3 n0 = planes[0].normal, n1 = planes[1].normal, n2 = planes[2].normal, n3 = planes[3].normal; float d0 = planes[0].distance, d1 = planes[1].distance, d2 = planes[2].distance, d3 = planes[3].distance;
             foreach (var t in live.Values) foreach (var (p, m, b) in t.props)
                 {
-                    float reach = Reach[(int)p] * reachScale; if (b.SqrDistance(eye) > reach * reach) continue; float size = Size(p); bool tree = p <= Prop.Palm, parked = Parked(p) || p == Prop.Fruit || p == Prop.Snacks || p == Prop.Cow; float back = tree ? 95 : 48;
+                    float reach = Reach[(int)p] * reachScale; if (b.SqrDistance(eye) > reach * reach) continue; float size = Size(p); bool tree = p <= Prop.Palm, parked = Parked(p) || p == Prop.Fruit || p == Prop.Snacks || p == Prop.Cow; float back = tree ? 95 : 48; bool tall = tree || p == Prop.Pole || p == Prop.Lamp || p == Prop.Shelter; float shadeFront = tree ? 100 : tall ? 60 : parked ? 32 : 16, shadeBack = tree ? 55 : tall ? 50 : 7;
                     for (int i = 0; i < m.Length; i++)
                     {
                         var c = new Vector3(m[i].m03, m[i].m13 + size * .4f, m[i].m23); float dist = Vector3.Distance(c, eye); if (dist > reach) continue;
                         bool front = Vector3.Dot(n0, c) + d0 > -size && Vector3.Dot(n1, c) + d1 > -size && Vector3.Dot(n2, c) + d2 > -size && Vector3.Dot(n3, c) + d3 > -size; if (!front && dist > back) continue;
-                        int lod = tree ? dist < 24 ? 0 : dist < 85 ? 1 : 2 : Mathf.Clamp(Mathf.FloorToInt(Mathf.Log(Mathf.Max(1, dist / (parked ? 3.6f : p <= Prop.Weed ? 6 : 7)), 2) * (parked ? 1.75f : p <= Prop.Weed ? 1.3f : 1)), 0, p <= Prop.Weed ? 4 : Lods - 2); if (!front && lod < Lods - 1 && (!tree || lod == 0)) lod++;
-                        int hue = Parked(p) ? (int)((uint)(c.x * 13.7f + c.z * 7.3f + 1e6f) % Hues) : 0, key = (((int)p * Lods + lod) * Hues + hue) * 2 + (front ? 1 : 0); var k = buckets[key] ??= new Bucket { p = p, lod = lod, hue = hue, front = front }; if (k.m.Count == 0) { live2.Add(k); k.b = new Bounds(c, Vector3.zero); k.near = dist; } else { k.b.Encapsulate(c); if (dist < k.near) k.near = dist; } k.m.Add(m[i]);
+                        int lod = tree ? dist < 20 ? 0 : dist < 70 ? 1 : 2 : Mathf.Clamp(Mathf.FloorToInt(Mathf.Log(Mathf.Max(1, dist / (parked ? 3.6f : p <= Prop.Weed ? 6 : 7)), 2) * (parked ? 1.75f : p <= Prop.Weed ? 1.3f : 1)), 0, p <= Prop.Weed ? 4 : Lods - 2); if (!front && lod < Lods - 1 && (!tree || lod == 0)) lod++; if (parked && lod > 3) lod |= 1; // few distinct levels keep the draw count low
+                        int hue = parked ? (int)((uint)(c.x * 13.7f + c.z * 7.3f + 1e6f) % Hues) : 0, key = ((int)p * Lods + lod) * 2 + (front ? 1 : 0); var k = buckets[key] ??= new Bucket { p = p, lod = lod, front = front }; if (k.m.Count == 0) { live2.Add(k); k.b = new Bounds(c, Vector3.zero); k.near = dist; } else { k.b.Encapsulate(c); if (dist < k.near) k.near = dist; } k.m.Add(m[i]); if (dist < (front ? shadeFront : shadeBack)) k.shade.Add(m[i]); if (parked) (k.tint[hue] ??= new List<Matrix4x4>(16)).Add(m[i]);
                     }
                 }
             if (countProps && Time.frameCount % 200 == 0) Tally();
             foreach (var k in live2)
             {
-                if (noTrees && k.p <= Prop.Weed || noParked && Parked(k.p)) continue; bool tree = k.p <= Prop.Palm, tall = tree || k.p == Prop.Pole || k.p == Prop.Lamp || k.p == Prop.Shelter; k.b.Expand(Size(k.p) * 2.4f); int pi = (int)k.p; bool cast = k.near < (tree ? k.front ? 110 : 60 : tall ? 60 : k.front ? Parked(k.p) ? 32 : 16 : 7);
-                if (tree && far1[pi].Count > 0) { Draw(k, k.lod == 0 ? parts[pi] : k.lod == 1 ? far1[pi] : far2[pi], -k.lod, k.lod > 0 && cast ? ShadowCastingMode.On : ShadowCastingMode.Off, 0); if (k.lod == 0) Draw(k, far1[pi], 0, ShadowCastingMode.ShadowsOnly, 0); } // a sparser crown throws the same shade
-                else Draw(k, parts[pi], tree ? 0 : k.lod, cast ? ShadowCastingMode.On : ShadowCastingMode.Off, tall ? 0 : 1);
+                if (noTrees && k.p <= Prop.Weed || noParked && Parked(k.p)) continue; bool tree = k.p <= Prop.Palm, tall = tree || k.p == Prop.Pole || k.p == Prop.Lamp || k.p == Prop.Shelter; k.b.Expand(Size(k.p) * 2.4f); int pi = (int)k.p, layer = tall ? 0 : 1;
+                // only the copies close enough to throw a visible shadow go into the shadow map, a step or two coarser
+                if (tree && far1[pi].Count > 0) { Draw(k, k.lod == 0 ? parts[pi] : k.lod == 1 ? far1[pi] : far2[pi], -k.lod, false, layer); if (k.shade.Count > 0) Draw(k, k.lod == 0 ? far1[pi] : far2[pi], 0, true, layer); }
+                else { int lod = tree ? 0 : k.lod; Draw(k, parts[pi], lod, false, layer); if (k.shade.Count > 0) Draw(k, parts[pi], lod + (Parked(k.p) ? 2 : 1), true, layer); }
             }
         }
         readonly bool countProps = Hub.Off("count"), noTrees = Hub.Off("trees"), noParked = Hub.Off("parked");
         /// With -off count: triangles sent for each kind of object, to the log.
+        int calls; readonly int[] callsBy = new int[(int)Prop.Count];
         void Tally()
         {
+            var cs = new System.Text.StringBuilder("HR TALLY draws " + calls / 200); for (int i = 0; i < callsBy.Length; i++) { if (callsBy[i] >= 200) cs.Append(' ').Append((Prop)i).Append(' ').Append(callsBy[i] / 200); callsBy[i] = 0; } calls = 0; Debug.Log(cs.ToString());
             var sum = new Dictionary<Prop, (long tris, int n, string lods)>(); long all = 0;
             foreach (var k in live2) { long t = 0; bool tree = k.p <= Prop.Palm; int lod = tree ? 0 : k.lod; foreach (var q in tree && far1[(int)k.p].Count > 0 ? k.lod == 0 ? parts[(int)k.p] : k.lod == 1 ? far1[(int)k.p] : far2[(int)k.p] : parts[(int)k.p]) t += q.mesh.GetLod(q.sub, Mathf.Min(lod, q.mesh.lodCount - 1)).indexCount / 3; t *= k.m.Count; all += t; sum.TryGetValue(k.p, out var o); sum[k.p] = (o.tris + t, o.n + k.m.Count, o.lods + " " + k.lod + (k.front ? "f" : "b") + k.m.Count); }
             var l = new List<KeyValuePair<Prop, (long tris, int n, string lods)>>(sum); l.Sort((a, b) => b.Value.tris.CompareTo(a.Value.tris)); long near = 0, wide = 0, nearN = 0, wideN = 0; foreach (var t in live.Values) foreach (var mf in t.root.GetComponentsInChildren<MeshFilter>()) { long c = mf.sharedMesh.GetIndexCount(0) / 3; if (mf.transform.parent.name == "Detail") { near += c; nearN++; } else { wide += c; wideN++; } } Debug.Log($"HR TALLY tiles detail {near / 1000}k in {nearN}, wide {wide / 1000}k in {wideN}"); var w = new System.Text.StringBuilder("HR TALLY " + all / 1000 + "k\n"); foreach (var e in l) w.Append("HR TALLY ").Append(e.Key).Append(' ').Append(e.Value.tris / 1000).Append("k n").Append(e.Value.n).Append(" lods ").Append(parts[(int)e.Key].Count > 0 ? parts[(int)e.Key][0].mesh.lodCount : 0).Append(e.Value.lods).Append('\n'); Debug.Log(w.ToString());
         }
-        void Draw(Bucket k, List<Part> set, int lod, ShadowCastingMode shadow, int layer)
+        void Draw(Bucket k, List<Part> set, int lod, bool shade, int layer)
         {
+            var shadow = shade ? ShadowCastingMode.ShadowsOnly : ShadowCastingMode.Off;
             foreach (var q in set)
             {
-                var rp = new RenderParams(q.paint ? paints[((int)k.p * 3 + k.hue * 7) % paints.Length] : q.mat) { worldBounds = k.b, forceMeshLod = Mathf.Min(lod < 0 ? q.mat.name == "bark" ? -2 * lod : 0 : lod, Mathf.Max(0, q.mesh.lodCount - 1)), shadowCastingMode = shadow, receiveShadows = true, layer = layer };
-                for (int a = 0; a < k.m.Count; a += 400) { int n = Mathf.Min(400, k.m.Count - a); if (q.local.isIdentity) Graphics.RenderMeshInstanced(rp, q.mesh, q.sub, k.m, n, a); else { for (int i = 0; i < n; i++) scratch[i] = k.m[a + i] * q.local; Graphics.RenderMeshInstanced(rp, q.mesh, q.sub, scratch, n); } }
+                if (shade || !q.paint || k.tint[0] == null && k.tint[1] == null && k.tint[2] == null && k.tint[3] == null) { Send(k, q, q.paint ? paints[0] : q.mat, shade ? k.shade : k.m, lod, shadow, layer); continue; }
+                for (int h = 0; h < Hues; h++) if (k.tint[h] != null && k.tint[h].Count > 0) Send(k, q, paints[((int)k.p * 3 + h * 7) % paints.Length], k.tint[h], lod, shadow, layer);
             }
+        }
+        void Send(Bucket k, Part q, Material mat, List<Matrix4x4> m, int lod, ShadowCastingMode shadow, int layer)
+        {
+            calls++; callsBy[(int)k.p]++;
+            var rp = new RenderParams(mat) { worldBounds = k.b, forceMeshLod = Mathf.Min(lod < 0 ? q.mat.name == "bark" ? -2 * lod : 0 : lod, Mathf.Max(0, q.mesh.lodCount - 1)), shadowCastingMode = shadow, receiveShadows = true, layer = layer };
+            for (int a = 0; a < m.Count; a += 400) { int n = Mathf.Min(400, m.Count - a); if (q.local.isIdentity) Graphics.RenderMeshInstanced(rp, q.mesh, q.sub, m, n, a); else { for (int i = 0; i < n; i++) scratch[i] = m[a + i] * q.local; Graphics.RenderMeshInstanced(rp, q.mesh, q.sub, scratch, n); } }
         }
 
         // ------------------------------------------------ signals and direction boards

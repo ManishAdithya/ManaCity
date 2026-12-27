@@ -113,10 +113,11 @@ namespace HR.World
         Dictionary<string, int> FindBoards()
         {
             var r = new Dictionary<string, int>();
-            foreach (var p in w.points)
+            int Cell(MapPoint p) { int cell = -1; if (!string.IsNullOrEmpty(p.name) && (p.kind == "shop" || p.kind == "amenity")) foreach (var (n, c) in Known) if (n == "More" ? p.name.StartsWith("More") && p.kind == "shop" : p.name.Contains(n)) cell = c; return cell; }
+            var named = new List<(MapPoint p, int cell)>(); foreach (var q in w.points) { int c = Cell(q); if (c >= 0) named.Add((q, c)); } named.Sort((a, b) => a.cell != b.cell ? a.cell.CompareTo(b.cell) : string.CompareOrdinal(a.p.name, b.p.name)); // landmarks choose first
+            foreach (var (p, cell) in named)
             {
-                if (string.IsNullOrEmpty(p.name) || p.kind != "shop" && p.kind != "amenity") continue; int cell = -1; foreach (var (n, c) in Known) if (n == "More" ? p.name.StartsWith("More") && p.kind == "shop" : p.name.Contains(n)) cell = c; if (cell < 0) continue;
-                var at = new Vector2(p.x, p.z); float best = 45; string id = null; void Try(Building b) { if (r.ContainsKey(b.id)) return; int n = b.pts.Length / 2; var q = new Vector2[n]; for (int i = 0; i < n; i++) q[i] = new Vector2(b.pts[i * 2], b.pts[i * 2 + 1]); float d = 99; if (Geo.Inside(at, q)) d = 0; else for (int i = 0; i < n; i++) d = Mathf.Min(d, Geo.SegDist(at, q[i], q[(i + 1) % n])); if (d < best) { best = d; id = b.id; } }
+                var at = new Vector2(p.x, p.z); float best = 32; string id = null; void Try(Building b) { if (r.ContainsKey(b.id)) return; int n = b.pts.Length / 2; var q = new Vector2[n]; for (int i = 0; i < n; i++) q[i] = new Vector2(b.pts[i * 2], b.pts[i * 2 + 1]); float d = 99; if (Geo.Inside(at, q)) d = 0; else for (int i = 0; i < n; i++) d = Mathf.Min(d, Geo.SegDist(at, q[i], q[(i + 1) % n])); if (d < best) { best = d; id = b.id; } }
                 var seen = new HashSet<string>(); for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) { string k = TileAt(p.x + i * 45, p.z + j * 45); if (!seen.Add(k)) continue; foreach (var b in Buildings(k)) Try(b); if (edgesByTile.TryGetValue(k, out var es)) foreach (int e in es) foreach (var b in Frontage(e)) Try(b); }
                 if (id != null) r[id] = cell;
             }
