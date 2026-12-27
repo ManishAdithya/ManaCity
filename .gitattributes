@@ -1,0 +1,9 @@
+* text=auto
+*.fbx binary
+*.png binary
+*.jpg binary
+*.exr binary
+*.hdr binary
+*.wav binary
+*.ogg binary
+*.blend binary

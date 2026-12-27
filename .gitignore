@@ -1,4 +1,12 @@
-node_modules/
-dist/
-*.pbf
-
+data/osm/
+Game/Library/
+Game/Temp/
+Game/Logs/
+Game/obj/
+Game/UserSettings/
+Game/*.csproj
+Game/*.sln
+Game/*.slnx
+Builds/
+*.blend1
+*.part

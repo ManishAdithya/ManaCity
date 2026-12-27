@@ -1,0 +1,9 @@
+{
+  "name": "HR.World",
+  "rootNamespace": "HR.World",
+  "references": [
+    "HR.Core",
+    "Unity.RenderPipelines.Core.Runtime",
+    "Unity.RenderPipelines.Universal.Runtime"
+  ]
+}

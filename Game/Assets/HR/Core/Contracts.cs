@@ -1,0 +1,54 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+
+namespace HR.Core
+{
+    /// Implement on a MonoBehaviour in HR.World or HR.Game. Bootstrap finds, creates and starts every system, so nobody edits the scene.
+    public interface IGameSystem { int Order { get; } void Begin(WorldData world); }
+
+    public enum Light { Green, Amber, Red }
+    public struct SignalHead { public Vector3 pos; public Vector3 facing; public int node, edge; }
+
+    /// Everything the two halves of the game share at runtime.
+    public static class Hub
+    {
+        public static WorldData World;
+        // --- set by HR.Game ---
+        public static Transform Player;                 // moves with the ridden vehicle; streaming follows it
+        public static Camera Camera;                    // the rider camera; HR.World attaches post-processing
+        public static float PlayerSpeed;                // m/s
+        public static List<SignalHead> Signals = new List<SignalHead>();
+        public static Func<int, int, Light> SignalState = (node, edge) => Light.Green; // approach along edge into node
+        public static Vector3 StartPosition; public static Quaternion StartRotation = Quaternion.identity;
+        // --- set by HR.World ---
+        public static Func<bool> WorldReady = () => true;       // colliders exist around Player
+        public static Action<int> ApplyQuality = q => { };       // 0 low, 1 medium, 2 high
+        public static float Wetness = 0.7f;
+    }
+
+    /// Collision layers (indices only; no names needed).
+    public static class Layers { public const int Ground = 8, Static = 9, Traffic = 10, Player = 11, Pedestrian = 12; }
+
+    /// Models live in Resources/Vehicles/<id>. Origin on the ground at the vehicle centre, +Z forward, metres.
+    /// Optional child names: Wheel_* (spin about local X), Steer (turns about local Y), Mirror_L, Mirror_R (flat glass, faces rider),
+    /// Needle_Speed (turns about local Z), Eye (rider camera), Seat_* (rider mounts), Light_Brake, Light_Head.
+    public static class VehicleIds
+    {
+        public const string PlayerBike = "player_bike", PlayerAuto = "player_auto";
+        public static readonly string[] Traffic = { "auto", "scooter", "motorcycle", "hatchback", "sedan", "suv", "bus", "truck" };
+        public static GameObject Load(string id) => Resources.Load<GameObject>("Vehicles/" + id);
+    }
+
+    public class Bootstrap : MonoBehaviour
+    {
+        void Start()
+        {
+            Hub.World = WorldData.Load();
+            var types = AppDomain.CurrentDomain.GetAssemblies().Where(a => a.GetName().Name.StartsWith("HR."))
+                .SelectMany(a => a.GetTypes()).Where(t => !t.IsAbstract && typeof(IGameSystem).IsAssignableFrom(t) && typeof(MonoBehaviour).IsAssignableFrom(t));
+            foreach (var s in types.Select(t => (IGameSystem)new GameObject(t.Name).AddComponent(t)).OrderBy(s => s.Order).ToList()) s.Begin(Hub.World);
+        }
+    }
+}

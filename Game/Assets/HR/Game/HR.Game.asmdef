@@ -1,0 +1,11 @@
+{
+  "name": "HR.Game",
+  "rootNamespace": "HR.Game",
+  "references": [
+    "HR.Core",
+    "Unity.TextMeshPro",
+    "UnityEngine.UI",
+    "Unity.RenderPipelines.Core.Runtime",
+    "Unity.RenderPipelines.Universal.Runtime"
+  ]
+}
