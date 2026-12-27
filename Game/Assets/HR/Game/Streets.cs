@@ -47,8 +47,8 @@ namespace HR.Game
                     list.Add(e);
                 }
             }
-            Vector2[] fallback = { new(0,0), new(1550,4700), new(640,1800), new(3425,302),
-                new(4131,3355), new(-390,-3800), new(-3750,1050), new(-2300,-180) };
+            Vector2[] fallback = { new(0,0), new(1550,4700), new(426.2f,1499.5f), new(3425,302),
+                new(4131,3355), new(-390,-3800), new(218.4f,1123.3f), new(-1877.4f,576.7f) };
             for (int i = 0; i < starts.Length; i++)
             {
                 var p = new Vector3(fallback[i].x,0,fallback[i].y);
@@ -119,3 +119,4 @@ namespace HR.Game
         }
     }
 }
+
