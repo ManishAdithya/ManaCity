@@ -25,7 +25,7 @@ namespace HR.Game
         void Update()
         {
             var rider = Rider.Main;
-            speed = rider.state.speed;
+            speed = Mathf.Abs(rider.state.speed);
             gas = rider.throttle;
             auto = rider.auto ? 1 : 0;
             running = Time.timeScale>0 ? 1 : 0;

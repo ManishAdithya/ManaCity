@@ -64,23 +64,34 @@ namespace HR.Game
             models[1] = new Vehicle(transform,0,true);
             Switch(Streets.Arg("-vehicle")=="auto");
             Warp(Hub.StartPosition,Hub.StartRotation);
-            script = Streets.Arg("-keys")?.Split(',');
+            ParseKeys(Streets.Arg("-keys"));
         }
 
         // Scripted keys for automated checks, e.g. -keys W4,WD1.5,S2: B rolls back/reverses, _ rear brake, letters held, then seconds.
-        string[] script;
+        (string keys,float end)[] script;
+        int segment;
         float scriptTime;
+        void ParseKeys(string spec)
+        {
+            if (spec==null) return;
+            var parts = spec.Split(',');
+            script = new (string,float)[parts.Length];
+            float end = 0;
+            for (int i=0; i<parts.Length; i++)
+            {
+                string held = parts[i].TrimEnd('0','1','2','3','4','5','6','7','8','9','.');
+                float.TryParse(parts[i].Substring(held.Length),System.Globalization.NumberStyles.Float,
+                    System.Globalization.CultureInfo.InvariantCulture,out float seconds);
+                script[i] = (held,end+=seconds);
+            }
+        }
+
         bool Key(KeyCode k)
         {
             if (script==null) return Input.GetKey(k);
-            float t = scriptTime;
-            foreach (var part in script)
-            {
-                string held = part.TrimEnd('0','1','2','3','4','5','6','7','8','9','.');
-                t -= float.Parse(part.Substring(held.Length),System.Globalization.CultureInfo.InvariantCulture);
-                if (t<0) return held.Contains(k==KeyCode.Space ? "_" : k.ToString());
-            }
-            return false;
+            while (segment<script.Length && scriptTime>=script[segment].end) segment++;
+            return segment<script.Length && script[segment].keys.IndexOf(k==KeyCode.Space ? '_' :
+                char.ToUpperInvariant((char)k))>=0;
         }
 
         public void Switch(bool useAuto)
@@ -231,6 +242,46 @@ namespace HR.Game
                 }
             }
             transform.position = p;
+        }
+
+        // Isolated collision fixtures for -checks. Exercise the same box sweep and handling as manual input.
+        internal void CheckEscape()
+        {
+            bool original = auto;
+            int savedCrashes = crashes, savedResets = resets;
+            var obstacle = new GameObject("Escape fixture") { layer=Layers.Static };
+            var wall = obstacle.AddComponent<BoxCollider>();
+            Vector3 origin = Hub.StartPosition+Vector3.up*100;
+            foreach (bool useAuto in new[] { false,true })
+            foreach (float height in new[] { .42f,3f })
+            {
+                Switch(useAuto);
+                wall.size = new Vector3(8,height,.4f);
+                obstacle.transform.position = origin+new Vector3(0,height*.5f,4);
+                Physics.SyncTransforms();
+                transform.SetPositionAndRotation(origin,Quaternion.identity);
+                state = default;
+                lastImpact = -1;
+                int before = crashes;
+                float contact = 0;
+                for (int i=0; i<270; i++)
+                {
+                    bool back = i>=130;
+                    state.Step(back ? 0 : 1,back ? .35f : 0,0,0,auto,Hub.Wetness,.02f,back);
+                    transform.rotation = Quaternion.Euler(0,state.yaw,0);
+                    Move(transform.forward*state.speed*.02f,.02f);
+                    if (i==129) contact = transform.position.z;
+                }
+                bool ok = crashes>before && resets==savedResets && contact-transform.position.z>1 &&
+                    state.speed<-.9f && state.controls.reverse && state.controls.steer>0;
+                Debug.Log($"HR CHECK {(auto ? "auto reverse" : "bike rollback")} {(height<1 ? "divider" : "wall")} {(ok ? "PASS" : "FAIL")} clearance {contact-transform.position.z:F2}");
+            }
+            Destroy(obstacle);
+            Switch(original);
+            Warp(Hub.StartPosition,Hub.StartRotation);
+            crashes = savedCrashes;
+            resets = savedResets;
+            lastImpact = -1;
         }
 
         void CheckGround()

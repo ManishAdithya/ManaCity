@@ -36,6 +36,13 @@ namespace HR.Game
         public void Begin(WorldData w)
         {
             rider = Rider.Main;
+            if (Streets.Arg("-checks")!=null)
+            {
+                rider.CheckEscape();
+                Ride.Main.CheckScoring();
+                StartCoroutine(CheckMirrors());
+            }
+            if (Streets.Arg("-checkTraffic")!=null) Time.timeScale = 6;
             tape = new Frame[Mathf.RoundToInt(60/Time.fixedDeltaTime)];
             Traffic.Main.AllocateTape(tape.Length);
             menu = Streets.Arg("-menu")!=null;
@@ -52,6 +59,32 @@ namespace HR.Game
                 rider.controlled = true;
                 BuildHighway(w);
             }
+        }
+
+        IEnumerator CheckMirrors()
+        {
+            yield return new WaitForSecondsRealtime(3);
+            yield return endOfFrame;
+            var feeds = Hub.Camera.GetComponent<RiderView>().feeds;
+            int different = 0;
+            if (feeds[0] && feeds[1])
+            {
+                var saved = RenderTexture.active;
+                var image = new Texture2D(feeds[0].width,feeds[0].height);
+                Color32[] Read(RenderTexture feed)
+                {
+                    RenderTexture.active = feed;
+                    image.ReadPixels(new Rect(0,0,image.width,image.height),0,0);
+                    return image.GetPixels32();
+                }
+                var left = Read(feeds[0]);
+                var right = Read(feeds[1]);
+                for (int i=0; i<left.Length; i++)
+                    if (Mathf.Abs(left[i].g-right[i].g)>10) different++;
+                RenderTexture.active = saved;
+                Destroy(image);
+            }
+            Debug.Log($"HR CHECK mirrors {(different>500 ? "PASS" : "FAIL")} differing pixels {different}");
         }
 
         void BuildHighway(WorldData w)
@@ -121,7 +154,7 @@ namespace HR.Game
             var t = rider.transform;
             float gap = 60;
             if (Hub.SignalState(l.Exit,l.edge.index)!=HR.Core.Light.Green && progress<l.Stop)
-                gap = Mathf.Max(0,l.Stop-progress-1);
+                gap = Mathf.Max(0,l.Stop-progress-rider.model.half.z);
             if (Physics.BoxCast(t.position+Vector3.up*.88f,new Vector3(.4f,.6f,1),t.forward,
                 out var hit,t.rotation,40,(1<<Layers.Traffic)|(1<<Layers.Static),QueryTriggerInteraction.Ignore))
                 gap = Mathf.Min(gap,hit.distance);
