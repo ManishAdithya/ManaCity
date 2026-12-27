@@ -251,12 +251,26 @@ namespace HR.Game
             int savedCrashes = crashes, savedResets = resets;
             var obstacle = new GameObject("Escape fixture") { layer=Layers.Static };
             var wall = obstacle.AddComponent<BoxCollider>();
+            var side = obstacle.AddComponent<BoxCollider>();
+            var pole = obstacle.AddComponent<CapsuleCollider>();
+            pole.radius = .16f;
+            pole.height = 6;
             Vector3 origin = Hub.StartPosition+Vector3.up*100;
             foreach (bool useAuto in new[] { false,true })
-            foreach (float height in new[] { .42f,3f })
+            foreach (string kind in new[] { "divider","wall","pole","corner","stopped vehicle" })
             {
                 Switch(useAuto);
-                wall.size = new Vector3(8,height,.4f);
+                float height = kind=="divider" ? .42f : 3;
+                bool car = kind=="stopped vehicle";
+                obstacle.layer = car ? Layers.Traffic : Layers.Static;
+                wall.size = car ? new Vector3(1.7f,height,4) : new Vector3(8,height,.4f);
+                wall.center = car ? new Vector3(.5f,0,1.8f) : Vector3.zero;
+                pole.enabled = kind=="pole";
+                wall.enabled = !pole.enabled;
+                pole.center = new Vector3(.12f,0,0);
+                side.enabled = kind=="corner"; // a second wall right beside the vehicle
+                side.size = new Vector3(.4f,height,8);
+                side.center = new Vector3(-model.half.x-.3f,0,-2);
                 obstacle.transform.position = origin+new Vector3(0,height*.5f,4);
                 Physics.SyncTransforms();
                 transform.SetPositionAndRotation(origin,Quaternion.identity);
@@ -274,7 +288,7 @@ namespace HR.Game
                 }
                 bool ok = crashes>before && resets==savedResets && contact-transform.position.z>1 &&
                     state.speed<-.9f && state.controls.reverse && state.controls.steer>0;
-                Debug.Log($"HR CHECK {(auto ? "auto reverse" : "bike rollback")} {(height<1 ? "divider" : "wall")} {(ok ? "PASS" : "FAIL")} clearance {contact-transform.position.z:F2}");
+                Debug.Log($"HR CHECK {(auto ? "auto reverse" : "bike rollback")} {kind} {(ok ? "PASS" : "FAIL")} clearance {contact-transform.position.z:F2}");
             }
             Destroy(obstacle);
             Switch(original);
