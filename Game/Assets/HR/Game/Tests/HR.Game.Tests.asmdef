@@ -1,0 +1,6 @@
+﻿{
+  "name": "HR.Game.Tests",
+  "references": ["HR.Core", "HR.Game"],
+  "includePlatforms": ["Editor"],
+  "optionalUnityReferences": ["TestAssemblies"]
+}
