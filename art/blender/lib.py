@@ -10,7 +10,7 @@ MATS = {
  'chrome': ((.86, .86, .87), 1, .08, {}), 'steel': ((.42, .42, .43), 1, .36, {}), 'alloy': ((.5, .5, .52), 1, .3, {}), 'engine': ((.2, .2, .205), .9, .48, {}),
  'glass': ((.015, .02, .022), 0, .04, {'alpha': .72}), 'mirror': ((.95, .95, .95), 1, .02, {}), 'seat': ((.022, .02, .02), 0, .58, {}),
  'interior': ((.035, .033, .032), 0, .8, {}), 'lamp': ((.92, .93, .95), .1, .08, {}), 'lamp_red': ((.45, .01, .01), 0, .15, {}), 'lamp_amber': ((.85, .26, .02), 0, .18, {}),
- 'plate_white': ((.8, .8, .78), 0, .5, {}), 'plate_yellow': ((.82, .58, .03), 0, .5, {}), 'wood': ((.23, .11, .05), 0, .7, {}), 'cargo': ((.35, .1, .03), 0, .6, {}),
+ 'water_can': ((.12, .38, .62), 0, .2, {}), 'paint_yellow': ((.7, .4, .02), 0, .5, {}), 'plate_white': ((.8, .8, .78), 0, .5, {}), 'plate_yellow': ((.82, .58, .03), 0, .5, {}), 'wood': ((.23, .11, .05), 0, .7, {}), 'cargo': ((.35, .1, .03), 0, .6, {}),
  'gauge': ((.9, .9, .86), 0, .4, {}), 'needle': ((.8, .03, .01), 0, .4, {}), 'skin': ((.24, .115, .062), 0, .55, {}), 'sleeve': ((.62, .68, .76), 0, .85, {}), 'red': ((.5, .015, .015), 0, .4, {}),
 }
 
@@ -149,7 +149,7 @@ def cut(ob, cutter, m='gap'):
 def move(ob, d): ob.data.transform(Matrix.Translation(d)); return ob
 def mirror_x(ob):
     c = ob.copy(); c.data = ob.data.copy(); bpy.context.scene.collection.objects.link(c); c.data.transform(Matrix.Scale(-1, 4, (1, 0, 0))); c.data.flip_normals(); return c
-def both(ob): return [ob, mirror_x(ob)]
+def both(ob): return [both(o) for o in ob] if isinstance(ob, (list, tuple)) else [ob, mirror_x(ob)]
 
 def flat(items):
     for i in items:

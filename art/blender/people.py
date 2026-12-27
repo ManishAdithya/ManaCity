@@ -1,7 +1,7 @@
 """Poses the MIT-licensed Rocketbox people as riders, drivers, first-person arms and pedestrians.
-blender -b --factory-startup -P art/blender/people.py -- riders|arms|peds|textures [--preview dir]"""
+blender -b --factory-startup -P art/blender/people.py -- riders [vehicle]|peds|textures [--preview dir]"""
 import sys, os; HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
-import subprocess, zlib, glob, numpy as np; from lib import *; import autos, bikes
+import subprocess, zlib, glob, numpy as np; import json; from lib import *
 from mathutils import Quaternion
 ROOT = os.path.abspath(os.path.join(HERE, '../..')); SRC = os.path.join(ROOT, 'art/source/people'); RES = os.path.join(ROOT, 'Game/Assets/Resources')
 args = sys.argv[sys.argv.index('--') + 1:]; PREV = args[args.index('--preview') + 1] if '--preview' in args else None
@@ -75,32 +75,39 @@ def helmet(p, colour, visor=True):
     c = (p.head('Head') + Vector((0, .025, .115))); h = ball(colour, c, (.135, .16, .15), seg=28); paint_region(h, 'gap', (-.105, c.y + .05, c.z - .085), (.105, None, c.z + .045)); paint_region(h, 'black', (None, None, None), (None, None, c.z - .115))
     return [h, ball('glass', c + Vector((0, .012, -.018)), (.128, .158, .085), seg=24)] if visor else [h]
 
-RIDERS = [('scooter', 'Male_Adult_08', 'black'), ('scooter', 'Business_Male_06', None), ('scooter', 'Female_Adult_03', 'red'), ('scooter', 'Male_Adult_15', None), ('motorcycle', 'Male_Adult_11', 'paint2'), ('motorcycle', 'Male_Adult_07', 'black'), ('motorcycle', 'Male_Adult_14', None), ('motorcycle', 'Male_Adult_20', 'red')]
-def pos(n): return world_pivot(bpy.data.objects[n])
-
-def ride(p, bars=True):
-    p.sit(pos('Seat_Driver') + Vector((0, .02, 0)), 15)
-    for s in 'LR': p.foot(s, pos('Peg_' + s)); p.grip(s, pos('Grip_' + s))
+# vehicle: (driver, helmet, pillion passenger, load) per version
+RIDERS = {
+    'motorcycle': [('Male_Adult_11', 'paint2', None, None), ('Male_Adult_07', 'black', 'Male_Adult_15', None), ('Male_Adult_14', None, None, None), ('Male_Adult_20', 'red', None, 'box')],
+    'motorcycle_b': [('Male_Adult_20', 'black', None, None), ('Male_Adult_15', None, 'Female_Adult_06', None), ('Male_Adult_08', 'paint2', None, 'box')],
+    'motorcycle_c': [('Business_Male_06', 'black', None, None), ('Male_Adult_14', 'red', None, None)],
+    'scooter': [('Male_Adult_08', 'black', None, None), ('Business_Male_06', None, None, None), ('Female_Adult_03', 'red', 'Female_Adult_10', None), ('Male_Adult_15', None, None, 'can')],
+    'scooter_b': [('Female_Adult_10', 'paint2', None, None), ('Male_Adult_07', None, None, None)],
+    'auto': [('Male_Adult_14', None, 'Female_Adult_06', None), ('Male_Adult_20', None, 'Business_Male_06', None), ('Male_Adult_08', None, None, None)]}
+def pos(n): return Vector(ANCHOR[n])
 
 def riders():
-    n = {}
-    for vid, pid, hel in RIDERS:
-        reset(); getattr(bikes, vid)(); p = Person(pid); ride(p); extra = helmet(p, hel) if hel else []; i = n.get(vid, 0); n[vid] = i + 1; ob = p.bake('body', 4200); root = node(f'{vid}_{i}', [ob] + extra); export(root, f'{RES}/Riders/{vid}_{i}.fbx')
-        if PREV: render(f'{PREV}/r_{vid}_{i}.jpg', (-1.9, 2.6, 1.6), (0, 0, .85), res=(480, 480), lens=50, hdri=HD, samples=16)
-    for i, pid in enumerate(('Male_Adult_14', 'Male_Adult_20')):
-        reset(); autos.auto(); p = Person(pid); p.sit(pos('Seat_Driver') + Vector((0, .04, -.04)), 12, .05)
-        for s, k in (('L', -1), ('R', 1)): p.foot(s, (k * .16, .55, .37)); p.grip(s, (k * .385, .608, .993))
-        ob = p.bake('body', 3500); root = node(f'auto_{i}', [ob]); export(root, f'{RES}/Riders/auto_{i}.fbx')
-        if PREV: render(f'{PREV}/r_auto_{i}.jpg', (-2.2, 3.4, 1.7), (0, 0, .85), res=(480, 480), lens=50, hdri=HD, samples=16)
-
-def arms():
-    for vid, mod, pid in (('player_bike', bikes, 'Male_Adult_08'), ('player_auto', autos, 'Male_Adult_14')):
-        reset(); getattr(mod, vid)(); p = Person(pid)
-        if vid == 'player_bike': p.sit(pos('Seat_Driver') + Vector((0, -.07, -.21)), 14); g = {s: pos('Grip_' + s) for s in 'LR'}
-        else: p.sit(pos('Seat_Driver') + Vector((0, .06, 0)), 12, .08); g = {'L': Vector((-.385, .608, .993)), 'R': Vector((.385, .608, .993))}
-        for s in 'LR': p.grip(s, g[s], curl=(46, 74, 56))
-        ob = p.bake('Arms', None, ('Forearm', 'Hand', 'Finger', 'UpperArm')); top = max(v.co.z for v in ob.data.vertices) - .12; bm = bmesh.new(); bm.from_mesh(ob.data); bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.z > top], context='VERTS'); bm.to_mesh(ob.data); bm.free(); root = node(f'{vid}_arms', [ob]); export(root, f'{RES}/Riders/{vid}_arms.fbx')
-        if PREV: e = pos('Eye'); render(f'{PREV}/a_{vid}.jpg', e, e + Vector((0, 1, -.30)), lens=19, hdri=HD, samples=24); render(f'{PREV}/a_{vid}_side.jpg', (-.75, .75, 1.35), (-.36, .2, 1.03), lens=45, samples=16)
+    """Each rider is posed on the anchors that licensed.py saved for the vehicle."""
+    global ANCHOR; only = args[1].split(',') if len(args) > 1 and not args[1].startswith('-') else list(RIDERS)
+    for vid in only:
+        ANCHOR = json.load(open(f'{HERE}/anchors/{vid}.json')); is_auto = vid == 'auto'
+        for i, (pid, hel, pal, load) in enumerate(RIDERS[vid]):
+            reset(); p = Person(pid); p.sit(pos('Seat_Driver') + Vector((0, .02, -.02 if is_auto else 0)), 12 if is_auto else 15, .05 if is_auto else .085); extra = helmet(p, hel) if hel else []
+            for s in 'LR': p.foot(s, pos('Peg_' + s)); p.grip(s, pos('Grip_' + s))
+            bodies = [p.bake('body', 4200)]
+            if pal:
+                q = Person(pal); at = pos('Seat_Rear1') + (Vector((0, .02, -.02)) if is_auto else Vector((0, -.05, .02))); q.sit(at, 2 if is_auto else 10, .05 if is_auto else .085)
+                if is_auto: q.arm.matrix_world = Matrix.Translation((0, 0, 0)) @ q.arm.matrix_world
+                for s, k in (('L', -1), ('R', 1)):
+                    q.foot(s, (at.x + k * .10, at.y + .62, .36) if is_auto else (k * .19, at.y + .24, .36)); knee = q.head(f'{s} Calf'); q.ik(f'{s} UpperArm', f'{s} Forearm', f'{s} Hand', knee + Vector((0, -.10, .09)), (k * .6, -.5, -.6))
+                bodies.append(q.bake('pal', 3600))
+            if load == 'box': b = pos('Seat_Rear1') + Vector((0, -.12, .235)); extra += [box('paint_yellow', (.42, .40, .42), b, .02), box('black', (.424, .404, .03), b + Vector((0, 0, .10)), .006), box('plate_white', (.26, .008, .16), b + Vector((0, -.202, -.03)), .004), both(box('lamp', (.012, .41, .012), b + Vector((.212, 0, -.12)), .002))]
+            if load == 'can': b = pos('Seat_Rear1') + Vector((0, -.08, .04)); extra += [cyl('water_can', b, b + Vector((0, 0, .30)), .135, seg=28, bevel=.02), cyl('water_can', b + Vector((0, 0, .30)), b + Vector((0, 0, .37)), .12, .045, seg=28), cyl('plate_white', b + Vector((0, 0, .37)), b + Vector((0, 0, .41)), .032, seg=20), [torus('water_can', b + Vector((0, 0, z)), .134, .007, 'Z', seg=28, rseg=6) for z in (.08, .15, .22)]]
+            root = node(f'{vid}_{i}', bodies + extra); export(root, f'{RES}/Riders/{vid}_{i}.fbx')
+            if PREV:
+                for o in list(bpy.data.objects): o.name = 'rider_' + o.name
+                with bpy.data.libraries.load(f'{PREV}/{vid}.blend') as (x, y): y.objects = x.objects
+                for o in y.objects: bpy.context.scene.collection.objects.link(o)
+                render(f'{PREV}/r_{vid}_{i}.jpg', (-1.9, 2.6, 1.6) if i % 2 else (2.3, -2.2, 1.5), (0, 0, .85), res=(420, 420), lens=38 if is_auto else 46, hdri=HD, samples=10)
 
 PEDS = ['Business_Male_06', 'Male_Adult_08', 'Male_Adult_11', 'Male_Adult_14', 'Male_Adult_15', 'Male_Adult_20', 'Female_Adult_03', 'Female_Adult_06', 'Female_Adult_10']
 def peds():
