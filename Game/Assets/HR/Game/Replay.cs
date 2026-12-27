@@ -1,0 +1,217 @@
+﻿using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using HR.Core;
+using UnityEngine;
+
+namespace HR.Game
+{
+    [DefaultExecutionOrder(5)]
+    public sealed class Replay : MonoBehaviour, IGameSystem
+    {
+        public int Order => 150;
+        struct Frame
+        {
+            public Vector3 position;
+            public Quaternion rotation;
+            public Handling state;
+            public float throttle;
+            public bool auto;
+        }
+        Frame[] tape;
+        Frame resume;
+        Rider rider;
+        bool playback, autoplay, perf, shots, done;
+        int head, count, remaining, index, version, photo, routeIndex;
+        string folder;
+        float seconds, elapsed, nextShot = 4, progress;
+        readonly List<Lane> highway = new();
+        readonly List<float> times = new(65536);
+        readonly WaitForEndOfFrame endOfFrame = new();
+
+        public void Begin(WorldData w)
+        {
+            rider = Rider.Main;
+            tape = new Frame[Mathf.RoundToInt(60/Time.fixedDeltaTime)];
+            autoplay = Streets.Arg("-autoplay")!=null;
+            folder = Streets.Arg("-shots");
+            shots = !string.IsNullOrEmpty(folder);
+            perf = Streets.Arg("-perf")!=null;
+            if (!shots) folder = Application.persistentDataPath;
+            if (perf || shots) Directory.CreateDirectory(folder);
+            if (!float.TryParse(Streets.Arg("-seconds"),System.Globalization.NumberStyles.Float,
+                System.Globalization.CultureInfo.InvariantCulture,out seconds) || seconds<=0) seconds = 60;
+            if (autoplay)
+            {
+                rider.controlled = true;
+                BuildHighway(w);
+            }
+        }
+
+        void BuildHighway(WorldData w)
+        {
+            var map = Streets.Map;
+            Lane start = map.starts[map.selected];
+            if (start.edge.cls!="trunk")
+            {
+                var nav = new Navigation(w);
+                if (nav.Guide(start,map.starts[0])) highway.AddRange(nav.route);
+                start = map.starts[0];
+            }
+            if (highway.Count==0) highway.Add(start);
+            var seen = new HashSet<int>();
+            var current = start;
+            while (seen.Add(current.edge.index))
+            {
+                var next = default(Lane);
+                float best = -2;
+                foreach (int id in w.nodes[current.Exit].edges)
+                {
+                    var e = w.edges[id];
+                    if (seen.Contains(id) || e.cls!="trunk" || (e.oneway && e.a!=current.Exit)) continue;
+                    bool forward = e.a==current.Exit;
+                    float score = RoadMath.DirectionFrom(e,forward).z;
+                    if (score<=best) continue;
+                    next = new Lane { edge=e,forward=forward,lane=e.lanes/2 };
+                    best = score;
+                }
+                if (next.edge==null) break;
+                highway.Add(next);
+                current = next;
+            }
+            progress = highway[0].s;
+        }
+
+        void Drive(float dt)
+        {
+            var l = highway[routeIndex];
+            var t = rider.transform;
+            float gap = 60;
+            if (Hub.SignalState(l.Exit,l.edge.index)!=HR.Core.Light.Green && progress<l.Stop)
+                gap = Mathf.Max(0,l.Stop-progress-1);
+            if (Physics.BoxCast(t.position+Vector3.up*.88f,new Vector3(.45f,.65f,1),t.forward,
+                out var hit,t.rotation,40,(1<<Layers.Traffic)|(1<<Layers.Static),QueryTriggerInteraction.Ignore))
+                gap = Mathf.Min(gap,hit.distance);
+            float v = Traffic.Follow(rider.state.speed,Mathf.Min(18,l.edge.speed/3.6f),gap,0,dt);
+            progress += v*dt;
+            while (progress>=l.edge.length)
+            {
+                progress -= l.edge.length;
+                if (++routeIndex>=highway.Count)
+                {
+                    routeIndex = 0;
+                    progress = highway[0].s;
+                    rider.Warp(Hub.StartPosition,Hub.StartRotation);
+                    Traffic.Main.Restart();
+                }
+                l = highway[routeIndex];
+            }
+            l.s = progress;
+            l.Pose(out var point,out var dir);
+            float turn = Mathf.Clamp(Vector3.SignedAngle(t.forward,dir,Vector3.up)/22,-1,1);
+            rider.throttle = v>=rider.state.speed ? .7f : 0;
+            rider.state.Step(rider.throttle,turn,1-rider.throttle,0,false,Hub.Wetness,dt);
+            rider.state.speed = v;
+            t.SetPositionAndRotation(Vector3.MoveTowards(t.position,point,v*dt*1.25f),
+                Quaternion.RotateTowards(t.rotation,Quaternion.LookRotation(dir),dt*78));
+            rider.state.yaw = t.eulerAngles.y;
+            rider.Animate(dt);
+        }
+
+        Frame Save() => new Frame { position=rider.transform.position, rotation=rider.transform.rotation,
+            state=rider.state, auto=rider.auto, throttle=rider.throttle };
+
+        void Restore(Frame frame)
+        {
+            rider.transform.SetPositionAndRotation(frame.position,frame.rotation);
+            rider.state = frame.state;
+            if (frame.auto!=rider.auto) rider.Switch(frame.auto);
+            rider.throttle = frame.throttle;
+            rider.Animate(Time.fixedDeltaTime);
+        }
+
+        void StopReplay()
+        {
+            playback = false;
+            rider.controlled = autoplay;
+            Restore(resume);
+            Traffic.Main.Restart();
+        }
+
+        void FixedUpdate()
+        {
+            if (!Hub.WorldReady()) return;
+            if (playback)
+            {
+                if (remaining==0) { StopReplay(); return; }
+                Restore(tape[index]);
+                index = (index+1)%tape.Length;
+                remaining--;
+                return;
+            }
+            if (autoplay) Drive(Time.fixedDeltaTime);
+            if (version!=rider.resets) { head = count = 0; version = rider.resets; }
+            tape[head] = Save();
+            head = (head+1)%tape.Length;
+            count = Mathf.Min(tape.Length,count+1);
+        }
+
+        void Update()
+        {
+            if (Input.GetKeyDown(KeyCode.F10)) RiderView.Cinematic = !RiderView.Cinematic;
+            if (Ride.Main.screen!=ScreenMode.Playing)
+            {
+                if (playback) StopReplay();
+                return;
+            }
+            if (Input.GetKeyDown(KeyCode.F9) && count>0)
+            {
+                if (playback) StopReplay();
+                else
+                {
+                    resume = Save();
+                    index = (head-count+tape.Length)%tape.Length;
+                    remaining = count;
+                    rider.controlled = playback = true;
+                }
+            }
+            if (done || (!shots && !perf) || !Hub.WorldReady()) return;
+            float dt = Time.unscaledDeltaTime;
+            if (perf && elapsed>0) times.Add(dt);
+            elapsed += dt;
+            bool snap = shots && elapsed>=nextShot && nextShot<=seconds;
+            if (snap) nextShot += 4;
+            done = elapsed>=seconds;
+            if (snap || done) StartCoroutine(Capture(snap,done));
+        }
+
+        IEnumerator Capture(bool snap,bool finish)
+        {
+            yield return endOfFrame;
+            if (snap)
+            {
+                var image = ScreenCapture.CaptureScreenshotAsTexture();
+                File.WriteAllBytes(Path.Combine(folder,$"ride-{++photo:000}.png"),image.EncodeToPNG());
+                Destroy(image);
+            }
+            if (!finish) yield break;
+            if (perf)
+            {
+                times.Sort();
+                double total = 0, slow = 0;
+                int n = Mathf.CeilToInt(times.Count*.01f);
+                for (int i=0; i<times.Count; i++)
+                {
+                    total += times[i];
+                    if (i>=times.Count-n) slow += times[i];
+                }
+                double average = total>0 ? times.Count/total : 0;
+                double low = slow>0 ? n/slow : 0;
+                File.WriteAllText(Path.Combine(folder,"perf.json"),
+                    FormattableString.Invariant($"{{\"averageFps\":{average:F2},\"onePercentLowFps\":{low:F2}}}"));
+            }
+            Application.Quit();
+        }
+    }
+}
