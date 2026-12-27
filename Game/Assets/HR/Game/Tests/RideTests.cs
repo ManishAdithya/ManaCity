@@ -65,5 +65,103 @@ namespace HR.Game.Tests
             Assert.AreEqual(0,state.speed);
             Assert.AreEqual(0,state.lean);
         }
+
+        [TestCase(false,1.15f)]
+        [TestCase(true,3.6f)]
+        public void ReverseIsLimitedAndSteersBackwards(bool auto,float limit)
+        {
+            var h = new Handling { speed=8 };
+            h.Step(0,0,0,0,auto,0,.02f,true);
+            Assert.IsFalse(h.controls.reverse);
+            h.speed = 0;
+            for (int i=0;i<150;i++) h.Step(0,1,0,0,auto,0,.02f,true);
+            Assert.AreEqual(-limit,h.speed,.001f);
+            Assert.Greater(h.yaw,180);
+            Assert.AreEqual(auto ? 0 : 1,h.controls.foot);
+            for (int i=0;i<100;i++) h.Step(0,0,0,0,auto,0,.02f);
+            Assert.AreEqual(0,h.speed);
+            Assert.AreEqual(0,h.steer);
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public void WetBrakingStopsWithoutReversing(bool auto)
+        {
+            var h = new Handling { speed=14 };
+            float distance = 0;
+            for (int i=0;i<200;i++)
+            {
+                h.Step(0,0,1,1,auto,1,.02f);
+                distance += h.speed*.02f;
+            }
+            Assert.That(distance,Is.InRange(13f,20f));
+            Assert.AreEqual(0,h.speed);
+        }
+
+        [Test]
+        public void StopLineOnlyCountsInboundHalf()
+        {
+            var head = new SignalHead { facing=Vector3.back };
+            var e = new RoadEdge { width=10 };
+            var a = new Vector3(3,0,-1);
+            Assert.IsTrue(Ride.Crossed(a,a+Vector3.forward*2,head,e));
+            Assert.IsFalse(Ride.Crossed(a+Vector3.forward*2,a,head,e));
+            a.x = 7;
+            Assert.IsFalse(Ride.Crossed(a,a+Vector3.forward*2,head,e));
+        }
+
+        [Test]
+        public void NamesNeedMatchingContinuations()
+        {
+            var w = new WorldData { nodes=new[] { new RoadNode(),new RoadNode() },
+                edges=new[] { new RoadEdge { a=0,b=1,line=new[] { Vector3.zero,Vector3.forward } },
+                    new RoadEdge { a=2,b=0,name="A",line=new[] { Vector3.back,Vector3.zero } },
+                    new RoadEdge { a=1,b=3,name="B",line=new[] { Vector3.forward,Vector3.forward*2 } } } };
+            w.nodes[0].edges.AddRange(new[] { 0,1 });
+            w.nodes[1].edges.AddRange(new[] { 0,2 });
+            Assert.AreEqual("",Streets.Street(w,w.edges[0]));
+            w.edges[2].name = "A";
+            Assert.AreEqual("A",Streets.Street(w,w.edges[0]));
+        }
+
+        [Test]
+        public void SignalTransitionsAndWrap()
+        {
+            Assert.AreEqual(HR.Core.Light.Amber,Signals.Phase(15));
+            Assert.AreEqual(HR.Core.Light.Red,Signals.Phase(18));
+            Assert.AreEqual(HR.Core.Light.Green,Signals.Phase(40));
+        }
+
+        [Test]
+        public void FollowingCannotConsumeLastQuarterMetre()
+        {
+            Assert.AreEqual(0,Traffic.Follow(15,20,.25f,0,.02f));
+            Assert.Greater(Traffic.Follow(0,20,30,5,.02f),0);
+        }
+
+        [Test]
+        public void DirectRouteUsesOnlyRemainingSegment()
+        {
+            var e = new RoadEdge { a=0,b=1,lanes=1,width=4,length=50,
+                line=new[] { Vector3.zero,Vector3.forward*50 },dist=new[] { 0f,50f } };
+            var nav = new Navigation(new WorldData { nodes=new[] { new RoadNode(),new RoadNode() } });
+            Assert.IsTrue(nav.Guide(new Lane { edge=e,forward=true,s=12 },new Lane { edge=e,forward=true,s=36 }));
+            Assert.AreEqual(24,nav.distance);
+            Assert.AreEqual("Arrive",nav.instruction);
+        }
+
+        [Test]
+        public void MedianOpeningDoesNotTriggerSignal()
+        {
+            var n = new RoadNode();
+            n.edges.AddRange(new[] { 0,1,2 });
+            var w = new WorldData { nodes=new[] { n },edges=new[] {
+                new RoadEdge { speed=60,length=100,line=new[] { Vector3.zero,Vector3.forward } },
+                new RoadEdge { speed=60,length=100,line=new[] { Vector3.zero,Vector3.back } },
+                new RoadEdge { speed=60,length=12,line=new[] { Vector3.zero,Vector3.right } } } };
+            Assert.IsFalse(Signals.Junction(w,0));
+            w.edges[2].length = 80;
+            Assert.IsTrue(Signals.Junction(w,0));
+        }
     }
 }

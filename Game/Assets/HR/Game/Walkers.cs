@@ -11,7 +11,7 @@ namespace HR.Game
             public Transform body;
             public Animation gait;
             public Lane lane;
-            public float speed, wait, inset;
+            public float speed, wait, inset, crossAt;
             public bool crossing;
             public Vector3 target;
         }
@@ -45,6 +45,7 @@ namespace HR.Game
             p.lane.lane = 0;
             p.lane.forward = p.lane.edge.oneway || rng.Next(2)==0;
             p.lane.s = Mathf.Lerp(p.lane.Start,p.lane.Stop,(float)rng.NextDouble());
+            p.crossAt = rng.Next(5)==0 ? Mathf.Lerp(p.lane.s,p.lane.Stop,.55f) : p.lane.Stop;
             p.crossing = false;
             p.wait = 0;
             p.body.position = Kerb(p);
@@ -67,16 +68,17 @@ namespace HR.Game
                 float step = p.speed*Time.deltaTime;
                 if (!p.crossing)
                 {
-                    p.lane.s = Mathf.Min(p.lane.Stop,p.lane.s+step);
+                    p.lane.s = Mathf.Min(p.crossAt,p.lane.s+step);
                     p.target = Kerb(p);
-                    if (p.lane.s>=p.lane.Stop && (here-p.target).sqrMagnitude<.04f)
+                    if (p.lane.s>=p.crossAt && (here-p.target).sqrMagnitude<.04f)
                     {
                         p.wait += Time.deltaTime;
                         if (p.gait) p.gait.CrossFade("idle",.25f);
-                        if (p.wait<2 || Hub.SignalState(p.lane.Exit,p.lane.edge.index)==HR.Core.Light.Amber) continue;
+                        if (p.wait<2 || (p.crossAt==p.lane.Stop && Hub.Signalled(p.lane.Exit,p.lane.edge.index)
+                            && Hub.SignalState(p.lane.Exit,p.lane.edge.index)!=HR.Core.Light.Red)) continue;
                         p.lane.Pose(out _,out var d);
                         var across = here+RoadMath.Right(d)*(p.lane.edge.width+2*p.inset);
-                        if (Physics.CheckCapsule(here+Vector3.up,across+Vector3.up,3,
+                        if (Physics.CheckCapsule(here+Vector3.up,across+Vector3.up,1.1f,
                             (1<<Layers.Traffic)|(1<<Layers.Player),QueryTriggerInteraction.Ignore)) continue;
                         p.target = across;
                         p.crossing = true;
@@ -89,7 +91,8 @@ namespace HR.Game
                 if (p.crossing && (p.target-p.body.position).sqrMagnitude<.01f)
                 {
                     p.lane.forward = !p.lane.forward;
-                    p.lane.s = p.lane.Start;
+                    p.lane.s = p.lane.edge.length-p.crossAt;
+                    p.crossAt = p.lane.Stop;
                     p.crossing = false;
                     p.wait = 0;
                 }

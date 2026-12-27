@@ -23,6 +23,27 @@ namespace HR.Game
         Light State(int node,int edge) => offsets.TryGetValue((node,edge),out float offset)
             ? Phase(Clock+offset) : Light.Green;
 
+        // A short connector between parallel carriageways is often just a median opening.
+        public static bool Junction(WorldData w,int node)
+        {
+            var n = w.nodes[node];
+            if (n.signal) return true;
+            int arms = 0;
+            bool transverse = false;
+            Vector3 axis = default;
+            foreach (int id in n.edges)
+            {
+                var road = w.edges[id];
+                if (!road.Major) continue;
+                arms++;
+                if (road.length<24) continue;
+                var d = RoadMath.DirectionFrom(road,road.a==node);
+                if (axis==default) axis = d;
+                else if (Mathf.Abs(Vector3.Dot(axis,d))<.82f) transverse = true;
+            }
+            return arms>=3 && transverse;
+        }
+
         public void Begin(WorldData w)
         {
             ReplayTime = -1;
@@ -36,9 +57,7 @@ namespace HR.Game
             {
                 var n = w.nodes[i];
                 if (claimed[i] || n.edges.Count==0) continue;
-                int major = 0;
-                foreach (int id in n.edges) if (w.edges[id].Major) major++;
-                if (!n.signal && (major<3 || n.edges.Count<3)) continue;
+                if (!Junction(w,i)) continue;
                 group.Clear();
                 group.Add(i);
                 claimed[i] = true;

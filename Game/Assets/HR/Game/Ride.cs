@@ -23,6 +23,7 @@ namespace HR.Game
         public bool guiding, browsing;
         Vector3 previousNose;
         float lastDistance;
+        Vector3 routedFrom;
 
         public bool Navigate(Lane finish,string label)
         {
@@ -33,6 +34,7 @@ namespace HR.Game
             target = finish;
             targetName = label;
             finish.Pose(out destination,out _);
+            routedFrom = rider.transform.position;
             distance = lastDistance = nav.distance;
             nextRoute = Time.time+2;
             return true;
@@ -140,8 +142,9 @@ namespace HR.Game
                 location = street.Length==0 ? area : area.Length==0 ? street : street+"  /  "+area;
                 lane.Pose(out _,out var dir);
                 wrong = Vector3.Dot(dir,rider.transform.forward)<-.45f && Hub.PlayerSpeed>2;
-                if (guiding && Time.time>=nextRoute)
+                if (guiding && Time.time>=nextRoute && (p-routedFrom).sqrMagnitude>16)
                 {
+                    routedFrom = p;
                     if (nav.Guide(lane,target)) distance = lastDistance = nav.distance;
                     else distance = Vector3.Distance(p,destination);
                     nextRoute = Time.time+1.5f;
