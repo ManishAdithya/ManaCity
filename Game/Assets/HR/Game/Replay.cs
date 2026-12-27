@@ -153,8 +153,15 @@ namespace HR.Game
             var l = highway[routeIndex];
             var t = rider.transform;
             float gap = 60;
-            if (Hub.SignalState(l.Exit,l.edge.index)!=HR.Core.Light.Green && progress<l.Stop)
-                gap = Mathf.Max(0,l.Stop-progress-rider.model.half.z);
+            float along = -progress;
+            for (int i=routeIndex; i<highway.Count && along<gap; i++)
+            {
+                var approach = highway[i];
+                float line = along+approach.Stop-rider.model.half.z;
+                if (line>=0 && Hub.SignalState(approach.Exit,approach.edge.index)!=HR.Core.Light.Green)
+                    gap = Mathf.Min(gap,line);
+                along += approach.edge.length;
+            }
             if (Physics.BoxCast(t.position+Vector3.up*.88f,new Vector3(.4f,.6f,1),t.forward,
                 out var hit,t.rotation,40,(1<<Layers.Traffic)|(1<<Layers.Static),QueryTriggerInteraction.Ignore))
                 gap = Mathf.Min(gap,hit.distance);

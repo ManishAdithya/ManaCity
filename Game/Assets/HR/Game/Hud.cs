@@ -175,6 +175,7 @@ namespace HR.Game
                 status.text = ride.guiding ? ride.targetName+"\n"+ride.distance.ToString("0")+" m" : "";
                 relabel = true;
             }
+            minimap.SetVerticesDirty();
             Sync();
         }
 

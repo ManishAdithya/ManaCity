@@ -1,4 +1,5 @@
 ﻿using HR.Core;
+using UnityEngine.Rendering.Universal;
 using UnityEngine;
 
 namespace HR.Game
@@ -26,7 +27,11 @@ namespace HR.Game
             rear.enabled = false;
             rear.transform.SetParent(transform,false);
             rear.fieldOfView = 44;
-            rear.farClipPlane = 130;
+            rear.farClipPlane = 95;
+            var extra = rear.GetUniversalAdditionalCameraData();
+            extra.renderShadows = false;
+            extra.requiresColorTexture = false;
+            extra.requiresDepthTexture = false;
             rear.cullingMask &= ~(1 << Layers.Player);
             rear.allowHDR = rear.allowMSAA = false;
             rear.depth = -2;
