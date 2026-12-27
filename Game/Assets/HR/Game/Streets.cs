@@ -1,0 +1,121 @@
+﻿using System;
+using System.Collections.Generic;
+using HR.Core;
+using UnityEngine;
+
+namespace HR.Game
+{
+    public struct Lane
+    {
+        public RoadEdge edge;
+        public bool forward;
+        public int lane;
+        public float s;
+        public int Exit => forward ? edge.b : edge.a;
+        public float Start => forward ? edge.trimA : edge.trimB;
+        public float Stop => edge.length - (forward ? edge.trimB : edge.trimA);
+        public void Pose(out Vector3 p, out Vector3 d) => RoadMath.LanePose(edge, forward, lane, s, out p, out d);
+    }
+
+    public sealed class Streets : MonoBehaviour, IGameSystem
+    {
+        public int Order => -1000;
+        public static Streets Map;
+        public WorldData world;
+        public readonly string[] names = { "Suchitra Junction", "Kompally", "Pet Basheerabad", "Alwal",
+            "Bolarum", "Bowenpally", "Jeedimetla", "Quthbullapur" };
+        public readonly Lane[] starts = new Lane[8];
+        public int selected;
+        readonly Dictionary<Vector2Int,List<RoadEdge>> cells = new();
+        const float Cell = 100;
+        static int Tile(float v) => Mathf.FloorToInt(v / Cell);
+
+        public void Begin(WorldData w)
+        {
+            Map = this;
+            world = w;
+            foreach (var e in w.edges)
+            {
+                if (e.length < .01f) continue;
+                var bounds = new Bounds(e.line[0], Vector3.zero);
+                foreach (var p in e.line) bounds.Encapsulate(p);
+                for (int x = Tile(bounds.min.x); x <= Tile(bounds.max.x); x++)
+                for (int z = Tile(bounds.min.z); z <= Tile(bounds.max.z); z++)
+                {
+                    var key = new Vector2Int(x,z);
+                    if (!cells.TryGetValue(key, out var list)) cells[key] = list = new();
+                    list.Add(e);
+                }
+            }
+            Vector2[] fallback = { new(0,0), new(1550,4700), new(426.2f,1499.5f), new(3425,302),
+                new(4131,3355), new(-390,-3800), new(218.4f,1123.3f), new(-1877.4f,576.7f) };
+            for (int i = 0; i < starts.Length; i++)
+            {
+                var p = new Vector3(fallback[i].x,0,fallback[i].y);
+                foreach (var point in w.points)
+                    if (string.Equals(point.name,names[i],StringComparison.OrdinalIgnoreCase))
+                    {
+                        p = new Vector3(point.x,0,point.z);
+                        if (point.kind == "place") break;
+                    }
+                starts[i] = Nearest(p,true,i == 0);
+                if (string.Equals(Arg("-start"),names[i],StringComparison.OrdinalIgnoreCase)) selected = i;
+            }
+            Select(selected);
+        }
+
+        public static string Arg(string key)
+        {
+            var args = Environment.GetCommandLineArgs();
+            int i = Array.IndexOf(args,key);
+            return i < 0 ? null : i+1 < args.Length && !args[i+1].StartsWith("-") ? args[i+1] : "";
+        }
+
+        public void Select(int index)
+        {
+            selected = index;
+            starts[index].Pose(out Hub.StartPosition, out var dir);
+            Hub.StartRotation = Quaternion.LookRotation(dir);
+        }
+
+        public void Nearby(Vector3 p, float radius, HashSet<RoadEdge> result)
+        {
+            result.Clear();
+            for (int x = Tile(p.x-radius); x <= Tile(p.x+radius); x++)
+            for (int z = Tile(p.z-radius); z <= Tile(p.z+radius); z++)
+                if (cells.TryGetValue(new(x,z),out var list))
+                    foreach (var e in list) result.Add(e);
+        }
+
+        readonly HashSet<RoadEdge> pool = new();
+        public Lane Nearest(Vector3 p, bool start = false, bool highway = false)
+        {
+            Lane best = default;
+            float cost = float.PositiveInfinity;
+            for (float r = start ? 400 : 100; r <= 12800; r *= 2)
+            {
+                Nearby(p,r,pool);
+                foreach (var e in pool)
+                {
+                    if (start && (e.length < 18 || (highway && (e.cls != "trunk" || e.line[^1].z < e.line[0].z)))) continue;
+                    for (int k = 1; k < e.line.Length; k++)
+                    {
+                        Vector3 a = e.line[k-1], dir = (e.line[k]-a).normalized;
+                        float t = Mathf.Clamp(Vector3.Dot(p-a,dir),0,e.dist[k]-e.dist[k-1]);
+                        float score = (p-a-dir*t).sqrMagnitude + (start && !e.Major ? 10000 : 0);
+                        if (score >= cost) continue;
+                        cost = score;
+                        bool f = e.oneway || Vector3.Dot(p-a,RoadMath.Right(dir)) <= 0;
+                        float s = e.dist[k-1]+t;
+                        best = new Lane { edge=e, forward=f, s=f?s:e.length-s, lane=e.lanes/2 };
+                        if (start) best.s = (best.Stop-best.Start < 6) ? (best.Start+best.Stop)/2 :
+                            Mathf.Clamp(best.s,best.Start+3,best.Stop-3);
+                    }
+                }
+                if (best.edge != null) break;
+                if (highway) return Nearest(p,true);
+            }
+            return best;
+        }
+    }
+}

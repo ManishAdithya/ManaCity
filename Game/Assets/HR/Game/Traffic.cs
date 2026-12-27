@@ -1,0 +1,347 @@
+﻿using System.Collections.Generic;
+using HR.Core;
+using UnityEngine;
+
+namespace HR.Game
+{
+    [DefaultExecutionOrder(10)]
+    public sealed class Traffic : MonoBehaviour, IGameSystem
+    {
+        public int Order => -700;
+        public static Traffic Main;
+        public int nearMisses;
+        public float horn, density;
+        readonly System.Random random = new(449);
+        readonly HashSet<RoadEdge> nearby = new();
+        readonly List<RoadEdge> roads = new();
+        readonly Agent[] fleet = new Agent[70];
+        Vector3 centre, rider, heading, riderHalf;
+        int cursor;
+        struct Snapshot
+        {
+            public bool active;
+            public Vector3 position, direction;
+            public float speed;
+        }
+        Snapshot[] tape;
+        bool showingReplay;
+
+        internal void AllocateTape(int frames) => tape = new Snapshot[frames*fleet.Length];
+
+        internal void Record(int frame)
+        {
+            for (int i=0; i<fleet.Length; i++)
+            {
+                var a = fleet[i];
+                tape[frame*fleet.Length+i] = new Snapshot { active=a.active, position=a.p, direction=a.d, speed=a.speed };
+            }
+        }
+
+        internal void Playback(int frame)
+        {
+            showingReplay = frame>=0;
+            for (int i=0; i<fleet.Length; i++)
+            {
+                var a = fleet[i];
+                Snapshot shot = showingReplay ? tape[frame*fleet.Length+i] :
+                    new Snapshot { active=a.active, position=a.p, direction=a.d, speed=a.speed };
+                if (a.body.gameObject.activeSelf!=shot.active) a.body.gameObject.SetActive(shot.active);
+                if (!shot.active) continue;
+                a.body.position = shot.position;
+                a.body.rotation = Quaternion.LookRotation(shot.direction);
+                a.model.Animate(shot.speed,0,false,Time.fixedDeltaTime);
+            }
+        }
+        float hornDelay;
+
+        sealed class Agent
+        {
+            public Rigidbody body;
+            public Vehicle model;
+            public int type;
+            public bool active, turning, close;
+            public Lane path, next;
+            public float speed, pace, offset, filter, change, wait, u, arc;
+            public Vector3 p, d, a, b, c, end;
+            public Vector3 Half => model.half;
+            public bool Small => type == 1 || type == 2;
+        }
+
+        public void Begin(WorldData w)
+        {
+            Main = this;
+            for (int i=0; i<fleet.Length; i++)
+            {
+                int type = (i%20) switch { 0 => 6, 1 => 7, 2 => 5, 3 => 4, <7 => 3, <11 => 0, <16 => 1, _ => 2 };
+                var obj = new GameObject(VehicleIds.Traffic[type]) { layer=Layers.Traffic };
+                obj.transform.SetParent(transform,false);
+                obj.SetActive(false);
+                var a = fleet[i] = new Agent { type=type, model=new Vehicle(obj.transform,type,false),
+                    pace=.78f+(float)random.NextDouble()*.3f };
+                a.body = obj.AddComponent<Rigidbody>();
+                a.body.isKinematic = true;
+                var box = obj.AddComponent<BoxCollider>();
+                box.center = Vector3.up*a.Half.y;
+                box.size = a.Half*2;
+            }
+            Restart();
+        }
+
+        public void Restart()
+        {
+            foreach (var a in fleet) Disable(a);
+            Refresh(Hub.Player.position);
+            rider = centre;
+            for (int i=0; i<4; i++) foreach (var a in fleet) if (!a.active) Spawn(a,true);
+        }
+
+        void Refresh(Vector3 p)
+        {
+            centre = p;
+            Streets.Map.Nearby(p,240,nearby);
+            roads.Clear();
+            foreach (var e in nearby)
+            {
+                if (e.length-e.trimA-e.trimB < 6) continue;
+                int weight = e.Major ? 5 : 1;
+                for (int i=0; i<weight; i++) roads.Add(e);
+            }
+        }
+
+        static void Disable(Agent a)
+        {
+            a.active = false;
+            a.body.gameObject.SetActive(false);
+        }
+
+        void Spawn(Agent a,bool initial)
+        {
+            for (int trial=0; trial<12 && roads.Count>0; trial++)
+            {
+                var e = roads[random.Next(roads.Count)];
+                if (a.type>=6 && (!e.Major || e.length<14)) continue;
+                var l = new Lane { edge=e, forward=e.oneway || random.Next(2)==0, lane=random.Next(e.lanes) };
+                l.s = Mathf.Lerp(l.Start,l.Stop,(float)random.NextDouble());
+                l.Pose(out var p,out var d);
+                float range = (p-rider).sqrMagnitude;
+                if (range>215*215 || range<40*40 || (!initial && range<145*145 && Vector3.Dot(p-rider,heading)>0)) continue;
+                if (!Clear(a,p,d,1.4f)) continue;
+                a.path = l;
+                a.speed = e.speed*a.pace/5;
+                a.filter = a.offset = a.u = a.wait = a.change = 0;
+                a.close = a.turning = false;
+                a.p = p;
+                a.d = d;
+                a.active = true;
+                a.next = Choose(a);
+                a.body.transform.SetPositionAndRotation(p,Quaternion.LookRotation(d));
+                a.body.gameObject.SetActive(true);
+                return;
+            }
+        }
+
+        Lane Choose(Agent a)
+        {
+            var l = a.path;
+            var node = Streets.Map.world.nodes[l.Exit];
+            Vector3 dir = -RoadMath.DirectionFrom(l.edge,!l.forward);
+            float best = float.NegativeInfinity;
+            Lane result = default;
+            foreach (int index in node.edges)
+            {
+                var e = Streets.Map.world.edges[index];
+                bool forward = e.a==l.Exit;
+                if (e==l.edge || (!forward && e.oneway) || (a.type==6 && !e.Major) || e.length<.1f) continue;
+                float score = Vector3.Dot(dir,RoadMath.DirectionFrom(e,forward)) + (float)random.NextDouble()*.95f
+                    + (e.Major ? .25f : 0);
+                if (score<=best) continue;
+                best = score;
+                result = new Lane { edge=e, forward=forward, lane=Mathf.Min(l.lane,e.lanes-1) };
+            }
+            return result;
+        }
+
+        // Separation along the four local axes of two oriented footprints.
+        static bool Separated(Vector3 diff,Vector3 axis,Vector3 h,Vector3 d,Vector3 k,float pad)
+            => Mathf.Abs(Vector3.Dot(diff,axis)) > h.z+pad+Mathf.Abs(Vector3.Dot(axis,d))*k.z
+                +Mathf.Abs(Vector3.Dot(axis,RoadMath.Right(d)))*k.x;
+
+        static bool Touch(Vector3 diff,Vector3 d,Vector3 h,Vector3 f,Vector3 k,float pad)
+        {
+            if (diff.sqrMagnitude>196) return false;
+            return !Separated(diff,d,h,f,k,pad) && !Separated(diff,f,k,d,h,pad)
+                && !Separated(diff,RoadMath.Right(d),new Vector3(0,0,h.x),f,k,pad)
+                && !Separated(diff,RoadMath.Right(f),new Vector3(0,0,k.x),d,h,pad);
+        }
+
+        bool Clear(Agent a,Vector3 p,Vector3 d,float pad)
+        {
+            if (Touch(p-rider,d,a.Half,heading,riderHalf,pad)) return false;
+            foreach (var b in fleet)
+                if (b!=a && b.active && Touch(p-b.p,d,a.Half,b.d,b.Half,pad)) return false;
+            return true;
+        }
+
+        public static float Follow(float speed,float desired,float gap,float leader,float dt)
+        {
+            float safe = 1.1f+Mathf.Max(0,speed*.95f+speed*(speed-leader)/7);
+            float ratio = speed/Mathf.Max(.1f,desired);
+            float spacing = safe/Mathf.Max(.1f,gap);
+            float accel = Mathf.Max(-7,2.7f*(1-ratio*ratio*ratio*ratio-spacing*spacing));
+            return Mathf.Clamp(speed+accel*dt,0,Mathf.Max(0,gap-.25f)/dt);
+        }
+
+        void FixedUpdate()
+        {
+            if (showingReplay || !Hub.WorldReady()) return;
+            rider = Hub.Player.position;
+            heading = Hub.Player.forward;
+            riderHalf = Rider.Main.model.half;
+            if ((rider-centre).sqrMagnitude>1600) Refresh(rider);
+            float dt = Time.fixedDeltaTime;
+            hornDelay -= dt;
+            horn = Mathf.Max(0,horn-dt);
+            density = 0;
+            for (int i=0; i<3; i++)
+            {
+                var a = fleet[cursor++%fleet.Length];
+                if (!a.active) Spawn(a,false);
+            }
+            foreach (var a in fleet)
+            {
+                if (!a.active) continue;
+                float dist = (a.p-rider).sqrMagnitude;
+                if (dist>220*220) { Disable(a); continue; }
+                if (dist<35*35) density += .08f;
+                Step(a,dt);
+            }
+        }
+
+        void Step(Agent a,float dt)
+        {
+            float gap = 80, lead = 0;
+            Vector3 right = RoadMath.Right(a.d);
+            float remain = a.path.Stop-a.path.s;
+            bool approach = !a.turning && remain<32;
+            bool red = approach && Hub.SignalState(a.path.Exit,a.path.edge.index)!=HR.Core.Light.Green;
+            bool yield = false;
+            foreach (var b in fleet)
+            {
+                if (!b.active || a==b) continue;
+                var diff = b.p-a.p;
+                if (diff.sqrMagnitude>2500) continue;
+                float ahead = Vector3.Dot(diff,a.d);
+                if (approach && !red && a.path.Exit==b.path.Exit && b.path.edge!=a.path.edge
+                    && Hub.SignalState(b.path.Exit,b.path.edge.index)==HR.Core.Light.Green
+                    && (b.turning || (b.path.Stop-b.path.s<12 && (b.path.edge.speed>a.path.edge.speed ||
+                        (b.path.edge.speed==a.path.edge.speed && b.path.edge.index<a.path.edge.index))))) yield = true;
+                if (ahead<=0 || Mathf.Abs(Vector3.Dot(diff,right))>a.Half.x+b.Half.x+.23f) continue;
+                float free = ahead-a.Half.z-b.Half.z;
+                if (free<gap) { gap = free; lead = Mathf.Max(0,b.speed*Vector3.Dot(b.d,a.d)); }
+            }
+
+            Vector3 rel = rider-a.p;
+            float front = Vector3.Dot(rel,a.d);
+            float side = Mathf.Abs(Vector3.Dot(rel,right));
+            bool close = Mathf.Abs(front)<a.Half.z+1 && side<a.Half.x+riderHalf.x+1;
+            if (!a.close && close && side>a.Half.x+riderHalf.x+.1f && Hub.PlayerSpeed>8) nearMisses++;
+            a.close = close;
+            if (front>0 && side<a.Half.x+riderHalf.x+.5f && front-a.Half.z-riderHalf.z<gap)
+            {
+                gap = front-a.Half.z-riderHalf.z;
+                lead = Mathf.Max(0,Hub.PlayerSpeed*Vector3.Dot(heading,a.d));
+                if (gap<6 && hornDelay<0) { horn = .3f; hornDelay = 2.4f; }
+            }
+            float old = a.speed;
+            a.change -= dt;
+            if (!a.turning && remain>9 && gap<16 && lead<old+2 && a.change<=0 && a.path.edge.lanes>1)
+                Pass(a,right);
+            if (red || yield || a.next.edge==null)
+            {
+                float stop = remain-a.Half.z;
+                if (stop<gap && !a.turning) { gap = stop; lead = 0; }
+            }
+            float target = a.path.edge.speed/3.6f*a.pace;
+            if (a.turning || remain<8) target = Mathf.Min(target,8);
+            a.speed = Follow(old,target,gap,lead,dt);
+            if (a.speed<.1f && !red) a.wait += dt; else a.wait = 0;
+            if (a.wait>8 && rel.sqrMagnitude>65*65 && Vector3.Dot(rel,heading)>0) { Disable(a); return; }
+            if (!a.turning && remain<=a.speed*dt && a.next.edge!=null && !red && !yield)
+                Curve(a);
+
+            float step = a.speed*dt;
+            Vector3 p,d;
+            float offset = a.offset;
+            if (a.turning)
+            {
+                float t = Mathf.Min(1,a.u+step/a.arc);
+                Vector3 x = Vector3.Lerp(a.a,a.b,t), y = Vector3.Lerp(a.b,a.c,t), z = Vector3.Lerp(a.c,a.end,t);
+                Vector3 v = Vector3.Lerp(x,y,t), w = Vector3.Lerp(y,z,t);
+                p = Vector3.Lerp(v,w,t);
+                d = (w-v).normalized;
+            }
+            else
+            {
+                var l = a.path;
+                l.s += step;
+                l.Pose(out p,out d);
+                if (remain<3 || a.speed>8) a.filter = 0;
+                offset = Mathf.MoveTowards(offset,a.filter,dt*1.45f);
+                p += RoadMath.Right(d)*offset;
+            }
+            if (d.sqrMagnitude<.5f) d = a.d;
+            // Bound the lateral jump at a sharp OSM polyline kink.
+            p = Vector3.MoveTowards(a.p,p,step+dt*2);
+            d = Vector3.RotateTowards(a.d,d,dt*2.4f,0);
+            if (!Clear(a,p,d,.08f)) { a.speed = 0; return; }
+            if (a.turning)
+            {
+                a.u += step/a.arc;
+                if (a.u>=1)
+                {
+                    a.path = a.next;
+                    a.next = Choose(a);
+                    a.turning = false;
+                    a.filter = a.offset = 0;
+                }
+            }
+            else { a.path.s += step; a.offset = offset; }
+            a.p = p;
+            a.d = d;
+            a.body.MovePosition(p);
+            a.body.MoveRotation(Quaternion.LookRotation(d));
+            a.model.Animate(a.speed,0,a.speed<old-.03f,dt);
+        }
+
+        void Pass(Agent a,Vector3 right)
+        {
+            var l = a.path;
+            int lane = l.lane+1<l.edge.lanes ? l.lane+1 : l.lane-1;
+            float shift = RoadMath.LaneOffset(l.edge,lane)-RoadMath.LaneOffset(l.edge,l.lane);
+            a.change = 3;
+            if (Mathf.Abs(a.offset)>.1f) return;
+            if (a.Small && Clear(a,a.p+right*(shift*.5f),a.d,.12f))
+            {
+                a.filter = shift*.5f;
+                return;
+            }
+            if (!Clear(a,a.p+right*shift,a.d,1)) return;
+            l.lane = lane;
+            a.path = l;
+            a.offset = -shift;
+            a.next = Choose(a);
+        }
+
+        static void Curve(Agent a)
+        {
+            a.turning = true;
+            a.u = 0;
+            a.next.s = a.next.Start;
+            a.next.Pose(out a.end,out var dir);
+            a.a = a.p;
+            a.arc = Mathf.Max(.2f,Vector3.Distance(a.a,a.end)*1.1f);
+            a.b = a.a+a.d*(a.arc*.36f);
+            a.c = a.end-dir*(a.arc*.36f);
+        }
+    }
+}
