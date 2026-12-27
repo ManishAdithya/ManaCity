@@ -7,6 +7,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: alloy
+    second: {fileID: 2100000, guid: f7e3f2155aa6f6f4ebd6d1080e0edd86, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: auto_green
     second: {fileID: 2100000, guid: f690138d26a47e0418807de638442645, type: 2}
   - first:
@@ -19,6 +24,26 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: black
     second: {fileID: 2100000, guid: dd0174e84dadb75408b25ec0963e4d73, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: bus_board
+    second: {fileID: 2100000, guid: c169c4d418147f344ad5472567a64742, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: bus_cream
+    second: {fileID: 2100000, guid: 6e8d224a565bebd4dbe86ab1aa91350a, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: bus_red
+    second: {fileID: 2100000, guid: 3bfe2d8a40bb4da498cbdf870951f22d, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: chrome
+    second: {fileID: 2100000, guid: dfa73500b022d1a45b92bb46a334629e, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
@@ -67,6 +92,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: plate
+    second: {fileID: 2100000, guid: c61dd27983da9ad4888f365f3cb5b56b, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: plate_yellow
     second: {fileID: 2100000, guid: 4bb3bb123cba9254ebf158c75c400ecc, type: 2}
   - first:
@@ -79,6 +109,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: steel
     second: {fileID: 2100000, guid: d43ca45736468a3448ae0c7523d1fbbf, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: tint
+    second: {fileID: 2100000, guid: 7c614a8913ccb7841911f1397ef5bed9, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0
@@ -181,6 +216,6 @@ ModelImporter:
   importBlendShapeDeformPercent: 1
   remapMaterialsIfMaterialImportModeIsNone: 0
   additionalBone: 0
-  userData: hr4 316812
+  userData: hr4 532268
   assetBundleName: 
   assetBundleVariant: 

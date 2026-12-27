@@ -25,7 +25,7 @@ namespace HR.World
         readonly CityIndex ix; readonly TileData d; readonly List<(Vector2[] poly, Rect box)> solids = new List<(Vector2[], Rect)>(); Rng rng; Vector3 O;
         static readonly Color32 White = new Color32(255, 255, 255, 255), Grey = new Color32(170, 168, 164, 255), Dark = new Color32(70, 70, 72, 255), Black = new Color32(24, 24, 26, 255);
         // sun-faded exterior paints common in the area
-        static readonly Color32[] Paints = { C(226, 214, 190), C(214, 196, 160), C(232, 226, 214), C(196, 178, 158), C(222, 190, 150), C(205, 212, 208), C(178, 194, 190), C(214, 168, 140), C(228, 208, 120), C(170, 186, 204), C(188, 200, 160), C(204, 150, 130), C(236, 232, 226), C(160, 150, 142), C(210, 182, 190), C(150, 176, 170) };
+        static readonly Color32[] Paints = { C(228, 206, 160), C(222, 184, 118), C(232, 226, 214), C(204, 164, 126), C(226, 168, 96), C(196, 212, 206), C(140, 186, 178), C(222, 142, 104), C(230, 200, 84), C(134, 168, 208), C(168, 194, 124), C(204, 122, 104), C(236, 230, 220), C(176, 160, 146), C(216, 160, 178), C(120, 170, 164), C(178, 150, 196), C(238, 214, 150) };
         static readonly Color32[] Shutters = { C(60, 92, 128), C(120, 122, 124), C(70, 110, 84), C(140, 60, 48), C(150, 148, 140), C(52, 62, 84) };
         static Color32 C(int r, int g, int b) => new Color32((byte)r, (byte)g, (byte)b, 255);
         static Color32 Shade(Color32 c, float k) => new Color32((byte)Mathf.Min(255, c.r * k), (byte)Mathf.Min(255, c.g * k), (byte)Mathf.Min(255, c.b * k), 255);
@@ -250,7 +250,7 @@ namespace HR.World
 
         void House(Building b)
         {
-            var p = Poly(b.pts); var r = new Rng(Geo.Hash(b.id)); float seed = r.Next(), H = b.height; int floors = Mathf.Max(1, b.levels), n = p.Length; bool shop = b.kind == "commercial", ind = b.kind == "industrial"; int board = ix.Board(b.id); bool bare = !ind && r.Next() < .38f; var paint = ind ? C(176, 180, 182) : r.Pick(Paints); var trim = Shade(paint, r.Next() < .5f ? .72f : 1.12f);
+            var p = Poly(b.pts); var r = new Rng(Geo.Hash(b.id)); float seed = r.Next(), H = b.height; int floors = Mathf.Max(1, b.levels), n = p.Length; bool shop = b.kind == "commercial", ind = b.kind == "industrial"; int board = ix.Board(b.id); bool bare = !ind && r.Next() < .38f; var paint = ind ? C(176, 180, 182) : r.Pick(Paints); var trim = Shade(paint, r.Next() < .5f ? .62f : 1.12f); if (r.Next() < .4f) trim = r.Pick(Paints);
             float style = ind ? -1 : shop && floors > 3 && r.Next() < .4f ? 3 : r.Int(3); var fac = d.Far(Mat.Facade); float fh = H / floors; float base0 = shop ? .25f : .45f;
             // side walls are often left in grey cement
             for (int i = 0; i < n; i++)
@@ -282,7 +282,7 @@ namespace HR.World
         /// Sunshades, balconies, air conditioners and pipes: the relief that makes a wall read as Hyderabad.
         void Trim(Vector3 A, Vector3 dir, Vector3 nrm, float W, float H, float fh, int bays, int floors, bool front, bool tower, bool shop, float seed, Color32 trim, ref Rng r)
         {
-            float bw = W / bays; var con = d.Near(Mat.Concrete); var met = d.Near(Mat.Metal); bool balc = front && floors > 1 && W > 5 && r.Next() < .8f; int b0 = balc ? r.Int(Mathf.Max(1, bays - 1)) : -1, b1 = balc ? Mathf.Min(bays - 1, b0 + 1 + r.Int(3)) : -2; float dep = r.Range(.9f, 1.3f); bool solidRail = r.Next() < .35f; if (tower) balc = false;
+            float bw = W / bays; var con = d.Near(Mat.Concrete); var met = d.Near(Mat.Metal); bool balc = front && floors > 1 && W > 4.2f && r.Next() < .9f; int b0 = balc ? r.Int(Mathf.Max(1, bays - 1)) : -1, b1 = balc ? Mathf.Min(bays - 1, b0 + 1 + r.Int(3)) : -2; float dep = r.Range(.9f, 1.3f); bool solidRail = r.Next() < .35f; if (tower) balc = false;
             for (int f = 0; f < floors; f++)
             {
                 float y = f * fh; if (front && shop && f == 0) continue;
@@ -299,6 +299,10 @@ namespace HR.World
                     if (tower && f > 0 && k % 3 == 1) { var s = c + nrm * .7f - Vector3.up * .12f; con.Box(s, dir, nrm, bw * .94f, .14f, 1.4f, White, true); con.Box(s + nrm * .66f, dir, nrm, bw * .94f, .75f, .07f, trim); met.Box(s + nrm * .66f + Vector3.up * 1.12f, dir, nrm, bw * .94f, .05f, .05f, Dark); foreach (int q in new[] { -1, 1 }) con.Box(s + dir * q * bw * .45f, dir, nrm, .1f, fh, 1.34f, White); continue; } float ww = Mathf.Min(bw * .56f, Mathf.Lerp(1.1f, 1.75f, Mathf.Repeat(seed * 7.7f, 1))), top = Mathf.Min(fh - .55f, 2.22f);
                     con.Box(c + nrm * .24f + Vector3.up * (top + .1f), dir, nrm, ww + .35f, .07f, .48f, trim, true); if (r.Next() < (front ? .2f : .1f)) { var ac = c + O + dir * (bw * .36f) + nrm * .2f + Vector3.up * .3f; d.Put(Prop.Aircon, ac, Yaw(-nrm)); }
                 }
+            }
+            if (front && !shop && !tower)
+            {   // dado band, front door with step, canopy and frame
+                d.Far(Mat.Concrete).Panel(A + nrm * .015f, A + nrm * .015f + Vector3.up * .85f, A + dir * W + nrm * .015f + Vector3.up * .85f, A + dir * W + nrm * .015f, Shade(trim, .8f)); float dx = bw * (.5f + r.Int(bays)) + (bays > 1 ? bw * .5f : bw * .32f); dx = Mathf.Clamp(dx, .8f, W - .8f); var o = A + dir * dx; var wood = r.Pick(new[] { C(92, 54, 32), C(66, 40, 26), C(44, 70, 92), C(60, 84, 60) }); d.Near(Mat.Paint).Box(o + nrm * .03f + Vector3.up * .3f, dir, nrm, .98f, 2.08f, .05f, wood); con.Box(o + nrm * .05f + Vector3.up * .3f, dir, nrm, 1.18f, 2.2f, .06f, Shade(trim, 1.05f)); d.Near(Mat.Paint).Box(o + nrm * .09f + Vector3.up * .3f, dir, nrm, .92f, 2.02f, .05f, wood); for (int k = 0; k < 2; k++) d.Near(Mat.Paint).Box(o + nrm * .118f + Vector3.up * (.45f + k * .95f), dir, nrm, .66f, .75f, .02f, Shade(wood, 1.25f)); con.Box(o + nrm * .35f, dir, nrm, 1.5f, .15f, .7f, Grey); con.Box(o + nrm * .22f + Vector3.up * .15f, dir, nrm, 1.3f, .15f, .44f, Grey); con.Box(o + nrm * .45f + Vector3.up * 2.62f, dir, nrm, 1.9f, .09f, .9f, trim, true);
             }
             if (W > 4 && r.Next() < .6f) { var q = A + dir * .25f + nrm * .07f; met.Box(q, dir, nrm, .1f, H, .1f, r.Next() < .5f ? Grey : C(150, 90, 60)); }
         }

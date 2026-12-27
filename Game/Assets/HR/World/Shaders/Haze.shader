@@ -1,7 +1,7 @@
 // Evening haze: distance fog that thins with height, brighter towards the sun, with shafts taken from the sun's shadow map.
 Shader "HR/Haze"
 {
-    Properties { _Density("Density per metre",Float)=.0017 _Height("Scale height",Float)=70 _Ambient("Haze light",Color)=(.50,.56,.66,1) _SunHaze("Sun haze",Color)=(1,.90,.78,1) _Shaft("Shaft strength",Float)=1 }
+    Properties { _Density("Density per metre",Float)=.0017 _Height("Scale height",Float)=70 _Ambient("Haze light",Color)=(.60,.58,.55,1) _SunHaze("Sun haze",Color)=(1,.96,.92,1) _Shaft("Shaft strength",Float)=1 }
     SubShader
     {
         Tags { "RenderPipeline"="UniversalPipeline" } ZTest Always ZWrite Off Cull Off

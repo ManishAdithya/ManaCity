@@ -12,6 +12,13 @@ namespace HR.Game
         readonly Material[] mirrors = new Material[2];
         internal readonly RenderTexture[] feeds = new RenderTexture[2];
         float look, phase;
+        /// -camera x,y,z,yaw,pitch holds the view still, for checking a place.
+        readonly float[] still = Still();
+        static float[] Still()
+        {
+            var a = Streets.Arg("-camera");
+            return string.IsNullOrEmpty(a) ? null : System.Array.ConvertAll(a.Split(','),v => float.Parse(v,System.Globalization.CultureInfo.InvariantCulture));
+        }
         readonly bool offMirrors = Hub.Off("mirrors");
 
         public void Begin(WorldData world)
@@ -63,6 +70,7 @@ namespace HR.Game
                 transform.SetPositionAndRotation(eye+Vector3.up*shake+t.forward*(s.dive*.018f),
                     t.rotation*Quaternion.Euler(9+s.dive+shake*9,look+s.steer*3,s.lean*.34f));
             }
+            if (still!=null) transform.SetPositionAndRotation(new Vector3(still[0],still[1],still[2]),Quaternion.Euler(still[4],still[3],0));
             int frame = Time.frameCount;
             rear.enabled = !offMirrors && Rider.Quality>0 && m.glass.Count>0 && (frame&1)==0 && !Cinematic;
             if (!rear.enabled) return;

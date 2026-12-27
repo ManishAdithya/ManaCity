@@ -33,7 +33,7 @@ Shader "HR/Facade"
                 if (style > .5) a *= lerp(1, half3(.72, .66, .6), band(l.y, 0, .28) * step(1.5, style)); // floor band
                 a *= lerp(1, .5, smoothstep(.42, .85, n2) * saturate((q.y / H - .35) * 1.3) * .8 + smoothstep(H - .1, H - 1.4, q.y) * 0); a *= lerp(.5, 1, saturate(q.y * .7 + n3 - .1)); a *= lerp(.82, 1.08, n1);
                 // patches where the paint has gone, rain streaks under the parapet, a stone plinth on some fronts
-                float worn = smoothstep(.58, .74, fbm(q * .55 + seed * 77) + smoothstep(1.6, 0, q.y) * .14 + smoothstep(H - 1.2, H, q.y) * .08) * step(.35, frac(seed * 5.3)); half3 w2 = SAMPLE_TEXTURE2D(_Second, sampler_Albedo, q * .33).rgb; a = lerp(a, w2 * lerp(half3(.95, .92, .88), i.col.rgb, .35) * .9, worn * .8);
+                float worn = smoothstep(.58, .74, fbm(q * .55 + seed * 77) + smoothstep(1.6, 0, q.y) * .14 + smoothstep(H - 1.2, H, q.y) * .08) * step(.35, frac(seed * 5.3)); half3 w2 = SAMPLE_TEXTURE2D(_Second, sampler_Albedo, q * .33).rgb; a = lerp(a, w2 * lerp(half3(.95, .92, .88), i.col.rgb, .6) * .9, worn * .5);
                 float plinth = step(q.y, .55) * step(.55, frac(seed * 9.1)); a = lerp(a, SAMPLE_TEXTURE2D(_Stone, sampler_Albedo, q * .8).rgb * .7, plinth);
                 half sm = lerp((1 - m.g) * .5, .55, plinth); half occ = m.r; half3 emit = 0; float metal = 0;
                 if (style >= 0 && i.uv.z > .5)

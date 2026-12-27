@@ -66,7 +66,7 @@ namespace HR.Game
                     case "Needle_Speed": needle = t; dial = t.localRotation; break;
                     case "Needle_Rpm": rpm = t; rpmDial = t.localRotation; break;
                     case "Light_Brake": brake = t; break;
-                    case "Mirror_L": case "Mirror_R":
+                    case "Mirror_L": case "Mirror_R": t.localPosition += new Vector3(0,.0008f,-.0035f);
                         if (t.TryGetComponent<Renderer>(out var r)) glass.Add(r);
                         break;
                     default: if (t.name.StartsWith("Wheel_")) wheels.Add(t); break;

@@ -6,32 +6,41 @@ def _shell(m, L, W, z0, z1, rv=.16, rf=.32, front=0):
     w = W / 2; ys = [(L / 2, w - rf * .75, z1 - .12), (L / 2 - rf * .3, w - rf * .25, z1 - .04), (L / 2 - rf, w, z1), (-L / 2 + rf, w, z1), (-L / 2 + rf * .3, w - rf * .25, z1 - .03), (-L / 2, w - rf * .75, z1 - .08)]
     return loft(m, [ring(*a) for a in ys], sub=0, smooth=50)
 
+MATS.update(bus_red=((.42, .025, .02), .1, .35, {}), bus_cream=((.74, .66, .47), .05, .38, {}), bus_board=((.1, .1, .1), 0, .4, {}), tint=((.012, .013, .015), 0, .06, {}), plate=((.8, .6, .1), 0, .4, {}), seat_blue=((.03, .07, .2), 0, .7, {}))
+def _card(m, c, w, h, uv, back=False):
+    """Printed panel facing the front of the bus, or its back. uv: x0, y0, x1, y1."""
+    bm = bmesh.new(); l = bm.loops.layers.uv.new('UVMap'); s = 1 if back else -1; q = [bm.verts.new((c[0] + s * x * w / 2, c[1], c[2] + z * h / 2)) for x, z in ((-1, -1), (1, -1), (1, 1), (-1, 1))]; f = bm.faces.new(q)
+    for lo, t in zip(f.loops, ((uv[0], uv[1]), (uv[2], uv[1]), (uv[2], uv[3]), (uv[0], uv[3]))): lo[l].uv = t
+    ob = from_bm(bm, 'card', 0); slot(ob, m); return ob
+
 def bus():
-    L, W, H = 10.6, 2.5, 3.05; b = _shell('paint2', L, W, .38, H); p = [b]; side = lambda c, n: abs(n.x) > .6
-    paint_region(b, 'paint', (None, -L / 2 + .02, .5), (None, L / 2 - .02, 1.05)); paint_region(b, 'paint', (None, -L / 2 + .02, 1.14), (None, L / 2 - .02, 1.22)); paint_region(b, 'paint', (None, None, 2.48), (None, None, 2.62)); paint_region(b, 'black', (None, None, None), (None, None, .5))
-    ys = [3.55 - 1.18 * k for k in range(8)]
-    for y in ys: paint_region(b, 'glass', (None, y - 1.10, 1.42), (None, y, 2.36), side)
-    paint_region(b, 'glass', (None, 4.1, 1.42), (None, 4.95, 2.36), side)
-    for s in (-1,):  # doors are on the left (kerb) side in India
-        for y in (3.95, -3.6): paint_region(b, 'gap', (None, y - .02, .5), (-W / 2 + .3, y + .95, 2.36), side); p.append(box('glass', (.02, .4, 1.6), (-W / 2 - .002, y + .23, 1.45), .01)); p.append(box('glass', (.02, .4, 1.6), (-W / 2 - .002, y + .70, 1.45), .01)); p.append(both(tube('auto_yellow', [(0, y + .47, .6), (0, y + .47, 2.3)], .014, sub=1))[0])
-    fr = lambda c, n: c.y > L / 2 - .32
-    paint_region(b, 'glass', (-1.12, L / 2 - .4, 1.32), (1.12, None, 2.42), fr); paint_region(b, 'gap', (-.95, L / 2 - .3, 2.52), (.95, None, 2.86), fr); paint_region(b, 'black', (-.6, L / 2 - .3, .72), (.6, None, 1.0), fr); paint_region(b, 'glass', (-.95, None, 1.55), (.95, -L / 2 + .3, 2.4), lambda c, n: c.y < -L / 2 + .3)
-    p.append(box('lamp_amber', (1.7, .02, .2), (0, L / 2 - .02, 2.7), .004))
-    for z in (1.62, 1.80): p += both(tube('steel', [(W / 2 + .012, 3.5, z), (W / 2 + .012, -4.75, z)], .009, sub=1, seg=6))
-    for y in ys: p += both(box('black', (.02, .07, .98), (W / 2 + .001, y + .04, 1.89), .004))
-    for y in ys: p += both(box('steel', (.022, 1.1, .02), (W / 2 + .002, y - .55, 1.92), .003))
-    p += both(ball('lamp', (.88, L / 2 - .03, .86), (.15, .06, .09), sq=.8)) + both(ball('lamp_amber', (1.05, L / 2 - .1, .86), (.05, .05, .06))) + both(box('lamp_red', (.13, .04, .32), (1.0, -L / 2 + .02, 1.05), .02)) + both(box('lamp_amber', (.13, .04, .12), (1.0, -L / 2 + .02, .80), .02))
-    p += [box('black', (2.36, .16, .24), (0, L / 2 + .02, .56), .05), box('black', (2.36, .12, .22), (0, -L / 2 - .01, .56), .04), box('plate_yellow', (.5, .012, .12), (0, L / 2 + .105, .56), .003), box('plate_yellow', (.4, .012, .2), (0, -L / 2 - .075, .60), .003)]
-    p += both(node('mm', [tube('black', [(1.1, L / 2 - .05, 2.5), (1.32, L / 2 + .22, 2.45), (1.36, L / 2 + .25, 2.2)], .018), box('black', (.2, .07, .36), (1.36, L / 2 + .25, 2.0), .03), box('mirror', (.17, .004, .32), (1.36, L / 2 + .213, 2.0), .01)]))
-    p += both(box('black', (.6, .01, .02), (.55, L / 2 + .012, 1.42), .003, rot=(0, -22, 0))) + [box('paint2', (1.3, 2.0, .16), (0, .8, H + .05), .05), box('interior', (2.2, 9.6, .06), (0, 0, .95), 0)]
-    for y in ys[:-1]: p += [box('auto_green', (.86, .1, .62), (x, y - .7, 1.42), .04) for x in (-.68, .68)]
-    p += [tube('auto_yellow', [(x, 3.8, 2.65), (x, -4.8, 2.65)], .014, sub=1, seg=6) for x in (-.3, .3)]
+    """City ordinary bus: red body, cream window band and roof, dark sliding windows, two kerbside doors."""
+    L, W, H = 10.6, 2.5, 3.08; b = _shell('bus_cream', L, W, .36, H, .2, .34); p = [b]; side = lambda c, n: abs(n.x) > .6
+    paint_region(b, 'bus_red', (None, None, .5), (None, None, 1.30)); paint_region(b, 'bus_red', (None, None, 2.50), (None, None, 2.66)); paint_region(b, 'steel', (None, None, 1.30), (None, None, 1.335)); paint_region(b, 'bus_cream', (None, None, .84), (None, None, .90)); paint_region(b, 'black', (None, None, None), (None, None, .5))
+    paint_region(b, 'black', (None, -L / 2 + .42, 1.42), (None, 4.95, 2.42), side); ys = [3.55 - 1.18 * k for k in range(8)]
+    for y in ys + [4.95]: w = 1.10 if y < 4 else .85; p += both(node('win', [box('tint', (.012, w * .52, .92), (W / 2 + .004, y - w * .26, 1.92), .004), box('tint', (.010, w * .50, .92), (W / 2 + .010, y - w * .74, 1.92), .004), box('alloy', (.02, .022, .95), (W / 2 + .012, y - w * .5, 1.92), .004), box('alloy', (.02, w, .022), (W / 2 + .010, y - w / 2, 2.385), .004), box('alloy', (.02, w, .022), (W / 2 + .010, y - w / 2, 1.455), .004)]))
+    for z in (1.60, 1.76): p += both(tube('steel', [(W / 2 + .035, 3.5, z), (W / 2 + .035, -4.75, z)], .009, sub=1, seg=6))
+    for y in (3.95, -3.6): # doors: folding leaves with glass, a step and grab rails
+        paint_region(b, 'gap', (None, y - .02, .42), (-W / 2 + .3, y + .95, 2.40), side)
+        for d in (.23, .70): p += [box('bus_red', (.03, .44, 1.9), (-W / 2 - .002, y + d, 1.40), .012), box('tint', (.036, .34, .95), (-W / 2 - .003, y + d, 1.80), .02), box('tint', (.036, .34, .50), (-W / 2 - .003, y + d, .88), .02), box('rubber', (.035, .02, 1.88), (-W / 2 - .003, y + d + .225, 1.40), .004)]
+        p.append(box('steel', (.18, .92, .03), (-W / 2 + .03, y + .46, .43), .006))
+    for z in (.62, 1.12): p += both(box('alloy', (.012, L - 1.4, .018), (W / 2 + .004, 0, z), .004)) # rub rails and panel joints
+    for y in [4.2 - 1.18 * k for k in range(8)]: p += both(box('gap', (.004, .008, .72), (W / 2 + .001, y, .90), 0))
+    fr = lambda c, n: c.y > L / 2 - .32; bk = lambda c, n: c.y < -L / 2 + .32; F, R = L / 2, -L / 2
+    paint_region(b, 'black', (-1.16, F - .4, 1.30), (1.16, None, 2.46), fr); paint_region(b, 'gap', (-1.0, F - .3, 2.50), (1.0, None, 2.90), fr); p += [box('tint', (1.08, .012, 1.04), (s * .555, F - .012, 1.88), .05, seg=3) for s in (-1, 1)]
+    p += [_card('bus_board', (0, F + .012, 2.70), 1.86, .34, (0, .5, 1, 1)), box('black', (1.0, .03, .26), (0, F + .002, .98), .02)] + [box('alloy', (.94, .02, .018), (0, F + .02, .90 + k * .05), .005) for k in range(4)] + [_card('bus_board', (0, F + .02, 1.18), .62, .12, (0, 0, 1, .25))]
+    p += both(node('head', [box('black', (.44, .05, .26), (.90, F + .0, .92), .05, seg=3), cyl('chrome', (.98, F + .02, .92), (.98, F + .035, .92), .095, seg=24), cyl('lamp', (.98, F + .03, .92), (.98, F + .045, .92), .085, seg=24, bevel=.01), cyl('chrome', (.79, F + .02, .92), (.79, F + .035, .92), .075, seg=20), cyl('lamp', (.79, F + .03, .92), (.79, F + .045, .92), .066, seg=20, bevel=.01), box('lamp_amber', (.10, .03, .10), (1.16, F - .03, .92), .02)]))
+    p += [box('black', (2.42, .18, .26), (0, F + .03, .53), .06, seg=3), box('black', (2.42, .14, .26), (0, R - .02, .53), .05, seg=3), _card('plate', (0, F + .13, .56), .5, .125, (0, 0, 1, 1)), _card('plate', (0, R - .1, .56), .5, .125, (0, 0, 1, 1), True)]
+    paint_region(b, 'black', (-1.0, None, 1.52), (1.0, R + .4, 2.42), bk); p += [box('tint', (.94, .012, .80), (s * .48, R + .006, 1.97), .05, seg=3) for s in (-1, 1)] + [_card('bus_board', (0, R - .012, 2.66), 1.3, .22, (0, .25, 1, .5), True)]
+    p += [box('black', (1.3, .02, .34), (0, R - .004, .92), .015)] + [box('bus_red', (1.24, .02, .022), (0, R - .016, .79 + k * .045), .006, rot=(25, 0, 0)) for k in range(7)] + both(node('tail', [box('black', (.17, .03, .52), (1.04, R - .004, 1.06), .02), cyl('lamp_red', (1.04, R - .012, 1.22), (1.04, R - .035, 1.22), .062, seg=18, bevel=.01), cyl('lamp_amber', (1.04, R - .012, 1.06), (1.04, R - .035, 1.06), .062, seg=18, bevel=.01), cyl('lamp', (1.04, R - .012, .90), (1.04, R - .035, .90), .055, seg=18, bevel=.01)]))
+    p += [tube('steel', [(-.95, R - .05, .7), (-.95, R - .09, 1.6), (-.95, R - .06, 2.9), (-.95, R + .3, H + .03)], .016, seg=6), tube('steel', [(-.62, R - .05, .7), (-.62, R - .09, 1.6), (-.62, R - .06, 2.9), (-.62, R + .3, H + .03)], .016, seg=6)] + [cyl('steel', (-.95, R - .08, z), (-.62, R - .08, z), .011, seg=6) for z in (.95, 1.3, 1.65, 2.0, 2.35, 2.7)]
+    p += both(node('mm', [tube('black', [(1.1, F - .05, 2.55), (1.34, F + .20, 2.5), (1.38, F + .24, 2.25)], .018), box('black', (.21, .08, .40), (1.38, F + .24, 2.03), .035, seg=3), box('mirror', (.18, .004, .35), (1.38, F + .198, 2.03), .01)])) + both(box('black', (.62, .012, .022), (.52, F + .012, 1.42), .003, rot=(0, -20, 0))) + [box('bus_cream', (1.3, 2.0, .14), (0, .8, H + .05), .05), box('bus_cream', (.6, .5, .08), (0, -2.6, H + .03), .03), box('interior', (2.2, 9.6, .06), (0, 0, .95), 0)]
     r = .48
     for wy in (3.15, -2.75): cut(b, cyl('gap', (-W, wy, r), (W, wy, r), r + .09, seg=40))
     root = node('bus', p)
     for i, wy in enumerate((3.15, -2.75)):
         for s, t in ((-1, 'L'), (1, 'R')): put_wheel(f'Wheel_{"FR"[i]}{t}', (s * 1.07, wy, r), root, r=r, w=.27, style='steel', side=s)
-    empty('Light_Head', (0, L / 2, .86), root); empty('Light_Brake', (0, -L / 2, 1.05), root); return root
+    empty('Light_Head', (0, L / 2, .92), root); empty('Light_Brake', (0, -L / 2, 1.22), root); return root
 
 def truck():
     p = []; W = 2.35; cab = _shell('paint', 1.95, W, .62, 2.75, .12, .18); move(cab, (0, 2.7, 0)); y1 = 2.7 + .975
