@@ -2,6 +2,7 @@
 
 ## Checklist
 - [x] V1 Suchitra: ride, collisions, traffic, wet-road visuals, desktop build. Tagged `v1`; checked with scripted rides from all 8 starts.
+- [ ] V1.1 "Mana City, 6 PM": realism and gameplay polish, same map. Build in `Builds/V1.1`; `Builds/HyderabadRush` is V1 and must not change (checksums in `Builds/V1.sha256`). Baseline, V1 at 1920x1080 for 40 s of autoplay: 65-68 fps average, 28-44 fps 1% low. Stop here for review.
 - [ ] V2 Connected districts: streaming, navigation, start selector, minimap. Tag `v2`.
 - [ ] V3 Every mapped footprint, landmarks, replay route, measured frame rate, README. Tag `v3`.
 
@@ -17,6 +18,6 @@
 ## Ownership
 | Path | Owner |
 |---|---|
-| `Assets/HR/Game` (vehicles, traffic, pedestrian movement, signals, camera, HUD, audio) | Astra |
-| `Assets/HR/World`, `Assets/HR/Editor`, `Assets/Resources`, `art/` (roads, buildings, lighting, models) | Opus |
+| `Assets/HR/Game` except `Vehicle.cs` and `ArmRig.cs` (physics, traffic, signals, pedestrians, camera, mirrors, navigation, HUD, audio, tests) | Astra |
+| `Assets/HR/World`, `Assets/HR/Editor`, `Assets/HR/Game/Vehicle.cs`, `Assets/HR/Game/ArmRig.cs`, `Assets/Resources`, `art/` (roads, buildings, lighting, models, hand and lever animation) | Opus |
 | `Assets/HR/Core`, `tools/`, this file | Opus; Astra proposes changes in its report |

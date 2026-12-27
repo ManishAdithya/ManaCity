@@ -11,9 +11,23 @@ namespace HR.Core
     public enum Light { Green, Amber, Red }
     public struct SignalHead { public Vector3 pos; public Vector3 facing; public int node, edge; }
 
+    /// What the rider is doing this step. HR.Game fills it; Vehicle/ArmRig turn it into visible motion.
+    public struct Controls
+    {
+        public float speed;                       // m/s along +Z, negative when rolling back or reversing
+        public float steer;                       // -1 left .. 1 right, the handlebar position actually used by the physics
+        public float throttle, front, rear;       // 0..1
+        public float clutch;                      // 0..1, pulled when stopped or changing gear
+        public float dive;                        // fork travel, metres, + compresses the front
+        public float squat;                       // rear suspension travel, metres, + compresses
+        public float foot;                        // 0..1, foot down and pushing back (bike rollback)
+        public bool reverse;                      // reverse gear or rollback engaged
+    }
+
     /// Everything the two halves of the game share at runtime.
     public static class Hub
     {
+        public const string Title = "Mana City, 6 PM";
         public static WorldData World;
         // --- set by HR.Game ---
         public static Transform Player;                 // moves with the ridden vehicle; streaming follows it
@@ -21,6 +35,8 @@ namespace HR.Core
         public static float PlayerSpeed;                // m/s
         public static List<SignalHead> Signals = new List<SignalHead>();
         public static Func<int, int, Light> SignalState = (node, edge) => Light.Green; // approach along edge into node
+        /// True when traffic from this edge meets a signal at this node: the world draws the stop line, crossing and poles there. Set before any tile is built.
+        public static Func<int, int, bool> Signalled = (node, edge) => false;
         public static Vector3 StartPosition; public static Quaternion StartRotation = Quaternion.identity;
         // --- set by HR.World ---
         public static Func<bool> WorldReady = () => true;       // colliders exist around Player

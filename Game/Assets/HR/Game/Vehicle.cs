@@ -73,6 +73,13 @@ namespace HR.Game
             if (player) foreach (var t in root.GetComponentsInChildren<Transform>(true)) if (t.name=="Steer") { body.SetParent(t,true); break; }
         }
 
+        /// Player vehicles: full cockpit animation.
+        public void Animate(in Controls c, float dt)
+        {
+            Animate(c.speed,c.steer,c.front+c.rear>.05f,dt);
+        }
+
+        /// Traffic.
         public void Animate(float speed, float turn, bool braking, float dt)
         {
             if (steer) steer.localRotation = bars*Quaternion.Euler(0,turn*26,0);

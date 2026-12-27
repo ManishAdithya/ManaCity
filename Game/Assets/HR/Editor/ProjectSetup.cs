@@ -115,14 +115,14 @@ namespace HR.EditorTools
 
         static void Player()
         {
-            PlayerSettings.productName = "Hyderabad Rush - North Edition"; PlayerSettings.companyName = "ManaCity"; PlayerSettings.colorSpace = ColorSpace.Linear; PlayerSettings.defaultScreenWidth = 1920; PlayerSettings.defaultScreenHeight = 1080; PlayerSettings.fullScreenMode = FullScreenMode.FullScreenWindow; PlayerSettings.runInBackground = true; PlayerSettings.SetScriptingBackend(NamedBuildTarget.Standalone, ScriptingImplementation.Mono2x); PlayerSettings.gcIncremental = true; PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.StandaloneWindows64, false); PlayerSettings.SetGraphicsAPIs(BuildTarget.StandaloneWindows64, new[] { GraphicsDeviceType.Direct3D11 }); /* Unity's D3D12 runtime faults on exit here */ PlayerSettings.enableFrameTimingStats = true; PlayerSettings.SplashScreen.show = false;
+            PlayerSettings.productName = Hub.Title; PlayerSettings.companyName = "ManaCity"; PlayerSettings.colorSpace = ColorSpace.Linear; PlayerSettings.defaultScreenWidth = 1920; PlayerSettings.defaultScreenHeight = 1080; PlayerSettings.fullScreenMode = FullScreenMode.FullScreenWindow; PlayerSettings.runInBackground = true; PlayerSettings.SetScriptingBackend(NamedBuildTarget.Standalone, ScriptingImplementation.Mono2x); PlayerSettings.gcIncremental = true; PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.StandaloneWindows64, false); PlayerSettings.SetGraphicsAPIs(BuildTarget.StandaloneWindows64, new[] { GraphicsDeviceType.Direct3D11 }); /* Unity's D3D12 runtime faults on exit here */ PlayerSettings.enableFrameTimingStats = true; PlayerSettings.SplashScreen.show = false;
             var so = new SerializedObject(AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/GraphicsSettings.asset")[0]); var arr = so.FindProperty("m_AlwaysIncludedShaders"); foreach (var n in new[] { "Universal Render Pipeline/Unlit", "Universal Render Pipeline/Lit" }) { var sh = Shader.Find(n); bool has = false; for (int i = 0; i < arr.arraySize; i++) has |= arr.GetArrayElementAtIndex(i).objectReferenceValue == sh; if (!has && n.EndsWith("Unlit")) { arr.InsertArrayElementAtIndex(arr.arraySize); arr.GetArrayElementAtIndex(arr.arraySize - 1).objectReferenceValue = sh; } } so.ApplyModifiedPropertiesWithoutUndo();
         }
 
         [MenuItem("Hyderabad Rush/Build Windows game")]
         public static void Build()
         {
-            var r = BuildPipeline.BuildPlayer(new BuildPlayerOptions { scenes = new[] { Scene }, locationPathName = "../Builds/HyderabadRush/HyderabadRush.exe", target = BuildTarget.StandaloneWindows64, options = BuildOptions.CompressWithLz4 });
+            var r = BuildPipeline.BuildPlayer(new BuildPlayerOptions { scenes = new[] { Scene }, locationPathName = "../Builds/V1.1/ManaCity6PM.exe", target = BuildTarget.StandaloneWindows64, options = BuildOptions.CompressWithLz4 });
             Debug.Log($"HR BUILD {r.summary.result} {r.summary.totalSize / 1048576} MB, {r.summary.totalErrors} errors"); if (Application.isBatchMode) EditorApplication.Exit(r.summary.result == BuildResult.Succeeded ? 0 : 1);
         }
     }

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Runs Unity headless on Game/. Usage: bash tools/unity.sh setup|build|probe|test
 cd "$(dirname "$0")/.." || exit 1
+. tools/lock.sh
 U="/c/Program Files/Unity/Hub/Editor/6000.3.31f1/Editor/Unity.exe"; P="$(cygpath -w "$PWD/Game")"; mkdir -p Builds; L="Builds/unity-$1.log"; W="$(cygpath -w "$PWD/$L")"
 case "$1" in
   setup) "$U" -batchmode -quit -projectPath "$P" -executeMethod HR.EditorTools.ProjectSetup.Run -logFile "$W" ;;
