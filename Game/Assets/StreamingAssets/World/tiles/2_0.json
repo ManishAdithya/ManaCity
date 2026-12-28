@@ -1,1 +1,1 @@
-{"buildings":[{"id":"356225010","kind":"commercial","name":"","levels":4,"height":13,"estimated":true,"front":0,"frontDist":11.6,"main":true,"area":107.7,"x":543.7,"z":239.1,"pts":[538.2,234.14,548.01,233.13,549.13,243.99,539.32,245]}]}
+{"buildings":[{"id":"356225010","kind":"commercial","name":"","levels":1,"height":3.3,"estimated":false,"front":0,"frontDist":11.6,"main":true,"area":107.7,"x":543.7,"z":239.1,"pts":[538.2,234.14,548.01,233.13,549.13,243.99,539.32,245]}]}

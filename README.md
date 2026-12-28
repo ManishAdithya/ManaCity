@@ -36,7 +36,7 @@ The pictures of single places were taken in the game with a fixed camera.
 Needs Unity 6000.3.31f1; Blender 5.3 only to change models. The generated map and models are in the repository.
 
     bash tools/unity.sh setup    # materials, model import settings, scene
-    bash tools/unity.sh build    # writes Builds/V1.2
+    bash tools/unity.sh build    # writes Builds/V2
     bash tools/unity.sh test     # EditMode tests
     bash tools/unity.sh probe    # quick pictures of every model, in Builds/probe
     bash tools/unity.sh audit    # drives a box down every mapped road and turn

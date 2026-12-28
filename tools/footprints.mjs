@@ -1,0 +1,38 @@
+// Finds buildings that OpenStreetMap does not have: first from Microsoft's Global ML Building Footprints (ODbL, quadkey 123301331, saved as data/ms-footprints.gz),
+// then blocks that show up only in the measured heights (tools/heights.mjs). Run after extract-osm data is cached. Usage: node tools/footprints.mjs    Result: data/extra-buildings.json
+import fs from 'node:fs'; import zlib from 'node:zlib'; import readline from 'node:readline'; import path from 'node:path';
+import { toGame, heights, hollow } from './geo.mjs';
+const ROOT = path.resolve(import.meta.dirname, '..'), H = heights(ROOT), X0 = -5400, Z0 = -5000, PX = 2, w = 6300, h = 6850, X1 = X0 + w * PX, Z1 = Z0 + h * PX, cover = new Uint8Array(w * h);
+const els = new Map(); for (const f of fs.readdirSync(ROOT + '/data/osm').filter((f) => f.endsWith('.json'))) for (const e of JSON.parse(fs.readFileSync(ROOT + '/data/osm/' + f)).elements) { const k = e.type + e.id, o = els.get(k); if (!o || (e.tags && !o.tags)) els.set(k, e); }
+function each(p, f) { // cell centres inside p
+  let lo = 1e9, hi = -1e9; for (const q of p) { lo = Math.min(lo, q[1]); hi = Math.max(hi, q[1]); }
+  for (let j = Math.max(0, Math.floor((lo - Z0) / PX)); j <= Math.min(h - 1, (hi - Z0) / PX); j++) { const z = Z0 + (j + 0.5) * PX, xs = []; for (let i = 0, k = p.length - 1; i < p.length; k = i++) if (p[i][1] > z !== p[k][1] > z) xs.push(((p[k][0] - p[i][0]) * (z - p[i][1])) / (p[k][1] - p[i][1]) + p[i][0]); xs.sort((a, b) => a - b); for (let t = 0; t + 1 < xs.length; t += 2) for (let i = Math.max(0, Math.ceil((xs[t] - X0) / PX - 0.5)); i <= Math.min(w - 1, Math.floor((xs[t + 1] - X0) / PX - 0.5)); i++) f(i + j * w); }
+}
+const mark = (p) => each(p, (k) => { cover[k] = 1; });
+const nodePos = (id) => { const n = els.get('node' + id); return n && toGame(n.lat, n.lon); };
+for (const e of els.values()) if (e.type === 'way' && e.nodes && (e.tags?.building || e.tags?.natural === 'water' || e.tags?.landuse === 'military' || (e.tags?.military && e.nodes[0] === e.nodes.at(-1)))) { const p = e.nodes.map(nodePos).filter(Boolean); if (!(e.tags.building && hollow(e.tags, p, H))) mark(p); } else if (e.type === 'relation' && (e.tags?.building || e.tags?.landuse === 'military' || e.tags?.military)) for (const m of e.members || []) { const q = m.role === 'outer' && els.get('way' + m.ref); if (q?.nodes) mark(q.nodes.map(nodePos).filter(Boolean)); }
+const high = new Uint8Array(w * h); for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) high[i + j * w] = Math.min(255, (H(X0 + (i + 0.5) * PX, Z0 + (j + 0.5) * PX) || 0) * 4);
+const extra = [], r1 = (v) => Math.round(v * 10) / 10, count = { microsoft: 0, measured: 0, low: 0 };
+for await (const l of readline.createInterface({ input: fs.createReadStream(ROOT + '/data/ms-footprints.gz').pipe(zlib.createGunzip()) })) {
+  const m = l.match(/\[\s*(7\d\.\d+),\s*(1\d\.\d+)/); if (!m) continue; const [x, z] = toGame(+m[2], +m[1]); if (x < X0 + 20 || x > X1 - 20 || z < Z0 + 20 || z > Z1 - 20) continue;
+  const g = JSON.parse(l), p = (g.geometry || g).coordinates[0].slice(0, -1).map(([lo, la]) => toGame(la, lo).map(r1)), hs = []; let n = 0, o = 0; each(p, (k) => { n++; o += cover[k]; hs.push(high[k]); }); if (n < 4 || o / n > 0.18) continue; hs.sort((a, b) => a - b); if (hs[Math.floor(hs.length * 0.7)] < 7) { count.low++; continue; } mark(p); extra.push({ p, s: 'm' }); count.microsoft++;
+}
+// what is still tall and uncovered: shave off the blur round known buildings, then trace the blocks that remain
+const left = new Uint8Array(w * h); for (let k = 0; k < left.length; k++) left[k] = high[k] >= 11 && !cover[k] ? 1 : 0;
+const erode = (a) => { const b = new Uint8Array(a.length); for (let j = 1; j < h - 1; j++) for (let i = 1; i < w - 1; i++) { const k = i + j * w; b[k] = a[k] & a[k - 1] & a[k + 1] & a[k - w] & a[k + w]; } return b; }, grow = (a, on) => { const b = new Uint8Array(a.length); for (let j = 1; j < h - 1; j++) for (let i = 1; i < w - 1; i++) { const k = i + j * w; b[k] = (a[k] | a[k - 1] | a[k + 1] | a[k - w] | a[k + w]) & on[k]; } return b; };
+const core = grow(erode(erode(left)), left), seen = new Uint8Array(w * h);
+const hull = (pts) => { pts.sort((a, b) => a[0] - b[0] || a[1] - b[1]); const half = (q) => { const r = []; for (const p of q) { while (r.length > 1 && (r.at(-1)[0] - r.at(-2)[0]) * (p[1] - r.at(-2)[1]) - (r.at(-1)[1] - r.at(-2)[1]) * (p[0] - r.at(-2)[0]) <= 0) r.pop(); r.push(p); } r.pop(); return r; }; return [...half(pts), ...half([...pts].reverse())]; };
+// streets, to turn small blocks the way their street runs
+const lanes = new Map(); for (const e of els.values()) if (e.type === 'way' && e.tags?.highway && e.nodes) { const p = e.nodes.map(nodePos).filter(Boolean); for (let i = 1; i < p.length; i++) { const L = Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]); for (let t = 0; t <= L; t += 12) { const x = p[i - 1][0] + ((p[i][0] - p[i - 1][0]) * t) / (L || 1), z = p[i - 1][1] + ((p[i][1] - p[i - 1][1]) * t) / (L || 1), k = Math.floor(x / 40) + ',' + Math.floor(z / 40); if (!lanes.has(k)) lanes.set(k, []); lanes.get(k).push([x, z, (p[i][0] - p[i - 1][0]) / (L || 1), (p[i][1] - p[i - 1][1]) / (L || 1)]); } } }
+const along = (x, z) => { let b = null, d = 80; for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const q of lanes.get(Math.floor(x / 40) + i + ',' + (Math.floor(z / 40) + j)) || []) { const r = Math.hypot(q[0] - x, q[1] - z); if (r < d) { d = r; b = q; } } return b && [b[2], b[3]]; };
+function box(cells, turn) { // smallest turned rectangle
+  const q = hull(cells.map((k) => [X0 + ((k % w) + 0.5) * PX, Z0 + (Math.floor(k / w) + 0.5) * PX])); if (q.length < 3) return null; let best = null; const way = turn || along(q[0][0], q[0][1]);
+  for (let i = way ? -1 : 0; i < (turn ? 0 : q.length); i++) { const a = q[Math.max(0, i)], b = q[(i + 1) % q.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, u = i < 0 ? way : [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; let s0 = 1e9, s1 = -1e9, t0 = 1e9, t1 = -1e9; for (const p of q) { const s = p[0] * u[0] + p[1] * u[1], t = -p[0] * u[1] + p[1] * u[0]; s0 = Math.min(s0, s); s1 = Math.max(s1, s); t0 = Math.min(t0, t); t1 = Math.max(t1, t); } s0 -= 1; s1 += 1; t0 -= 1; t1 += 1; const A = (s1 - s0) * (t1 - t0); if (!best || A < best.A * (best.street ? (cells.length < 60 ? 0.6 : 0.88) : 1)) best = { street: i < 0, A, u, s0, s1, t0, t1 }; }
+  const { u, s0, s1, t0, t1 } = best, P = (s, t) => [r1(s * u[0] - t * u[1]), r1(s * u[1] + t * u[0])]; return { u, A: best.A, w: s1 - s0, d: t1 - t0, p: [P(s0, t0), P(s1, t0), P(s1, t1), P(s0, t1)], cut: (v) => [cells.filter((k) => side(k, v) < 0), cells.filter((k) => side(k, v) >= 0)] };
+  function side(k, v) { const x = X0 + ((k % w) + 0.5) * PX, z = Z0 + (Math.floor(k / w) + 0.5) * PX; return v ? x * u[0] + z * u[1] - (s0 + s1) / 2 : -x * u[1] + z * u[0] - (t0 + t1) / 2; }
+}
+function blocks(cells, deep, turn) { // ragged shapes are halved until each part is close to a rectangle
+  if (cells.length < 14) return; const b = box(cells, turn); if (!b || Math.min(b.w, b.d) < 6.5) return; if ((cells.length * PX * PX) / b.A > 0.72 || deep > 3) { if ((cells.length * PX * PX) / b.A < 0.45 || b.A > 9000) return; extra.push({ p: b.p, s: 'h' }); mark(b.p); count.measured++; return; } for (const c of b.cut(b.w > b.d)) blocks(c, deep + 1, b.u);
+}
+for (let k0 = 0; k0 < core.length; k0++) { if (!core[k0] || seen[k0]) continue; const cells = [k0]; seen[k0] = 1; for (let i = 0; i < cells.length; i++) for (const o of [1, -1, w, -w]) { const k = cells[i] + o; if (core[k] && !seen[k]) { seen[k] = 1; cells.push(k); } } blocks(cells, 0); }
+fs.writeFileSync(ROOT + '/data/extra-buildings.json', JSON.stringify(extra)); console.log(count);

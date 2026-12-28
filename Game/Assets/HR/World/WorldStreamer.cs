@@ -55,10 +55,8 @@ namespace HR.World
             return l;
         }
 
-        /// With -camera x,y,z,yaw,pitch the city loads around the held view instead of the rider.
-        static readonly Vector3? held = Held();
-        static Vector3? Held() { var a = Environment.GetCommandLineArgs(); int i = Array.IndexOf(a, "-camera"); if (i < 0 || i + 1 >= a.Length) return null; var v = Array.ConvertAll(a[i + 1].Split(','), s => float.Parse(s, System.Globalization.CultureInfo.InvariantCulture)); return new Vector3(v[0], 0, v[2]); }
-        Vector3 Focus => held ?? (Hub.Player ? Hub.Player.position : Hub.StartPosition);
+        /// With -camera the city loads around the held view instead of the rider.
+        static Vector3 Focus => Hub.View is float[] v ? new Vector3(v[0], 0, v[2]) : Hub.Player ? Hub.Player.position : Hub.StartPosition;
         (int, int) At(Vector3 p) => (Mathf.FloorToInt(p.x / S), Mathf.FloorToInt(p.z / S));
         /// Asked by every moving thing in every step, so the answer is kept until the rider changes tile or a tile comes or goes.
         bool Ready() { var (cx, cz) = At(Focus); if (cx == readyX && cz == readyZ && readyFor == changes) return ready; readyX = cx; readyZ = cz; readyFor = changes; for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) { long k = Id(cx + i, cz + j); if (known.Contains(k) && !live.ContainsKey(k)) { filling = true; return ready = false; } } if (filling && !Full(cx, cz)) return ready = false; filling = false; return ready = true; }

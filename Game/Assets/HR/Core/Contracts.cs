@@ -43,7 +43,10 @@ namespace HR.Core
         public static Action<int> ApplyQuality = q => { };       // 0 low, 1 medium, 2 high
         /// Profiling aid: -off planar,ssao,shadows,post,props,traffic,mirrors
         public static bool Off(string what) { var a = Environment.GetCommandLineArgs(); int i = Array.IndexOf(a, "-off"); return i >= 0 && i + 1 < a.Length && a[i + 1].Split(',').Contains(what); }
-        public static float Wetness = 0.55f;
+        /// -camera x,y,z,yaw,pitch[,field of view][|next view …] holds the view still, for checking places. With several views one picture is taken of each.
+        public static readonly float[][] Views = ReadViews(); public static int ViewAt; public static float[] View => ViewAt < Views.Length ? Views[ViewAt] : null;
+        static float[][] ReadViews() { var a = Environment.GetCommandLineArgs(); int i = Array.IndexOf(a, "-camera"); return i < 0 || i + 1 >= a.Length ? new float[0][] : Array.ConvertAll(a[i + 1].Split('|'), v => Array.ConvertAll(v.Split(','), s => float.Parse(s, System.Globalization.CultureInfo.InvariantCulture))); }
+        public static float Wetness = 0.12f;
     }
 
     /// Cost of each system this frame in milliseconds, for -trace. Costs nothing when tracing is off.

@@ -3,6 +3,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { heights, hollow } from './geo.mjs';
+const measured = heights(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'));
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = path.join(ROOT, 'Game/Assets/StreamingAssets/World');
@@ -154,9 +156,9 @@ function nearRoads(p, rings = 2) {
 }
 
 // ---------- buildings ----------
-const hash = (n) => { let h = n >>> 0; h = Math.imul(h ^ (h >>> 16), 0x45d9f3b); h = Math.imul(h ^ (h >>> 16), 0x45d9f3b); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+const hash = (n) => { if (typeof n === 'string') { let q = 2166136261; for (const c of n) q = Math.imul(q ^ c.charCodeAt(0), 16777619); n = q; } let h = n >>> 0; h = Math.imul(h ^ (h >>> 16), 0x45d9f3b); h = Math.imul(h ^ (h >>> 16), 0x45d9f3b); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 const area = (p) => { let s = 0; for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length]; s += a[0] * b[1] - b[0] * a[1]; } return s / 2; };
-const buildings = [], outlines = [];
+const buildings = [], outlines = [], hollowed = [];
 function outline(id, tags, ids) {
   let p = ids.map(nodePos).filter(Boolean);
   if (p.length > 1 && Math.hypot(p[0][0] - p.at(-1)[0], p[0][1] - p.at(-1)[1]) < 0.05) p.pop();
@@ -164,6 +166,7 @@ function outline(id, tags, ids) {
   if (p.length < 3) return;
   let A = area(p);
   if (Math.abs(A) < 6) return;
+  if (hollow(tags, p, measured)) { hollowed.push(Math.round(p[0][0]) + ',' + Math.round(p[0][1]) + ' ' + Math.round(Math.abs(A)) + ' m2'); return; }
   if (A < 0) p.reverse(); // counter-clockwise seen from above
   outlines.push({ id, tags, p });
 }
@@ -222,6 +225,11 @@ function fit(o) {
   if (best) { o.p = best.p; fitted[best.how]++; if (best.d) fitted.shift += best.d; } else { o.p = null; fitted.dropped++; }
 }
 
+/// Height of the roof from the measured 2 m heights: high in the range, because the edges are blurred. 0 when nothing was measured.
+function roofOf(p) {
+  const [x0, z0, x1, z1] = boxOf(p), v = []; for (let x = x0 + 1; x < x1; x += 2) for (let z = z0 + 1; z < z1; z += 2) if (ins([x, z], p)) { const q = measured(x, z); if (q !== null) v.push(q); }
+  if (!v.length) return 0; v.sort((a, b) => a - b); const t = v[Math.floor(v.length * 0.8)]; return t < 2 ? 0 : t;
+}
 function describe({ id, tags, p }) {
   let A = area(p); if (A < 0) { p.reverse(); A = -A; }
   // the wall that faces the most important nearby road becomes the frontage
@@ -237,7 +245,7 @@ function describe({ id, tags, p }) {
   }
   const cls = frontEdge >= 0 ? edges[frontEdge].cls : '';
   const main = frontEdge >= 0 && ROAD[cls][3] >= 40 && frontDist < 32;
-  const u = hash(id), lv = parseFloat(tags['building:levels']), ht = parseFloat(tags.height);
+  const u = hash(id), lv = parseFloat(tags['building:levels']), ht = parseFloat(tags.height) || (lv > 0 ? 0 : roofOf(p));
   let levels = lv, est = false;
   if (!(levels > 0)) {
     est = !(ht > 0);
@@ -254,6 +262,7 @@ for (const e of els.values()) {
   if (e.type === 'way') outline(e.id, e.tags, e.nodes);
   else if (e.type === 'relation') for (const m of e.members || []) { const w = m.role === 'outer' && els.get('way' + m.ref); if (w?.nodes && !w.tags?.building) outline(e.id * 7 + m.ref, e.tags, w.nodes); }
 }
+console.log('compounds mapped as buildings, left out', hollowed.length, hollowed.slice(0, 12).join(' | '));
 for (const o of outlines) for (const [ei, a, b] of around(o.p)) { const e = edges[ei], d = apart(o.p, a, b).d; e._room = Math.min(e._room ?? 1e9, d); }
 for (const e of edges) { const room = 2 * (e._room - MARGIN(e)); if (room < e.width) e.width = r1(Math.max(FLOOR(e), room)); delete e._room; }
 // a lane is at least 2.6 m wide: two buses must be able to stand side by side, whatever the lane tag says
@@ -267,6 +276,8 @@ for (const e of edges) { const room = 2 * (e._room - MARGIN(e)); if (room < e.wi
     if (len >= 60 || rim.length < 2 || !rim[0] || !rim[1] || rim[0].lanes >= e.lanes || rim[1].lanes >= e.lanes) continue; const lanes = Math.max(rim[0].lanes, rim[1].lanes), width = Math.max(rim[0].width, rim[1].width); for (const o of run) { o.lanes = lanes; o.width = Math.min(o.width, width); n++; } }
   console.log('short extra lanes smoothed', n); }
 const settle = () => { homes.clear(); for (const o of outlines) if (o.p) { const [x0, z0, x1, z1] = boxOf(o.p); for (let i = Math.floor(x0 / HOUSE); i <= Math.floor(x1 / HOUSE); i++) for (let j = Math.floor(z0 / HOUSE); j <= Math.floor(z1 / HOUSE); j++) { const k = i + ',' + j; if (!homes.has(k)) homes.set(k, []); homes.get(k).push(o); } } };
+// Buildings OpenStreetMap does not have (tools/footprints.mjs). They come after the streets have found their width, so a rough outline never narrows a road.
+{ const f = path.join(ROOT, 'data/extra-buildings.json'); if (fs.existsSync(f)) JSON.parse(fs.readFileSync(f)).forEach((b) => { const x = b.p.reduce((s, q) => s + q[0], 0) / b.p.length, z = b.p.reduce((s, q) => s + q[1], 0) / b.p.length; if (within(QUIET, x, z)) return; outlines.push({ id: b.s + Math.round(x * 10) + '_' + Math.round(z * 10), tags: { building: 'yes' }, p: b.p.map((q) => [...q]), src: b.s }); }); else console.log('no data/extra-buildings.json: only OpenStreetMap buildings'); }
 settle(); for (const o of outlines) fit(o); settle();
 // Sharp corners: vehicles cut across them, so a house corner that reaches into a turn is shaved off. Same lane and turn shapes as the game (RoadMath, Audit).
 { const at = new Map(); edges.forEach((e, i) => { for (const n of new Set([e.a, e.b])) { if (!at.has(n)) at.set(n, []); at.get(n).push(i); } });

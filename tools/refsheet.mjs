@@ -1,0 +1,6 @@
+// Contact sheet of open street photos (KartaView, CC BY-SA 4.0) near a point, labelled with position. Usage: node tools/refsheet.mjs <out.jpg> <seq> <x0> <x1> <z0> <z1> [max]
+import fs from 'node:fs';import {execFileSync} from 'node:child_process';
+const D='data/refs/kv/',[out,seq,x0,x1,z0,z1,max]=process.argv.slice(2);const s=JSON.parse(fs.readFileSync(D+'seq.json'));let L=(s[seq]||[]).filter(p=>p.x>=+x0&&p.x<=+x1&&p.z>=+z0&&p.z<=+z1).map(p=>({...p,f:D+seq+'_'+String(p.i).padStart(5,'0')+'.jpg'})).filter(p=>fs.existsSync(p.f));
+const m=+max||12;if(L.length>m)L=L.filter((_,i)=>Math.floor(i*m/L.length)!=Math.floor((i-1)*m/L.length));const a=[];L.forEach(p=>a.push('-i',p.f));const n=L.length,c=n<5?2:3;
+const f=L.map((p,i)=>`[${i}]scale=640:-1,crop=640:360:0:(ih-360)*0.45,drawtext=fontfile='C\\:/Windows/Fonts/arial.ttf':text='${p.i} x${p.x} z${p.z} h${Math.round(p.h)}':x=8:y=8:fontsize=20:fontcolor=yellow:box=1:boxcolor=black@0.6[v${i}]`).join(';');
+const lay=L.map((_,i)=>`${i%c*640}_${Math.floor(i/c)*360}`).join('|');try{execFileSync('ffmpeg',['-v','error','-y',...a,'-filter_complex',f+';'+L.map((_,i)=>`[v${i}]`).join('')+`xstack=inputs=${n}:layout=${lay}:fill=black`,'-frames:v','1','-q:v','3',out],{stdio:'pipe'})}catch(e){console.log(String(e.stderr).slice(0,300));process.exit(1)}console.log(L.map(p=>p.i+':'+p.x+','+p.z).join(' '));

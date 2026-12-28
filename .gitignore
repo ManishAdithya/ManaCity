@@ -12,3 +12,5 @@ Builds/
 *.part
 art/source/
 __pycache__/
+data/refs/
+data/ms-footprints.gz

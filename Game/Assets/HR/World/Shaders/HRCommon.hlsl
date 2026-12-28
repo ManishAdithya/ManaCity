@@ -6,7 +6,7 @@
 struct HA { float4 pos : POSITION; float3 n : NORMAL; float4 uv : TEXCOORD0; float4 uv1 : TEXCOORD1; half4 col : COLOR; UNITY_VERTEX_INPUT_INSTANCE_ID };
 struct HV { float4 cs : SV_POSITION; float3 ws : TEXCOORD0; half3 n : TEXCOORD1; float4 uv : TEXCOORD2; float4 uv1 : TEXCOORD3; half4 col : TEXCOORD4; half fog : TEXCOORD5; UNITY_VERTEX_INPUT_INSTANCE_ID };
 
-float _HRWet; TEXTURE2D(_HRPlanar); SAMPLER(sampler_HRPlanar); float _HRPlanarOn;
+float _HRWet;
 
 float h21(float2 p) { p = frac(p * float2(123.34, 456.21)); p += dot(p, p + 45.32); return frac(p.x * p.y); }
 float vnoise(float2 p) { float2 i = floor(p), f = frac(p); f = f * f * (3 - 2 * f); return lerp(lerp(h21(i), h21(i + float2(1, 0)), f.x), lerp(h21(i + float2(0, 1)), h21(i + 1), f.x), f.y); }

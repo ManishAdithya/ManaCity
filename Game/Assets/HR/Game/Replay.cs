@@ -280,12 +280,31 @@ namespace HR.Game
             }
             elapsed += dt;
             if (elapsed==dt) QualitySettings.vSyncCount = 0;
+            if (shots && Hub.Views.Length>1)
+            {   // one picture of each held view, once its surroundings have loaded and settled
+                if (elapsed-arrived<(Hub.ViewAt==0 ? 4 : 1.6f) || leaving) return;
+                leaving = true;
+                StartCoroutine(NextView());
+                return;
+            }
             bool snap = shots && elapsed>=nextShot && nextShot<=seconds;
             if (snap) { nextShot += 4; skip = 4; }
             done = elapsed>=seconds;
             if (snap || done) StartCoroutine(Capture(snap,done));
         }
 
+        float arrived;
+        bool leaving;
+        IEnumerator NextView()
+        {
+            done = Hub.ViewAt>=Hub.Views.Length-1;
+            yield return Capture(true,done);
+            if (done) yield break;
+            Hub.ViewAt++;
+            yield return null;
+            arrived = elapsed;
+            leaving = false;
+        }
         IEnumerator Menu() { yield return new WaitForSecondsRealtime(.6f); yield return Capture(true,false); }
         IEnumerator Capture(bool snap,bool finish)
         {
