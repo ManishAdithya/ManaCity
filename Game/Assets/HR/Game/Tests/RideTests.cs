@@ -68,6 +68,16 @@ namespace HR.Game.Tests
         }
 
         [Test]
+        public void WaitingMergeGetsTheNextGapInArrivalOrder()
+        {
+            Assert.IsFalse(Traffic.MergeTurn(1,20,3,10,1));
+            Assert.IsTrue(Traffic.MergeTurn(6,20,3,10,1));
+            Assert.IsFalse(Traffic.MergeTurn(6,10,1,20,3));
+            Assert.IsTrue(Traffic.MergeTurn(6,20,3,20,1));
+            Assert.IsFalse(Traffic.MergeTurn(6,20,3,0,1));
+        }
+
+        [Test]
         public void OneWayCannotBeTraversedBackwards()
         {
             var w = new WorldData {
