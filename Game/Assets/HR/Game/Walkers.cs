@@ -12,7 +12,15 @@ namespace HR.Game
             public Animation gait;
             public Lane lane;
             public float speed, wait, inset, crossAt;
-            public bool crossing, stands;
+            public bool crossing, stands, walking, started;
+            public void Animate(bool moving)
+            {
+                if (!gait || (started && walking==moving)) return;
+                started = true;
+                walking = moving;
+                gait.CrossFade(moving ? "walk" : "idle",.25f);
+                if (moving) gait["walk"].speed = speed/1.25f;
+            }
             public Vector3 target;
         }
         readonly Walker[] people = new Walker[64];
@@ -73,20 +81,22 @@ namespace HR.Game
         void Update()
         {
             if (Time.timeScale==0) return;
+            Vector3 rider = Hub.Player.position;
+            float dt = Time.deltaTime;
             foreach (var p in people)
             {
                 Vector3 here = p.body.position;
-                if ((here-Hub.Player.position).sqrMagnitude>190*190) { Place(p); continue; }
-                if (p.stands) { if (p.gait) p.gait.CrossFade("idle",.25f); continue; }
-                float step = p.speed*Time.deltaTime;
+                if ((here-rider).sqrMagnitude>190*190) { Place(p); continue; }
+                if (p.stands) { p.Animate(false); continue; }
+                float step = p.speed*dt;
                 if (!p.crossing)
                 {
                     p.lane.s = Mathf.Min(p.crossAt,p.lane.s+step);
                     p.target = Kerb(p);
                     if (p.lane.s>=p.crossAt && (here-p.target).sqrMagnitude<.04f)
                     {
-                        p.wait += Time.deltaTime;
-                        if (p.gait) p.gait.CrossFade("idle",.25f);
+                        p.wait += dt;
+                        p.Animate(false);
                         if (p.wait<2 || (p.crossAt==p.lane.Stop && Hub.Signalled(p.lane.Exit,p.lane.edge.index)
                             && Hub.SignalState(p.lane.Exit,p.lane.edge.index)!=HR.Core.Light.Red)) continue;
                         p.lane.Pose(out _,out var d);
@@ -99,7 +109,7 @@ namespace HR.Game
                 }
                 if ((p.target-here).sqrMagnitude>.00001f) p.body.forward = (p.target-here).normalized;
                 bool moving = (p.target-here).sqrMagnitude>.0004f;
-                if (p.gait) { p.gait.CrossFade(moving ? "walk" : "idle",.25f); if (moving) p.gait["walk"].speed = p.speed/1.25f; }
+                p.Animate(moving);
                 p.body.position = Vector3.MoveTowards(here,p.target,step);
                 if (p.crossing && (p.target-p.body.position).sqrMagnitude<.01f)
                 {

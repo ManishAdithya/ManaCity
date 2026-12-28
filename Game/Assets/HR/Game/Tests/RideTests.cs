@@ -40,6 +40,68 @@ namespace HR.Game.Tests
         }
 
         [Test]
+        public void MajorRoadFirstThenArrivalThenStableTieBreak()
+        {
+            Assert.IsTrue(Traffic.GoesFirst(true,30,5,false,1,2));
+            Assert.IsTrue(Traffic.GoesFirst(false,10,9,false,11,2));
+            Assert.IsFalse(Traffic.GoesFirst(true,10,9,true,10,2));
+            Assert.IsTrue(Traffic.GoesFirst(true,10,2,true,10,9));
+        }
+
+        [Test]
+        public void LongWaitGivesEarlierMinorApproachItsTurn()
+        {
+            Assert.IsFalse(Traffic.GoesFirst(false,1,3,true,20,1));
+            Assert.IsTrue(Traffic.GoesFirst(false,1,3,true,20,1,true));
+        }
+
+        [Test]
+        public void OnlyTurnBackOnWideTwoWayRoads()
+        {
+            var road = new RoadEdge { width=6 };
+            Assert.IsTrue(Traffic.CanTurnBack(road,3.8f));
+            Assert.IsFalse(Traffic.CanTurnBack(road,10.5f));
+            road.oneway = true;
+            Assert.IsFalse(Traffic.CanTurnBack(road,1.8f));
+        }
+
+        [Test]
+        public void RoomBeyondJunctionIncludesRearOfBus()
+        {
+            Assert.IsTrue(Traffic.ExitSpace(3.8f,7));
+            Assert.IsFalse(Traffic.ExitSpace(10.5f,7));
+            Assert.IsTrue(Traffic.ExitSpace(10.5f,11.5f));
+        }
+
+        [Test]
+        public void MergingLeavesRoomForClosingTraffic()
+        {
+            Assert.IsFalse(Traffic.MergeSpace(4,5,10));
+            Assert.IsTrue(Traffic.MergeSpace(10,5,10));
+            Assert.IsFalse(Traffic.MergeSpace(.4f,6,0));
+        }
+
+        [Test]
+        public void RecoveryRespectsMirrorRangeAndForwardView()
+        {
+            Assert.IsFalse(Traffic.OutOfView(Vector3.back*95,Vector3.forward));
+            Assert.IsFalse(Traffic.OutOfView(Vector3.forward*210,Vector3.forward));
+            Assert.IsTrue(Traffic.OutOfView(Vector3.back*110,Vector3.forward));
+        }
+
+        [Test]
+        public void TurningFootprintsUseBothVehiclesAxes()
+        {
+            var car = new Vector3(.9f,.75f,2);
+            var bus = new Vector3(1.25f,1.6f,5.25f);
+            var d = (Vector3.forward+Vector3.right).normalized;
+            var diff = Vector3.right*4+Vector3.forward*3;
+            Assert.IsTrue(Traffic.Touch(diff,Vector3.forward,car,d,bus,0));
+            Assert.IsTrue(Traffic.Touch(-diff,d,bus,Vector3.forward,car,0));
+            Assert.IsFalse(Traffic.Touch(Vector3.right*4.85f,Vector3.forward,car,d,bus,0));
+        }
+
+        [Test]
         public void OpposingPhasesAlwaysHaveClearance()
         {
             for (int i=0; i<4000; i++)

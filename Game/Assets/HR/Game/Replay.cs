@@ -54,7 +54,8 @@ namespace HR.Game
                 Debug.Log($"HR CHECK wrong side {(right==judged ? "PASS" : "FAIL")} {right} of {judged}");
                 StartCoroutine(CheckMirrors());
             }
-            if (Streets.Arg("-checkTraffic")!=null) Time.timeScale = 6;
+            if (Streets.Arg("-checkTraffic")!=null)
+                Time.timeScale = Application.isBatchMode ? 30 : 6;
             tape = new Frame[Mathf.RoundToInt(60/Time.fixedDeltaTime)];
             Traffic.Main.AllocateTape(tape.Length);
             menu = Streets.Arg("-menu")!=null;
@@ -66,6 +67,7 @@ namespace HR.Game
             if (perf || shots) Directory.CreateDirectory(folder);
             if (!float.TryParse(Streets.Arg("-seconds"),System.Globalization.NumberStyles.Float,
                 System.Globalization.CultureInfo.InvariantCulture,out seconds) || seconds<=0) seconds = 60;
+            if (Streets.Arg("-checkTraffic")!=null && Streets.Arg("-parkTraffic")!=null) autoplay = false;
             if (autoplay)
             {
                 rider.controlled = true;
