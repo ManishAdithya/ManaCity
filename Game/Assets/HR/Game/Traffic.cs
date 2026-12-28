@@ -16,9 +16,14 @@ namespace HR.Game
         readonly List<RoadEdge> roads = new(), corridor = new();
         Agent[] fleet = new Agent[116];
         Vector3 centre, rider, heading, riderHalf;
-        int capacity, cursor, crossings, violations, longStops, recycled;
-        float observed, movingMetres;
-        bool monitor;
+        int capacity, cursor, crossings, violations, over30, over60, recycled, visible, overlaps;
+        int ticks, duration, cycles, resolved, scan;
+        long elapsedTicks, allocated;
+        float longest, movingMetres;
+        double metres;
+        bool monitor, trace, parked;
+        enum Stop { None, Red, Yield, Leader, Footprint, NoExit, Rider, Pickup, Reaction, Exit }
+        Agent obstacle;
         readonly Dictionary<Vector2Int,Agent> grid = new(192);
         readonly List<Agent> neighbours = new(116);
         readonly List<Vector3> stops = new();
@@ -78,7 +83,11 @@ namespace HR.Game
         sealed class Agent
         {
             public Rigidbody body;
-            public Agent link;
+            public Agent link, blocker;
+            public int id, visit;
+            public bool cycle;
+            public Stop reason;
+            public float standing, delay;
             public float pickup, dwell, reaction, stalled;
             public bool held;
             public Vehicle model;
@@ -94,7 +103,11 @@ namespace HR.Game
         public void Begin(WorldData w)
         {
             Main = this;
-            monitor = Streets.Arg("-checkTraffic")!=null;
+            string check = Streets.Arg("-checkTraffic");
+            monitor = check!=null;
+            parked = monitor && Streets.Arg("-parkTraffic")!=null;
+            trace = Streets.Arg("-trafficTrace")!=null;
+            if (!int.TryParse(check,out duration) || duration<1) duration = 180;
             foreach (var point in w.points)
                 if (point.kind=="bus_stop") stops.Add(new Vector3(point.x,0,point.z));
             if (Hub.Off("traffic")) fleet = System.Array.Empty<Agent>();
@@ -104,7 +117,7 @@ namespace HR.Game
                 var obj = new GameObject(VehicleIds.Traffic[type]) { layer=Layers.Traffic };
                 obj.transform.SetParent(transform,false);
                 obj.SetActive(false);
-                var a = fleet[i] = new Agent { type=type, model=new Vehicle(obj.transform,type,false),
+                var a = fleet[i] = new Agent { id=i, type=type, model=new Vehicle(obj.transform,type,false),
                     pace=.5f+(float)random.NextDouble()*.24f };
                 a.sway = ((float)random.NextDouble()*2-1)*(a.Small ? .75f : .18f);
                 a.body = obj.AddComponent<Rigidbody>();
@@ -121,6 +134,22 @@ namespace HR.Game
         {
             grid.Clear();
             foreach (var a in fleet) if (a.active) Disable(a);
+            if (parked)
+            {
+                float best = float.PositiveInfinity;
+                Vector3 junction = Hub.StartPosition;
+                foreach (var head in Hub.Signals)
+                {
+                    var node = Streets.Map.world.nodes[head.node];
+                    float distance = (node.Pos-Hub.StartPosition).sqrMagnitude;
+                    if (node.edges.Count<3 || distance>=best) continue;
+                    best = distance;
+                    junction = node.Pos;
+                }
+                Rider.Main.Warp(junction,Hub.StartRotation);
+                Rider.Main.controlled = true;
+                Debug.Log($"HR CHECK parked rider at {junction}");
+            }
             Refresh(Hub.Player.position);
             rider = centre;
             heading = Hub.Player.forward;
@@ -204,6 +233,8 @@ namespace HR.Game
                 a.next = Choose(a);
                 a.reaction = a.stalled = 0;
                 a.held = false;
+                a.blocker = null;
+                a.delay = a.standing = 0;
                 PlanStop(a);
                 Index(a);
                 a.body.transform.SetPositionAndRotation(p,Quaternion.LookRotation(d));
@@ -248,9 +279,10 @@ namespace HR.Game
 
         bool Clear(Agent a,Vector3 p,Vector3 d,float pad)
         {
+            obstacle = null;
             if (Touch(p-rider,d,a.Half,heading,riderHalf,pad)) return false;
             foreach (var b in neighbours)
-                if (b!=a && b.active && Touch(p-b.p,d,a.Half,b.d,b.Half,pad)) return false;
+                if (b!=a && b.active && Touch(p-b.p,d,a.Half,b.d,b.Half,pad)) { obstacle = b; return false; }
             return true;
         }
 
@@ -266,22 +298,13 @@ namespace HR.Game
         void FixedUpdate()
         {
             if (fleet.Length==0 || showingReplay || !Hub.WorldReady()) return;
+            long start = monitor ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
+            long bytes = monitor ? System.GC.GetAllocatedBytesForCurrentThread() : 0;
             rider = Hub.Player.position;
             heading = Hub.Player.forward;
             riderHalf = Rider.Main.model.half;
             if ((rider-centre).sqrMagnitude>1600) Refresh(rider);
             float dt = Time.fixedDeltaTime;
-            if (monitor)
-            {
-                observed += dt;
-                if (observed>=180)
-                {
-                    Debug.Log($"HR CHECK stop lines {(crossings>0 && violations==0 ? "PASS" : "FAIL")} crossings {crossings} on red {violations}");
-                    Debug.Log($"HR CHECK flow at 180s {(movingMetres>300 && longStops==0 ? "PASS" : "FAIL")} stalled over 60s {longStops} recycled {recycled} final 10s {movingMetres:F0} vehicle-metres {Census()}");
-                    monitor = false;
-                    Time.timeScale = 1;
-                }
-            }
             hornDelay -= dt;
             horn = Mathf.Max(0,horn-dt);
             density = 0;
@@ -299,7 +322,84 @@ namespace HR.Game
                 if (dist>220*220) { Disable(a); continue; }
                 if (dist<35*35) density += .08f;
                 Around(a.p);
+                Vector3 before = a.p;
                 Step(a,dt);
+                if (monitor && a.active)
+                {
+                    float travel = Vector3.Distance(before,a.p);
+                    metres += travel;
+                    if (ticks*dt>=duration-10) movingMetres += travel;
+                    a.standing = travel<dt*.1f ? a.standing+dt : 0;
+                }
+            }
+            if (!monitor) return;
+            allocated += System.GC.GetAllocatedBytesForCurrentThread()-bytes;
+            elapsedTicks += System.Diagnostics.Stopwatch.GetTimestamp()-start;
+            Observe(dt);
+        }
+
+        public static bool OutOfView(Vector3 relative,Vector3 forward)
+            => relative.sqrMagnitude>215*215 || Vector3.Dot(relative,forward)<-65;
+
+        void Observe(float dt)
+        {
+            ticks++;
+            foreach (var a in fleet)
+            {
+                if (!a.active) continue;
+                Around(a.p);
+                foreach (var b in neighbours)
+                    if (b.id>a.id && Touch(a.p-b.p,a.d,a.Half,b.d,b.Half,0)) overlaps++;
+                if (a.standing==0) { a.delay = 0; continue; }
+                var root = a;
+                for (int i=0; i<fleet.Length && root.blocker!=null && root.blocker.active && root.blocker.standing>0; i++)
+                    root = root.blocker;
+                a.delay = root.reason==Stop.Red ? 0 : a.delay+dt;
+                longest = Mathf.Max(longest,a.delay);
+                if (a.delay>=30 && a.delay-dt<30) over30++;
+                if (a.delay>=60 && a.delay-dt<60) over60++;
+                if (trace && a.standing>=1 && (a.standing-dt<1 || (int)(a.standing/5)>(int)((a.standing-dt)/5)))
+                    Debug.Log($"HR WAIT t={ticks*dt:F1} id={a.id} type={a.type} for={a.standing:F1} nonred={a.delay:F1} {a.reason} by={a.blocker?.id} root={root.reason} edge={a.path.edge.index}:{a.path.lane} remain={a.path.Stop-a.path.s:F1} turn={a.turning} next={a.next.edge?.index} at={a.p} rider={Vector3.Distance(a.p,rider):F1}");
+            }
+            if (ticks%25==0) ScanCycles();
+            if (ticks<Mathf.RoundToInt(duration/dt)) return;
+            Debug.Log($"HR CHECK stop lines {(crossings>0 && violations==0 ? "PASS" : "FAIL")} crossings {crossings} on red {violations}");
+            Debug.Log($"HR CHECK flow at {duration}s {(movingMetres>300 && over60==0 && visible==0 && overlaps==0 ? "PASS" : "FAIL")} stalled over 60s {over60} recycled {recycled} final 10s {movingMetres:F0} vehicle-metres {Census()}");
+            Debug.Log($"HR CHECK traffic longestNonRed {longest:F2} over30 {over30} over60 {over60} cycles {cycles} resolved {resolved} recycledInView {visible} overlaps {overlaps} vehicleMetres {metres:F0} msPerStep {elapsedTicks*1000.0/System.Diagnostics.Stopwatch.Frequency/ticks:F4} bytes {allocated}");
+            monitor = false;
+            Time.timeScale = 1;
+            if (Application.isBatchMode) Application.Quit();
+        }
+
+        void ScanCycles()
+        {
+            int first = ++scan;
+            foreach (var a in fleet)
+            {
+                if (a.visit>=first) continue;
+                scan++;
+                var b = a;
+                while (b!=null && b.active && b.standing>=1 && b.visit<first)
+                {
+                    b.visit = scan;
+                    b = b.blocker;
+                }
+                if (b==null || b.visit!=scan) continue;
+                var key = b;
+                for (var c=b.blocker; c!=b; c=c.blocker) if (c.id<key.id) key = c;
+                if (!key.cycle)
+                {
+                    cycles++;
+                    if (trace) Debug.Log($"HR CYCLE id={key.id} {key.reason} by={key.blocker.id} edge={key.path.edge.index}");
+                }
+                key.cycle = true;
+                key.visit = int.MaxValue;
+            }
+            foreach (var a in fleet)
+            {
+                if (!a.cycle) continue;
+                if (a.visit==int.MaxValue) a.visit = scan;
+                else { resolved++; a.cycle = false; }
             }
         }
 
@@ -327,6 +427,9 @@ namespace HR.Game
 
         void Step(Agent a,float dt)
         {
+            a.reason = Stop.None;
+            a.blocker = null;
+            Agent priority = null;
             float gap = 80, lead = 0;
             Vector3 right = RoadMath.Right(a.d);
             float remain = a.path.Stop-a.path.s;
@@ -351,13 +454,13 @@ namespace HR.Game
                 if (approach && remain<14 && !red && !impatient && a.path.Exit==b.path.Exit && b.path.edge!=a.path.edge
                     && Hub.SignalState(b.path.Exit,b.path.edge.index)==HR.Core.Light.Green
                     && (b.turning || (b.path.Stop-b.path.s<12 && (b.path.edge.speed>a.path.edge.speed ||
-                        (b.path.edge.speed==a.path.edge.speed && b.path.edge.index<a.path.edge.index))))) yield = true;
+                        (b.path.edge.speed==a.path.edge.speed && b.path.edge.index<a.path.edge.index))))) { yield = true; priority = b; }
                 if (ahead<=0 || Mathf.Abs(Vector3.Dot(diff,right))>a.Half.x+b.Half.x+.23f) continue;
                 // Crossing traffic does not lead this lane. Footprint checks still guard every move.
                 float alignment = Vector3.Dot(b.d,a.d);
                 if (alignment<.45f && (a.turning || impatient)) continue;
                 float free = ahead-a.Half.z-b.Half.z;
-                if (free<gap) { gap = free; lead = Mathf.Max(0,b.speed*alignment); }
+                if (free<gap) { a.reason = Stop.Leader; a.blocker = b; gap = free; lead = Mathf.Max(0,b.speed*alignment); }
             }
 
             Vector3 rel = rider-a.p;
@@ -374,6 +477,7 @@ namespace HR.Game
             if (side>a.Half.x+riderHalf.x+1.5f || front< -a.Half.z-2 || Rider.Main.impact>0) a.close = false;
             if (front>0 && side<a.Half.x+riderHalf.x+.5f && front-a.Half.z-riderHalf.z<gap)
             {
+                a.reason = Stop.Rider; a.blocker = null;
                 gap = front-a.Half.z-riderHalf.z;
                 lead = Mathf.Max(0,Hub.PlayerSpeed*Vector3.Dot(heading,a.d));
                 if (gap<6 && hornDelay<0) { horn = .3f; hornDelay = 2.4f; }
@@ -397,26 +501,32 @@ namespace HR.Game
             if (a.pickup>=0 && a.pickup-a.path.s<24)
             {
                 float toKerb = a.pickup-a.path.s;
-                if (toKerb<gap) { gap = toKerb; lead = 0; }
+                if (toKerb<gap) { a.reason = Stop.Pickup; a.blocker = null; gap = toKerb; lead = 0; }
                 if (toKerb<1.3f && old<.4f && (a.dwell+=dt)>(a.type==6 ? 6 : 3))
                     a.pickup = -1;
             }
             if ((red && remain>=a.Half.z) || yield || a.next.edge==null)
             {
                 float stop = remain-a.Half.z;
-                if (stop<gap && !a.turning) { gap = stop; lead = 0; }
+                if (stop<gap && !a.turning)
+                {
+                    a.reason = red ? Stop.Red : yield ? Stop.Yield : Stop.NoExit;
+                    a.blocker = priority;
+                    gap = stop; lead = 0;
+                }
             }
             float target = a.path.edge.speed/3.6f*a.pace;
             if (a.turning || remain<8) target = Mathf.Min(target,8);
+            if (a.reaction>0) { a.reason = Stop.Reaction; a.blocker = null; }
             a.speed = a.reaction>0 ? 0 : Follow(old,target,gap,lead,dt);
             a.stalled = old<.1f ? a.stalled+dt : 0;
-            if (monitor && a.stalled>=60 && a.stalled-dt<60) longStops++;
             a.wait = old<.1f && !red ? a.wait+dt : 0;
             // Pool blocked off-camera agents after a missed phase, including dead ends.
             bool hidden = rel.sqrMagnitude>80*80 || Vector3.Dot(rel,heading)>0;
             if ((hidden && a.wait>12) || (a.stalled>45 && !red && a.wait>6) || a.stalled>75)
             {
                 recycled++;
+                if (!OutOfView(a.p-rider,heading)) visible++;
                 Disable(a);
                 return;
             }
@@ -449,10 +559,9 @@ namespace HR.Game
             // Bound the lateral jump at a sharp OSM polyline kink.
             p = Vector3.MoveTowards(a.p,p,step+dt*2);
             d = Vector3.RotateTowards(a.d,d,dt*2.4f,0);
-            if (!Clear(a,p,d,.08f)) { a.speed = 0; return; }
+            if (!Clear(a,p,d,.08f)) { a.reason = Stop.Footprint; a.blocker = obstacle; a.speed = 0; return; }
             if (monitor)
             {
-                if (observed>170) movingMetres += Vector3.Distance(a.p,p);
                 if (!a.turning && Hub.Signalled(a.path.Exit,a.path.edge.index))
                 {
                     var line = a.path;
