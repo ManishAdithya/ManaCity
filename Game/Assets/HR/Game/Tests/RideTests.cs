@@ -7,6 +7,67 @@ namespace HR.Game.Tests
     public class RideTests
     {
         [Test]
+        public void EveningPoolMixIncludesAllEightBodyTypes()
+        {
+            var counts = new int[8];
+            for (int i=0; i<40; i++) counts[Traffic.TypeAt(i)]++;
+            Assert.AreEqual(20,counts[1]+counts[2]);
+            Assert.AreEqual(10,counts[0]);
+            foreach (int count in counts) Assert.Greater(count,0);
+        }
+
+        [Test]
+        public void ShopsAndSignalsIncreaseTrafficUpToThePoolLimit()
+        {
+            int highway = Traffic.FleetTarget(true,0,200);
+            Assert.Less(Traffic.FleetTarget(false,0,200),highway);
+            Assert.Greater(Traffic.FleetTarget(true,5,200),highway);
+            Assert.Greater(Traffic.FleetTarget(true,0,25),highway);
+            Assert.AreEqual(Traffic.MaxFleet,Traffic.FleetTarget(true,100,0));
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public void FilteringStaysInsideTheCarriageway(bool oneWay)
+        {
+            var road = new RoadEdge { width=oneWay ? 7 : 14, lanes=2, oneway=oneWay };
+            var l = new Lane { edge=road };
+            Assert.AreEqual(-1.26f,Traffic.RoadOffset(l,.4f,-4),.001f);
+            Assert.AreEqual(1.75f,Traffic.RoadOffset(l,.4f,1.75f),.001f);
+            l.lane = 1;
+            Assert.AreEqual(1.26f,Traffic.RoadOffset(l,.4f,4),.001f);
+        }
+
+        [Test]
+        public void LongerHeadwayBrakesEarlier()
+        {
+            Assert.Greater(Traffic.Follow(8,12,9,7,.02f,.6f),Traffic.Follow(8,12,9,7,.02f,1.2f));
+        }
+
+        [Test]
+        public void NoCrossingIntoAMedianOrAcrossABridge()
+        {
+            var road = new RoadEdge { speed=60, oneway=true };
+            Assert.IsFalse(Walkers.CanCross(road));
+            road.oneway = false;
+            Assert.IsTrue(Walkers.CanCross(road));
+            road.bridge = true;
+            Assert.IsFalse(Walkers.CanCross(road));
+        }
+
+        [Test]
+        public void CrossingAllowsForClosingSpeedAndIgnoresDepartingCars()
+        {
+            var car = new Vector3(.9f,.75f,2);
+            bool Near(float z,float speed) => Traffic.Approaching(Vector3.left*5,Vector3.right*5,
+                Vector3.forward*z,Vector3.forward,car,speed);
+            Assert.IsTrue(Near(-12,10));
+            Assert.IsFalse(Near(-12,2));
+            Assert.IsFalse(Near(4,10));
+            Assert.IsTrue(Near(1,0));
+        }
+
+        [Test]
         public void OneWayCannotBeTraversedBackwards()
         {
             var w = new WorldData {
