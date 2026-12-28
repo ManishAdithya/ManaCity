@@ -88,7 +88,7 @@ namespace HR.World
             if (solid) m.Box((a + b) * .5f + Vector3.up * .22f, f, s, len, .7f, .16f, Shade(c, .92f)); else for (float t = .32f; t < len - .1f; t += .28f) m.Box(a + f * t + Vector3.up * .22f, f, s, .11f, .7f, .13f, c); var up = Vector3.up * 1.1f; d.solid.Panel(a, a + up, b + up, b, White); d.solid.Panel(b, b + up, a + up, a, White);
         }
         /// Whether a loose barrier stands on this two-metre step: in closed rows where traffic is guided, one here and there along open sand.
-        static bool Guarded(Vector3 p, bool north, int i, uint h) => p.z > 3000 ? p.z > 4845 && p.z < 5052 || h % 5 < 2 : p.z > Peepal || p.z > -126 && p.z < 105 || p.z > 285 || !north && h % 23 > 2 || north && h % 4 == 0;
+        static bool Guarded(Vector3 p, bool north, int i, uint h) => p.z < -1600 ? h % 9 == 0 : p.z > 3000 ? p.z > 4845 && p.z < 5052 || h % 5 < 2 : p.z > Peepal || p.z > -126 && p.z < 105 || p.z > 285 || !north && h % 23 > 2 || north && h % 4 == 0;
 
         /// One stretch of planted wall. a and b are the feet of the wall, ra and rb point across it, ha and hb are the widths up to the middle.
         void Planter(Vector3 a, Vector3 b, Vector3 ra, Vector3 rb, float ha, float hb, bool first, bool last, bool white = false)
@@ -104,11 +104,11 @@ namespace HR.World
         /// Low dividers: painted kerb blocks, cut stone, or a plain kerb filled with earth.
         void Low(Vector3 a, Vector3 b, Vector3 ra, Vector3 rb, float ha, float hb, bool first, bool last, Divider kind, int i)
         {
-            float H = Rise(kind), lip = Mathf.Min(kind is Divider.Kerb or Divider.Garden or Divider.Hedge ? .2f : .3f, Mathf.Min(ha, hb)); var k = d.Far(Mat.Kerb); var run = b - a; if (run.sqrMagnitude < .01f) return;
+            float H = Rise(kind), lip = Mathf.Min(kind is Divider.Kerb or Divider.Garden or Divider.Hedge ? .2f : .3f, Mathf.Min(ha, hb)); var k = d.Far(Mat.Kerb); var run = b - a; if (run.sqrMagnitude < .01f) return; bool plain = kind == Divider.Kerb && a.x + O.x < 0; if (plain) { H = .36f; lip = Mathf.Max(.2f, Mathf.Min(ha, hb)); }
             for (int j = 0; j < 2; j++)
             {
                 float gap = kind is Divider.Kerb or Divider.Garden or Divider.Hedge ? 0 : .015f, t0 = j * .5f + gap, t1 = (j + 1) * .5f - gap; float age = Mathf.Lerp(.84f, 1.06f, (Geo.Hash("k" + i + "." + j + kind) & 255) / 255f), h = H * (kind == Divider.Stone ? Mathf.Lerp(.86f, 1.08f, (Geo.Hash("h" + i + "." + j) & 255) / 255f) : 1);
-                var c = kind == Divider.Hedge ? Shade(j == 0 ? C(202, 199, 188) : C(56, 56, 55), age) : Shade(kind == Divider.Garden ? (j == 0 ? C(168, 156, 134) : C(152, 142, 124)) : kind == Divider.Kerb ? C(150, 146, 138) : kind == Divider.Blocks ? (j == 0 ? Ochre : Tar) : j == 0 ? C(176, 172, 162) : C(74, 74, 74), age); Vector3 P(float t, float w, float y) => a + run * t + Vector3.Lerp(ra, rb, t) * w + Vector3.up * y;
+                var c = kind == Divider.Hedge ? Shade(j == 0 ? C(202, 199, 188) : C(56, 56, 55), age) : Shade(kind == Divider.Garden ? (j == 0 ? C(168, 156, 134) : C(152, 142, 124)) : plain ? C(188, 184, 172) : kind == Divider.Kerb ? C(150, 146, 138) : kind == Divider.Blocks ? (j == 0 ? Ochre : Tar) : j == 0 ? C(176, 172, 162) : C(74, 74, 74), age); Vector3 P(float t, float w, float y) => a + run * t + Vector3.Lerp(ra, rb, t) * w + Vector3.up * y;
                 float bevel = kind is Divider.Kerb or Divider.Hedge ? .03f : .07f; k.Panel(P(t1, 0, 0), P(t1, bevel, h), P(t0, bevel, h), P(t0, 0, 0), c); k.Panel(P(t1, bevel, h), P(t1, lip, h), P(t0, lip, h), P(t0, bevel, h), c);
                 k.Panel(P(t0, lip, 0), P(t0, lip, h), P(t1, lip, h), P(t1, lip, 0), c); if (gap > 0) { k.Panel(P(t0, lip, 0), P(t0, lip, h), P(t0, bevel, h), P(t0, 0, 0), Shade(c, .7f)); k.Panel(P(t1, 0, 0), P(t1, bevel, h), P(t1, lip, h), P(t1, lip, 0), Shade(c, .7f)); }
             }
