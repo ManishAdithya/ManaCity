@@ -586,7 +586,25 @@ namespace HR.Game
         {
             obstacle = null;
             if (!BypassesRider(a,a.next) || !Room(a,a.next)) return false;
+            if (!a.turning && a.queued<20 && ComingOut(a,a.next)) return false;
             return a.after.edge==null || Room(a,a.after);
+        }
+
+        public static bool FitsPast(float width,float half,float otherHalf) => width>=(half+otherHalf)*2+1.4f;
+
+        // A lane too narrow for one to swing in beside another: whoever is about to leave it goes first.
+        bool ComingOut(Agent a,Lane exit)
+        {
+            if (exit.edge.oneway || exit.edge==a.path.edge) return false;
+            for (int i=0; i<count; i++)
+            {
+                var b = neighbours[i];
+                if (b==a || !b.active || b.turning || b.path.edge!=exit.edge || b.path.forward==exit.forward) continue;
+                if (b.path.Stop-b.path.s>16 || b.queued>20 || FitsPast(exit.edge.width,a.Half.x,b.Half.x)) continue;
+                obstacle = b;
+                return true;
+            }
+            return false;
         }
 
         void Divert(Agent a)

@@ -215,7 +215,7 @@ namespace HR.World
             var st = new List<float> { s0 }; for (int k = 1; k < e.line.Length - 1; k++) if (e.dist[k] > s0 + .2f && e.dist[k] < s1 - .2f) st.Add(e.dist[k]); st.Add(s1);
             int prev = -1;
             foreach (float s in st) { Frame(e, s, out var p, out var r); int i = m.Add(L(p - r * hw) + Vector3.up * y, Vector3.up, new Vector4(0, s - s0, e.width, len), x, col); m.Add(L(p + r * hw) + Vector3.up * y, Vector3.up, new Vector4(e.width, s - s0, e.width, len), x, col); if (prev >= 0) { m.t.Add(prev); m.t.Add(i); m.t.Add(i + 1); m.t.Add(prev); m.t.Add(i + 1); m.t.Add(prev + 1); } prev = i; }
-            if (e.speed >= 25) { Edge(e, -1); Edge(e, 1); }
+            if (e.speed >= 25) { Edge(e, -1); Edge(e, 1); } if (e.cls == "trunk" && e.oneway) Deck(e);
         }
 
         /// Mitred centreline frame, so ribbons do not pinch at bends.
@@ -229,14 +229,14 @@ namespace HR.World
         void Edge(RoadEdge e, int side)
         {
             float hw = e.width * .5f; bool major = e.Major, median = major && e.oneway && side > 0; float step = 2; int n = Mathf.Max(1, Mathf.RoundToInt((e.length - e.trimA - e.trimB) / step)); step = (e.length - e.trimA - e.trimB) / n;
-            Vector3 lp = default, lr = default; bool had = false, starts = true; float lastHalf = .5f, lastWide = 2; float walk = median ? .55f : major ? e.speed >= 60 ? 2.2f : 1.7f : .15f, h = median ? .55f : .17f; float nextPole = 8 + rng.Next() * 10, nextTree = 4 + rng.Next() * 10, nextJunk = rng.Next() * 9, nextLamp = 14, nextBack = rng.Next() * 6; Vector3? wire = null; bool wallWas = false; int styleWas = -1; Vector3 wp = default, wr = default;
+            Vector3 lp = default, lr = default; bool had = false, starts = true; float lastHalf = .5f, lastWide = 2, lastStrip = 1; float walk = median ? .55f : major ? e.speed >= 60 ? 2.2f : 1.7f : .15f, h = median ? .55f : .17f; float nextPole = 8 + rng.Next() * 10, nextTree = 4 + rng.Next() * 10, nextJunk = rng.Next() * 9, nextLamp = 14, nextBack = rng.Next() * 6; Vector3? wire = null; bool wallWas = false; int styleWas = -1; Vector3 wp = default, wr = default;
             var plot = new Rng(Geo.Hash("p" + e.index + side)); float phase = plot.Next() * 20; uint tone = (uint)(plot.Next() * 1000); float wallOff = walk + (major ? plot.Range(3.0f, 4.6f) : plot.Range(.7f, 1.2f));
             var free = new float[n + 1]; if (!median) { for (int i = 0; i <= n; i++) { Frame(e, e.trimA + i * step, out var p, out var r); r *= side; for (float t = 1; t <= 9; t++) { var q = new Vector2(p.x + r.x * (hw + walk + t), p.z + r.z * (hw + walk + t)); if (ix.RoadGap(q, e.index) < .8f || Built(q, .1f)) break; free[i] = t; } } }
             var ease = (float[])free.Clone(); for (int i = 1; i <= n; i++) ease[i] = Mathf.Min(ease[i], ease[i - 1] + .7f); for (int i = n - 1; i >= 0; i--) ease[i] = Mathf.Min(ease[i], ease[i + 1] + .7f);
             for (int i = 0; i <= n; i++)
             {
                 float s = e.trimA + i * step; Frame(e, s, out var p, out var r); r *= side; var kerb = p + r * (hw + .02f); RoadMath.Sample(e, s, out _, out var dir);
-                float strip = major ? Strip(p, r, hw, e.index) : 14, half = Half(strip); bool works = median && Works(e, p), between = !median && strip > 1.6f && strip < 7.5f; float wide = between ? strip - .22f : walk;
+                float strip = major ? Strip(p, r, hw, e.index) : 14, half = Half(strip); var kind = median ? Divide(e, p) : default; bool works = median && kind == Divider.Works, quiet = Quiet(p), between = !median && strip > 1.6f && strip < 7.5f; float wide = between ? strip - .22f : walk;
                 bool open = ix.RoadGap(new Vector2(kerb.x + r.x * .4f, kerb.z + r.z * .4f), e.index) > .15f;
                 if (major)
                 {
@@ -245,23 +245,24 @@ namespace HR.World
                     {
                         bool stripe = ((int)(s / 1.0f) & 1) == 0; var c = median ? (((int)(s / 2) & 1) == 0 ? C(204, 158, 40) : C(38, 38, 40)) : stripe ? C(196, 192, 182) : C(62, 62, 63); var up = Vector3.up * h; float top = .16f;
                         Vector3 a = L(lp), b = L(kerb), ra = lr * top, rb = r * top; var k = d.Far(Mat.Kerb);
-                        if (median && works) { Barrier(a, b, r, Geo.Hash("jersey" + e.index + "." + i)); d.solid.Panel(a, a + Vector3.up, b + Vector3.up, b, White); d.solid.Panel(b, b + Vector3.up, a + Vector3.up, a, White); had = ok; lp = kerb; lr = r; lastHalf = half; lastWide = wide; goto placed; }
-                        if (median) { Planter(a, b, lr, r, lastHalf, half, starts, i == n); starts = false; d.solid.Panel(a, a + Vector3.up, b + Vector3.up, b, White); d.solid.Panel(b, b + Vector3.up, a + Vector3.up, a, White); had = ok; lp = kerb; lr = r; lastHalf = half; lastWide = wide; goto placed; }
+                        if (median && kind is (Divider.Works or Divider.Yellow or Divider.Old)) { // one row in the middle of a narrow gap, one along each side of a wide one
+                            bool single = kind != Divider.Works && strip < 3.2f; if (!single || dir.z > .02f || Mathf.Abs(dir.z) <= .02f && dir.x > 0) Barrier(a, b, r, Geo.Hash("jersey" + e.index + "." + i), kind == Divider.Old, single ? strip * .5f : 0); d.solid.Panel(a, a + Vector3.up, b + Vector3.up, b, White); d.solid.Panel(b, b + Vector3.up, a + Vector3.up, a, White); had = ok; lp = kerb; lr = r; lastHalf = half; lastWide = wide; lastStrip = strip; goto placed; }
+                        if (median) { if (kind == Divider.Ramp) Ramp(a, b, lr, r, lastStrip * .5f, strip * .5f, lp.z, p.z, Geo.Hash("ramp" + e.index + "." + i)); else if (kind is Divider.Blocks or Divider.Stone or Divider.Kerb) Low(a, b, lr, r, lastHalf, half, starts, i == n, kind, i); else Planter(a, b, lr, r, lastHalf, half, starts, i == n, kind == Divider.White); starts = false; d.solid.Panel(a, a + Vector3.up, b + Vector3.up, b, White); d.solid.Panel(b, b + Vector3.up, a + Vector3.up, a, White); had = ok; lp = kerb; lr = r; lastHalf = half; lastWide = wide; lastStrip = strip; goto placed; }
                         if (side > 0) { k.Panel(b, b + up, a + up, a, c); k.Panel(b + up, b + up + rb, a + up + ra, a + up, c); } else { k.Panel(a, a + up, b + up, b, c); k.Panel(a + up, a + up + ra, b + up + rb, b + up, c); }
                         { var f = d.Far(Mat.Paver); Vector3 ow = lr * (lastWide - top), oz = r * (wide - top), y = up - Vector3.up * .005f; if (side > 0) f.Panel(b + rb + y, b + rb + oz + y, a + ra + ow + y, a + ra + y, White); else f.Panel(a + ra + y, a + ra + ow + y, b + rb + oz + y, b + rb + y, White); }
                     }
-                    if (median && !works && had && !ok) Cap(L(lp), lr, lastHalf, .86f); if (!had) starts = true; had = ok; lp = kerb; lr = r; lastHalf = half; lastWide = wide;
+                    if (median && had && !ok) { if (kind is Divider.Planted or Divider.White) Cap(L(lp), lr, lastHalf, .86f, kind == Divider.White); else if (kind is Divider.Blocks or Divider.Stone or Divider.Kerb) Cap(L(lp), lr, lastHalf, Rise(kind), false, kind != Divider.Blocks); } if (!had) starts = true; had = ok; lastStrip = strip; lp = kerb; lr = r; lastHalf = half; lastWide = wide;
                 }
                 placed:
                 float run = i * step; int id = e.index;
-                if (median) { Middle(e, i, n, s, p, r, dir, run, half, strip, works, open && had, ref nextLamp, ref nextJunk, ref nextPole); continue; }
+                if (median) { Middle(e, i, n, s, p, r, dir, run, half, strip, kind, open && had, ref nextLamp, ref nextJunk, ref nextPole); continue; }
 
                 // how far the ground is free behind the footpath, and what covers it
                 float deep = free[i];
                 int block = (int)((s + phase) / 21); uint hb = Geo.Hash(tone + "." + block); int cover = (int)(hb % 7); float most = major ? 7 : 1.2f, sa = Mathf.Min(most, i > 0 ? ease[i - 1] : 0), sb = Mathf.Min(most, ease[i]);
                 if (i > 0 && Mathf.Max(sa, sb) > .9f && (major ? cover < 5 : cover < 2)) { Vector3 q0 = L(wp), q1 = L(p) + r * (hw + walk), oa = wr * sa, ob = r * sb, y = Vector3.up * .022f; var f = d.Far(cover == 1 || cover == 3 ? Mat.Paver : Mat.Yard); if (side > 0) f.Panel(q1 + y, q1 + ob + y, q0 + oa + y, q0 + y, White); else f.Panel(q0 + y, q0 + oa + y, q1 + ob + y, q1 + y, White); }
                 // boundary wall where nothing is built
-                bool wall = deep >= 9 && ix.RoadGap(new Vector2(p.x + r.x * (hw + wallOff), p.z + r.z * (hw + wallOff)), id) > 1.6f && ix.RoadGap(new Vector2(p.x + r.x * (hw + wallOff), p.z + r.z * (hw + wallOff))) > .45f; int style = (int)(hb / 7 % 9);
+                bool wall = deep >= 9 && ix.RoadGap(new Vector2(p.x + r.x * (hw + wallOff), p.z + r.z * (hw + wallOff)), id) > 1.6f && ix.RoadGap(new Vector2(p.x + r.x * (hw + wallOff), p.z + r.z * (hw + wallOff))) > .45f; int style = quiet ? (hb / 7 % 4) switch { 0 => 1, 1 => 6, 2 => 4, _ => 8 } : (int)(hb / 7 % 9);
                 if (wall && wallWas && i > 0 && Clear(wp + wr * (wallOff - walk), p + r * (hw + wallOff), run < 6 || run > (n - 3) * step ? 1.25f : .4f)) Wall(e, s, step, r, wp + wr * (wallOff - walk), p + r * (hw + wallOff), style, style != styleWas, tone + (uint)block, side);
                 if (wall && run > nextBack) { nextBack = run + rng.Range(3.5f, 9); var q = p + r * (hw + wallOff + rng.Range(1.6f, 6)); if (Free(q, 1.2f, 1.2f, id, .8f)) { if (rng.Next() < .62f) Tree(q, rng.Range(.8f, 1.35f)); else d.Put(Prop.Shrub, q, rng.Range(0, 360), rng.Range(1.2f, 2.2f)); } }
                 if (wall && rng.Next() < .5f) d.Put(rng.Next() < .7f ? Prop.Weed : Prop.Shrub, p + r * (hw + wallOff - .28f) + dir * rng.Range(-1, 1), rng.Range(0, 360), rng.Range(.5f, 1.1f));
@@ -275,7 +276,7 @@ namespace HR.World
                 }
                 if (between) nextJunk = run + 2; if (between && open) { if (run > nextTree) { var q = p + r * (hw + strip * .55f); if (strip > 2 && Free(q, 1.3f, .55f, id, .5f)) { nextTree = run + rng.Range(5.5f, 9); Tree(q, rng.Range(.7f, 1.05f)); } else nextTree = run + 2; } }
                 else if (run > nextTree) { var q = p + r * (hw + (major ? walk + .3f : 1.1f) + rng.Next() * .8f); if (Free(q, 1.3f, .8f, id, .5f)) { nextTree = run + rng.Range(major ? 8 : 12, major ? 19 : 34); Tree(q, rng.Range(major ? .95f : .65f, major ? 1.4f : 1.1f)); } else nextTree = run + 3; }
-                if (run > nextJunk)
+                if (quiet && nextTree > run + 12) nextTree = run + 12; if (run > nextJunk && !quiet)
                 {
                     nextJunk = run + rng.Range(major ? 1.6f : 4, major ? 5 : 11); float off = hw + walk + rng.Range(.35f, 1.1f); var q = p + r * off; if (!Free(q, .55f, .3f, id)) continue; float roll = rng.Next(), yaw = Yaw(dir);
                     if (roll < .30f)

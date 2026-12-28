@@ -7,6 +7,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: alloy
+    second: {fileID: 2100000, guid: f7e3f2155aa6f6f4ebd6d1080e0edd86, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: black
     second: {fileID: 2100000, guid: dd0174e84dadb75408b25ec0963e4d73, type: 2}
   - first:
@@ -14,6 +19,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: chrome
     second: {fileID: 2100000, guid: dfa73500b022d1a45b92bb46a334629e, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: gap
+    second: {fileID: 2100000, guid: ca7b93d4a8bcc6a4aa9e10728b7a87c7, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
@@ -34,6 +44,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: plate
     second: {fileID: 2100000, guid: c61dd27983da9ad4888f365f3cb5b56b, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: rubber
+    second: {fileID: 2100000, guid: 195623a2be1b1b44189baa0a38094bb3, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
@@ -146,6 +161,6 @@ ModelImporter:
   importBlendShapeDeformPercent: 1
   remapMaterialsIfMaterialImportModeIsNone: 0
   additionalBone: 0
-  userData: hr4 1105916
+  userData: hr4 1077676
   assetBundleName: 
   assetBundleVariant: 

@@ -103,6 +103,29 @@ const gap = (i, j) => Math.hypot(nodes[i].x - nodes[j].x, nodes[i].z - nodes[j].
   console.log('road network', joined);
 }
 
+// ---------- room for the divider ----------
+// The two halves of a main road are drawn close together in the map, often closer than two carriageways are wide. They move apart until a divider fits between them.
+// Stretches that have no divider in reality stay as they are.
+const UNDIVIDED = [{ name: 'Karimnagar highway, north Alwal', x: 4767, z: 2051, r: 1100 }];
+// Places without shops along the road: college grounds and long compound walls.
+const QUIET = [{ name: 'Loyola Academy', x: 843, z: 395, r: 175 }, { name: 'Compound walls, north Alwal', x: 4767, z: 2051, r: 230 }];
+const within = (list, x, z) => list.some((q) => Math.hypot(q.x - x, q.z - z) < q.r);
+{
+  const half = (e) => e.oneway && e.speed >= 45 && !e.bridge, C = 40, cells = new Map(), DIV = 0.9;
+  edges.forEach((e, i) => { if (e.speed < 25) return; for (let k = 1; k < e._p.length; k++) { const [a, b] = [e._p[k - 1], e._p[k]], n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 20) || 1, seen = new Set(); for (let q = 0; q <= n; q++) { const c = Math.floor((a[0] + ((b[0] - a[0]) * q) / n) / C) + ',' + Math.floor((a[1] + ((b[1] - a[1]) * q) / n) / C); if (!seen.has(c)) { seen.add(c); if (!cells.has(c)) cells.set(c, []); cells.get(c).push([i, a, b]); } } } });
+  // nearest road on one side: sign 1 right, -1 left
+  const beside = (p, d, self, sign, ok) => { let best = null; const cx = Math.floor(p[0] / C), cz = Math.floor(p[1] / C); for (let x = -1; x <= 1; x++) for (let z = -1; z <= 1; z++) for (const [i, a, b] of cells.get(cx + x + ',' + (cz + z)) || []) { if (i === self) continue; const e = edges[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1e-9, v = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], along = v[0] * d[0] + v[1] * d[1]; if (!ok(e, along)) continue; const t = (p[0] - a[0]) * v[0] + (p[1] - a[1]) * v[1]; if (t < -1 || t > l + 1) continue; const q = [a[0] + v[0] * t - p[0], a[1] + v[1] * t - p[1]], off = (q[0] * d[1] - q[1] * d[0]) * sign; if (off > 0.3 && off < 26 && (!best || off < best.off)) best = { off, e }; } return best; };
+  const plans = [], at = nodes.map(() => []); let moved = 0, most = 0, short = 0;
+  edges.forEach((e, i) => { if (!half(e)) return; const P = [e._p[0]]; for (let k = 1; k < e._p.length; k++) { const [a, b] = [e._p[k - 1], e._p[k]], n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 14) || 1; for (let q = 1; q <= n; q++) P.push([a[0] + ((b[0] - a[0]) * q) / n, a[1] + ((b[1] - a[1]) * q) / n]); }
+    const D = P.map((_, k) => { const a = P[Math.max(0, k - 1)], b = P[Math.min(P.length - 1, k + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1e-9; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; });
+    let push = P.map((p, k) => { if (within(UNDIVIDED, ...p)) return 0; const o = beside(p, D[k], i, 1, (q, al) => half(q) && al < -0.85); if (!o) return null; const lack = (e.width + o.e.width) / 2 + DIV - o.off; if (lack <= 0) return 0; const l = beside(p, D[k], i, -1, (q, al) => Math.abs(al) > 0.85), room = l ? Math.max(0, l.off - (e.width + l.e.width) / 2 - 0.9) : 9, u = Math.max(0, Math.min(1, (o.off - 2) / 4)); return Math.min(lack / 2, 2.6, room) * u * u * (3 - 2 * u); });
+    push = push.map((v, k) => v ?? push.slice(0, k).reverse().find((q) => q != null) ?? push.find((q) => q != null) ?? 0); for (let n = 0; n < 3; n++) push = push.map((v, k) => (push[Math.max(0, k - 1)] + v * 2 + push[Math.min(push.length - 1, k + 1)]) / 4);
+    if (Math.max(...push) < 0.05) { at[e.a].push([0, 0]); at[e.b].push([0, 0]); return; } const V = push.map((v, k) => [-D[k][1] * v, D[k][0] * v]); at[e.a].push(V[0]); at[e.b].push(V.at(-1)); plans.push({ e, P, V }); });
+  const go = at.map((l) => (l.length ? [l.reduce((s, v) => s + v[0], 0) / l.length, l.reduce((s, v) => s + v[1], 0) / l.length] : [0, 0]));
+  for (const { e, P, V } of plans) { const A = go[e.a], B = go[e.b], n = P.length - 1; e._p = P.map((p, k) => { const wa = Math.max(0, 1 - k / 4), wb = Math.max(0, 1 - (n - k) / 4); const v = [0, 1].map((c) => V[k][c] + (A[c] - V[0][c]) * wa * (n > 0 ? 1 : 0) + (B[c] - V[n][c]) * wb); most = Math.max(most, Math.hypot(...v)); return [p[0] + v[0], p[1] + v[1]]; }); e._p[0] = [nodes[e.a].x + A[0], nodes[e.a].z + A[1]]; e._p[n] = [nodes[e.b].x + B[0], nodes[e.b].z + B[1]]; e._moved = true; moved += e.length; }
+  for (const e of edges) { if (!e._moved) { const A = go[e.a], B = go[e.b]; if (!A[0] && !A[1] && !B[0] && !B[1]) continue; e._p = e._p.map((p) => [...p]); const n = e._p.length - 1; e._p[0] = [e._p[0][0] + A[0], e._p[0][1] + A[1]]; e._p[n] = [e._p[n][0] + B[0], e._p[n][1] + B[1]]; short++; } delete e._moved; e.pts = e._p.flat().map(r2); e.length = r1(e._p.slice(1).reduce((s, v, j) => s + Math.hypot(v[0] - e._p[j][0], v[1] - e._p[j][1]), 0)); }
+  nodes.forEach((n, i) => { n.x = r2(n.x + go[i][0]); n.z = r2(n.z + go[i][1]); }); console.log('halves moved apart', { km: r1(moved / 1000), most: r1(most), sideRoadsFollowed: short });
+}
 // ---------- spatial index of road segments ----------
 const CELL = 32, grid = new Map();
 const cell = (x, z) => Math.floor(x / CELL) + ',' + Math.floor(z / CELL);
@@ -222,9 +245,9 @@ function describe({ id, tags, p }) {
   }
   const kindTag = tags.building;
   const kind = /industrial|warehouse|hangar|factory/.test(kindTag) ? 'industrial' : /temple|mosque|church|shrine|religious/.test(kindTag) || tags.amenity === 'place_of_worship' ? 'worship'
-    : tags.shop || /commercial|retail|office|hotel|mall/.test(kindTag) || (main && A > 40) ? 'commercial' : A > 700 && levels > 3 ? 'apartment' : 'house';
+    : tags.shop || /commercial|retail|office|hotel|mall/.test(kindTag) || (main && A > 40) ? 'commercial' : A > 700 && levels > 3 ? 'apartment' : 'house', quiet = within(QUIET, p[0][0], p[0][1]) && kind === 'commercial' && !tags.shop;
   const cx = p.reduce((s, q) => s + q[0], 0) / p.length, cz = p.reduce((s, q) => s + q[1], 0) / p.length;
-  buildings.push({ id: String(id), kind, name: tags.name || '', levels, height: r1(ht > 0 ? ht : levels * 3.15 + 0.4), estimated: est, front, frontDist: r1(Math.min(frontDist, 999)), main, area: r1(A), x: r1(cx), z: r1(cz), pts: p.flat().map(r2) });
+  buildings.push({ id: String(id), kind: quiet ? (A > 420 ? 'campus' : 'house') : kind, name: tags.name || '', levels, height: r1(ht > 0 ? ht : levels * 3.15 + 0.4), estimated: est, front, frontDist: r1(Math.min(frontDist, 999)), main: main && !quiet, area: r1(A), x: r1(cx), z: r1(cz), pts: p.flat().map(r2) });
 }
 for (const e of els.values()) {
   if (!e.tags?.building || e.tags.building === 'no') continue;
@@ -297,5 +320,5 @@ const tiles = new Map();
 for (const b of buildings) { const k = Math.floor(b.x / TILE) + '_' + Math.floor(b.z / TILE); if (!tiles.has(k)) tiles.set(k, []); tiles.get(k).push(b); }
 for (const [k, list] of tiles) fs.writeFileSync(path.join(OUT, 'tiles', k + '.json'), JSON.stringify({ buildings: list }));
 edges.forEach((e) => delete e._p);
-fs.writeFileSync(path.join(OUT, 'world.json'), JSON.stringify({ attribution: '© OpenStreetMap contributors, ODbL 1.0', originLat: ORIGIN.lat, originLon: ORIGIN.lon, tileSize: TILE, tiles: [...tiles.keys()], nodes, edges, areas, points, places, rails }));
+fs.writeFileSync(path.join(OUT, 'world.json'), JSON.stringify({ attribution: '© OpenStreetMap contributors, ODbL 1.0', originLat: ORIGIN.lat, originLon: ORIGIN.lon, tileSize: TILE, tiles: [...tiles.keys()], nodes, edges, areas, points, places, rails, quiet: QUIET }));
 console.log({ nodes: nodes.length, edges: edges.length, buildings: buildings.length, estimatedHeights: buildings.filter((b) => b.estimated).length, tiles: tiles.size, areas: areas.length, points: points.length, places: places.length, boards: places.filter((p) => p.name).length, rails: rails.length });

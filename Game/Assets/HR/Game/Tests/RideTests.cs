@@ -56,6 +56,14 @@ namespace HR.Game.Tests
         }
 
         [Test]
+        public void NarrowLaneTakesOneAtATime()
+        {
+            Assert.IsFalse(Traffic.FitsPast(3.8f,.65f,.65f));
+            Assert.IsTrue(Traffic.FitsPast(6,.9f,.9f));
+            Assert.IsFalse(Traffic.FitsPast(6,1.3f,1.3f));
+        }
+
+        [Test]
         public void OnlyTurnBackOnWideTwoWayRoads()
         {
             var road = new RoadEdge { width=6, length=50 };

@@ -1,6 +1,6 @@
 """Two-wheelers from CC-BY models: the player's commuter bike in full detail and lighter traffic versions."""
 from licensed import *
-import licensed
+import licensed, lib; wheel_model = lib.wheel
 
 def _group(root, name, faces, pivot, parent=None):
     o = split(root, faces, name); return node(name, [o], pivot, parent or root)
@@ -131,11 +131,31 @@ def comps(ob):
     np.minimum.at(lo, fk, v[lv]); np.maximum.at(hi, fk, v[lv]); return lo[k], hi[k]
 def in_wheel(ob, c, r, w=.13):
     lo, hi = comps(ob); far = np.maximum(np.abs(lo[:, 1:] - np.array(c)[1:]), np.abs(hi[:, 1:] - np.array(c)[1:])).max(1); return (far < r * 1.03) & (np.maximum(np.abs(lo[:, 0]), np.abs(hi[:, 0])) < w)
-def assemble(name, ob, front, back, r, budget, steer=None, wheel=in_wheel, plate=None, ang=40, **anchors):
+def unturn(axle, at):
+    """The turn that puts a front wheel modelled mid-corner straight again, about its own steering axis."""
+    a = axle * np.sign(axle[0]); turn = math.atan2(math.hypot(a[1], a[2]) * np.sign(a[1]), a[0]); rake = math.atan2(a[2] * np.sign(a[1]), abs(a[1])); u = Vector((0, -math.sin(rake), math.cos(rake)))
+    def M(y): p = Vector((0, y, 0)); return Matrix.Translation(p) @ Matrix.Rotation(-turn, 4, u) @ Matrix.Translation(-p)
+    lo, hi = -3., 3.
+    for _ in range(50):
+        y = (lo + hi) / 2
+        if ((M(y) @ Vector(at)).x > 0) == ((M(hi) @ Vector(at)).x > 0): hi = y
+        else: lo = y
+    print('UNTURN', round(math.degrees(turn), 1), 'rake', round(math.degrees(rake), 1), 'at', round(y, 3), M(y) @ Vector(at)); return M(y)
+def assemble(name, ob, front, back, r, budget, steer=None, wheel=in_wheel, plate=None, ang=40, turned=False, **anchors):
     """ob stands on z = 0 facing +Y. steer: mask function(centres, material names) for the parts that turn with the bars."""
-    fw = split(ob, wheel(ob, front, r), 'fw'); rw = split(ob, wheel(ob, back, r), 'rw'); st = []
+    fw = split(ob, wheel(ob, front, r), 'fw'); rw = split(ob, wheel(ob, back, r * (1.1 if wheel is in_wheel else 1)), 'rw'); st = []; fixed = [None, None]; made = name == 'scooter'; square = None
+    if made: # a scan has no separate wheels, so round ones go over it
+        for o in (fw, rw): bpy.data.objects.remove(o)
+        fw = node('fw', [move(q, front) for q in flat(wheel_model(.25, .095, 'alloy', spokes=5))]); rw = node('rw', [move(q, back) for q in flat(wheel_model(.253, .105, 'steel'))])
+    else:
+        front, fixed[0], axle = true_wheel(fw, front, not turned); back, fixed[1], _ = true_wheel(rw, back)
+        if turned: square = unturn(axle, front)
     if steer: c = centres(ob); st = [thin_each(split(ob, steer(c, np.array([m.name for m in ob.data.materials])[mats_of(ob)], *comps(ob)), 'st'), budget[1])]
-    body = [thin_each(ob, budget[0])]
+    if fixed[0]: (st if st else (extra := [])).append(fixed[0])
+    if square is not None:
+        for o in st + [fw]: o.data.transform(square)
+        front = square @ front
+    body = [thin_each(ob, budget[0])] + [o for o in (fixed[1], None if st else fixed[0]) if o]
     if plate: body.append(plate_uv(box('plate', (.2, .006, .1), plate, .002), plate))
     root = node(name, body); pv = (0, front[1] - .28, .95); s = node('Steer', st, pv, root) if st else empty('Steer', pv, root)
     for n, w, c, p in (('Wheel_F', fw, front, s or bpy.data.objects['Steer']), ("Wheel_R", rw, back, root)):
@@ -146,8 +166,8 @@ def assemble(name, ob, front, back, r, budget, steer=None, wheel=in_wheel, plate
 
 def make_motorcycle():
     """150 cc class commuter ("Pulsar 135 LS", e-restrepo1114)."""
-    ob, names = load('accbf204'); ob.data.transform(Matrix.Scale(2.0 / 9.49, 4)); z = verts(ob)[:, 2].min(); ob.data.transform(Matrix.Translation((0, 0, -z))); weld(ob, 1e-5)
-    rename(ob, names, {'aluminio': 'alloy', 'aluminio_negro': 'black', 'caucho': 'rubber', 'glass': 'lamp', 'luces_rojas': 'lamp_red', 'plastico_mate_negro': 'interior', 'plastico_verde': 'paint'}); F, R = (0, .704, .304), (0, -.627, .304)
+    ob, names = load('accbf204'); ob.data.transform(Matrix.Scale(2.0 / 9.49, 4)); z = verts(ob)[:, 2].min(); ob.data.transform(Matrix.Translation((0, 0, -z))); weld(ob, 1e-5); ob.data.transform(Matrix.Translation((0, .705, .304)) @ Matrix.Rotation(math.atan2(.0605, 1.333), 4, 'X') @ Matrix.Translation((0, -.705, -.304))) # the source stands nose down
+    rename(ob, names, {'aluminio': 'alloy', 'aluminio_negro': 'black', 'caucho': 'rubber', 'glass': 'lamp', 'luces_rojas': 'lamp_red', 'plastico_mate_negro': 'interior', 'plastico_verde': 'paint'}); F, R = (0, .704, .304), (0, -.630, .304)
     c = centres(ob); i = mats_of(ob); amber = slot(ob, 'lamp_amber'); m = (i == ob.data.materials.find('lamp_red')) & (c[:, 1] > .3)
     for k in np.nonzero(m)[0]: ob.data.polygons[k].material_index = amber
     def steer(c, m, lo, hi): return ((c[:, 1] > .24 + (1.05 - c[:, 2]) * .42) & (c[:, 2] < 1.5) & ~((m == 'paint') & (c[:, 2] > .62) & (c[:, 2] < .95) & (c[:, 1] < .42))) | ((c[:, 2] > .99) & (c[:, 1] > .22))
@@ -206,4 +226,4 @@ def make_scooter_b():
     rename(ob, names, {'chrome': 'chrome', 'GRIS_TEST': 'alloy', 'material': 'paint', 'material_5': 'steel', 'Material_57': 'black', 'Material_59': 'rubber', 'Material_71': 'rubber', 'Material_72': 'lamp', 'Material_84': 'plate', 'Material_85': 'lamp_red', 'Material_86': 'gauge'}); weld(ob, 2e-5); v = verts(ob); i = mats_of(ob); c = centres(ob); t = c[i == ob.data.materials.find('rubber')]
     F, R = [(float((q[:, 0].min() + q[:, 0].max()) / 2), float((q[:, 1].min() + q[:, 1].max()) / 2), float((q[:, 2].min() + q[:, 2].max()) / 2)) for q in (t[t[:, 1] > 0], t[t[:, 1] < 0])]; print('VESPA', np.round(v.min(0), 2), np.round(v.max(0), 2), F, R); y0 = float(c[i == ob.data.materials.find('lamp_red')][:, 1].min()); r = F[2] + .01
     def wheel(ob, c, r): return in_wheel(ob, c, r, .20)
-    return assemble('scooter_b', ob, F, R, r, (24000, 9000, 6000), lambda c, m, lo, hi: (lo[:, 2] > .87) & (c[:, 1] > .1) | (lo[:, 1] > .42), wheel, plate=(0, y0 + .012, .475), eye=(0, -.25, 1.42), seat=(0, -.26, .80), rear=(0, -.56, .81), grip=(.30, .33, 1.0), peg=(.13, .10, .30), head=(0, .45, .98), tail=(0, -.80, .55))
+    return assemble('scooter_b', ob, F, R, r, (24000, 9000, 6000), lambda c, m, lo, hi: (lo[:, 2] > .87) & (c[:, 1] > .1) | (lo[:, 1] > .42), wheel, turned=True, plate=(0, y0 + .012, .475), eye=(0, -.25, 1.42), seat=(0, -.26, .80), rear=(0, -.56, .81), grip=(.30, .33, 1.0), peg=(.13, .10, .30), head=(0, .45, .98), tail=(0, -.80, .55))

@@ -22,6 +22,8 @@ namespace HR.Core
 
     /// A named public place. cell is its board in names_0..3.jpg, -1 when it has none.
     [Serializable] public class Place { public string name, te, sort, faith, brand; public float x, z; public int cell; }
+    /// A stretch of road without shops, such as college grounds.
+    [Serializable] public class Spot { public string name; public float x, z, r; public bool Has(Vector3 p) => (p.x - x) * (p.x - x) + (p.z - z) * (p.z - z) < r * r; }
     [Serializable] public class Rail { public int layer; public bool bridge, wired; public float[] pts; }
 
     [Serializable] public class Building
@@ -34,7 +36,7 @@ namespace HR.Core
     [Serializable] public class WorldData
     {
         public string attribution; public double originLat, originLon; public float tileSize; public string[] tiles;
-        public RoadNode[] nodes; public RoadEdge[] edges; public Area[] areas; public MapPoint[] points; public Place[] places = new Place[0]; public Rail[] rails = new Rail[0];
+        public RoadNode[] nodes; public RoadEdge[] edges; public Area[] areas; public MapPoint[] points; public Place[] places = new Place[0]; public Rail[] rails = new Rail[0]; public Spot[] quiet = new Spot[0];
 
         static string Root => Path.Combine(Application.streamingAssetsPath, "World");
 

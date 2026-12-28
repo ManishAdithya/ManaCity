@@ -61,8 +61,12 @@ namespace HR.World
         Vector3 Focus => held ?? (Hub.Player ? Hub.Player.position : Hub.StartPosition);
         (int, int) At(Vector3 p) => (Mathf.FloorToInt(p.x / S), Mathf.FloorToInt(p.z / S));
         /// Asked by every moving thing in every step, so the answer is kept until the rider changes tile or a tile comes or goes.
-        bool Ready() { var (cx, cz) = At(Focus); if (cx == readyX && cz == readyZ && readyFor == changes) return ready; readyX = cx; readyZ = cz; readyFor = changes; for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) { long k = Id(cx + i, cz + j); if (known.Contains(k) && !live.ContainsKey(k)) return ready = false; } return ready = true; }
+        bool Ready() { var (cx, cz) = At(Focus); if (cx == readyX && cz == readyZ && readyFor == changes) return ready; readyX = cx; readyZ = cz; readyFor = changes; for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) { long k = Id(cx + i, cz + j); if (known.Contains(k) && !live.ContainsKey(k)) { filling = true; return ready = false; } } if (filling && !Full(cx, cz)) return ready = false; filling = false; return ready = true; }
         int readyX, readyZ, readyFor = -1, changes; bool ready;
+        /// After a start or a jump the whole view is loaded before the ride goes on, so nothing is still being built while riding.
+        volatile bool filling = true;
+        bool Near(int i, int j) => i * i + j * j <= (radius + .5f) * (radius + .5f);
+        bool Full(int cx, int cz) { for (int i = -radius; i <= radius; i++) for (int j = -radius; j <= radius; j++) { long k = Id(cx + i, cz + j); if (Near(i, j) && known.Contains(k) && !live.ContainsKey(k)) return false; } return true; }
 
         void Update()
         {
@@ -70,16 +74,16 @@ namespace HR.World
         }
         void Stream()
         {
-            var f = Focus; var (cx, cz) = At(f);
-            for (int ring = 0; ring <= radius && pending.Count < 5; ring++) for (int i = -ring; i <= ring; i++) for (int j = -ring; j <= ring; j++)
+            var f = Focus; var (cx, cz) = At(f); bool riding = Ready(); int most = riding ? 5 : 9;
+            for (int ring = 0; ring <= radius && pending.Count < most; ring++) for (int i = -ring; i <= ring; i++) for (int j = -ring; j <= ring; j++)
                     {
-                        if (Mathf.Max(Mathf.Abs(i), Mathf.Abs(j)) != ring || i * i + j * j > (radius + .5f) * (radius + .5f) || pending.Count >= 5) continue; int x = cx + i, z = cz + j; long k = Id(x, z);
+                        if (Mathf.Max(Mathf.Abs(i), Mathf.Abs(j)) != ring || !Near(i, j) || pending.Count >= most) continue; int x = cx + i, z = cz + j; long k = Id(x, z);
                         if (!known.Contains(k) || live.ContainsKey(k) || !pending.Add(k)) continue;
-                        Interlocked.Increment(ref working); Task.Run(() => { gate.Wait(); try { if (!closing) done.Enqueue((x, z, TileBuilder.Build(index, x, z), null)); } catch (Exception e) { done.Enqueue((x, z, null, e)); } finally { gate.Release(); Interlocked.Decrement(ref working); } });
+                        Interlocked.Increment(ref working); Task.Run(() => { bool queue = !filling; if (queue) gate.Wait(); try { if (!closing) done.Enqueue((x, z, TileBuilder.Build(index, x, z), null)); } catch (Exception e) { done.Enqueue((x, z, null, e)); } finally { if (queue) gate.Release(); Interlocked.Decrement(ref working); } });
                     }
             if (countProps) { int gc = GC.CollectionCount(0); if (Time.unscaledDeltaTime > .021f && Time.timeSinceLevelLoad > 3) Debug.Log($"HR SPIKE {Time.unscaledDeltaTime * 1000:0.0} ms at {Time.timeSinceLevelLoad:0.0}s gc {gc - gcWas} streaming {spent * 1000:0.0} ms {step} drops {dropped}"); gcWas = gc; spent = 0; step = ""; dropped = 0; }
             // while riding, spend at most about 2 ms a frame on new tiles
-            double limit = Ready() ? .002 : .05, t0 = Time.realtimeSinceStartupAsDouble;
+            double limit = riding ? .002 : .05, t0 = Time.realtimeSinceStartupAsDouble;
             do
             {
                 if (raising == null) { if (!done.TryDequeue(out var r)) break; long k = Id(r.x, r.z); if (r.e != null) { Debug.LogException(r.e); known.Remove(k); pending.Remove(k); changes++; continue; } raising = Raise(r.d, r.x, r.z); }

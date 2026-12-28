@@ -92,6 +92,7 @@ namespace HR.World
 
         bool Vacant(RoadEdge e, Vector2[] q, Vector2 c)
         {
+            foreach (var z in w.quiet) if (z.Has(new Vector3(c.x, 0, c.y))) return false;
             int cx = C(c.x), cz = C(c.y);
             for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) if (segs.TryGetValue(Key(cx + i, cz + j), out var l)) foreach (var (o, k) in l)
                     {   // at corners the road that comes first in the map owns the plot

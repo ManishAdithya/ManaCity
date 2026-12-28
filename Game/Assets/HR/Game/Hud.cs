@@ -300,7 +300,7 @@ namespace HR.Game
             int kph = Mathf.Clamp(Mathf.RoundToInt(Mathf.Abs(Hub.PlayerSpeed)*3.6f),0,100);
             if (kph!=lastSpeed) speed.text = speeds[lastSpeed=kph];
             race.gameObject.SetActive(ride.rush);
-            alert.text = ride.wrong ? "WRONG SIDE" : "";
+            alert.text = !Hub.WorldReady() ? "LOADING THE CITY" : ride.wrong ? "WRONG SIDE" : "";
             if (!ride.rush) return;
             goal.text = $"{ride.targetName}\n{ride.distance:0} M";
             int time = Mathf.CeilToInt(ride.remaining);

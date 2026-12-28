@@ -166,6 +166,18 @@ def wheels_of(ob, r_hint=None):
         for s in (-1, 1): side = half[half[:, 0] * s > 0]; out.append((('F' if fy > 0 else 'R') + ('L' if s < 0 else 'R'), Vector(((side[:, 0].min() + side[:, 0].max()) / 2, cy, cz)), r, np.ptp(side[:, 0]) / 2))
     return out
 
+def true_wheel(o, at, straight=True):
+    """Makes a wheel spin true: finds the tyre, returns its real centre, squares the axle up with X and hands back whatever is not part of the wheel (brakes, mudflaps, chain)."""
+    bm = bmesh.new(); bm.from_mesh(o.data); bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS'); bm.to_mesh(o.data); bm.free(); l = loose(o); _, k = np.unique(l, return_inverse=True); k = k.ravel(); c = centres(o).astype('d')
+    ar = np.empty(len(c), 'f'); o.data.polygons.foreach_get('area', ar); big = [np.ptp(c[k == i][:, 1:], 0).min() for i in range(k.max() + 1)]; tyre = k == int(np.argmax(big)); q, w = c[tyre], ar[tyre] / ar[tyre].sum() # a tyre is a body of revolution: its middle is its centre and its odd axis out is the axle
+    at = (q * w[:, None]).sum(0); C = ((q - at) * w[:, None]).T @ (q - at); e, V_ = np.linalg.eigh(C); j = int(np.argmax(np.abs(V_[0]))); axle = V_[:, j] * np.sign(V_[0, j]); lean = math.degrees(math.acos(min(1, axle[0]))); R = float(np.quantile(np.linalg.norm((q - at) - np.outer((q - at) @ axle, axle), axis=1), .99)); others = np.delete(e, j); full = round(100 * others.min() / others.max())
+    if full < 97: lean = 0; axle = np.array((1., 0, 0)); used = np.unique([v for i in np.nonzero(tyre)[0] for v in o.data.polygons[int(i)].vertices]); p = verts(o)[used]; at = (p.min(0) + p.max(0)) / 2.; R = float(np.ptp(p[:, 2]) / 2) # patchy tyre: go by its outline
+    if straight and lean > .3: M = Matrix.Translation(Vector(at)) @ Vector(axle).rotation_difference(Vector((1, 0, 0))).to_matrix().to_4x4() @ Matrix.Translation(-Vector(at)); o.data.transform(M)
+    l = loose(o); c = centres(o); u, k = np.unique(l, return_inverse=True); k = k.ravel(); lo, hi = np.full((len(u), 3), 9e9), np.full((len(u), 3), -9e9); np.minimum.at(lo, k, c); np.maximum.at(hi, k, c); n = np.bincount(k); m = (lo + hi) / 2 - at; d = np.hypot(m[:, 1], m[:, 2]); keep = d < R * .1
+    for i in np.nonzero(~keep)[0]: # bolts and spokes come in rings
+        g = (np.abs(n - n[i]) <= max(2, n[i] * .12)) & (np.abs(d - d[i]) < R * .06) & (np.abs(m[:, 0] - m[i, 0]) < .03); keep[i] = g.sum() > 2 and np.hypot(*(m[g][:, 1:] / d[g][:, None]).mean(0)) < .3
+    off = split(o, ~keep[k], 'fixed') if not keep.all() else None; print(f'WHEEL {o.name} r {R:.3f} centre', np.round(at, 3), f'lean {lean:.1f} round {full}% fixed parts {int((~keep).sum())}'); return Vector(at), off, axle
+
 def outward(ob):
     """Consistent winding, every shell facing away from the middle of the car."""
     bm = bmesh.new(); bm.from_mesh(ob.data); bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:]); bm.to_mesh(ob.data); bm.free(); l = loose(ob); c = centres(ob); n = np.empty(len(c) * 3, 'f'); ob.data.polygons.foreach_get('normal', n); n = n.reshape(-1, 3); a = np.empty(len(c), 'f'); ob.data.polygons.foreach_get('area', a); L = max(abs(c[:, 1]))
@@ -174,19 +186,24 @@ def outward(ob):
 def car(k):
     g = V[k]; ob, names = load(g['glb'], tyres=g.get('tyres', ())); g['m']['TYRE'] = 'rubber'; body = set(range(len(names))) if g.get('whole') else {i for i, n in enumerate(names) if g['m'].get(n) in ('paint', 'school_yellow')}; upright(ob, g['long'], g['flip'], body); rename(ob, names, g['m']); weld(ob)
     if len(ob.data.polygons) > 400000: ob = thin_each(ob, 300000)
-    unbadge(ob)
     if g.get('turn'): outward(ob)
-    w = wheels_of(ob); z0 = min(c.z - r for _, c, r, _ in w); ob.data.transform(Matrix.Translation((0, 0, -z0))); w = [(n, c - Vector((0, 0, z0)), r, h) for n, c, r, h in w]; c = centres(ob); idx = mats_of(ob); paint = [ob.data.materials.find(x) for x in ('paint', 'school_yellow', 'glass', 'tint', 'interior', 'gap')]; masks = {}
+    for _ in range(3): # square the body up with its own axles
+        q = {n: p for n, p, _, _ in wheels_of(ob)}; yaw = math.atan2((q['FL'].x + q['FR'].x - q['RL'].x - q['RR'].x) / 2, q['FL'].y - q['RL'].y); print('NOTE yaw', round(math.degrees(yaw), 2)); ob.data.transform(Matrix.Rotation(yaw, 4, 'Z'))
+    w = wheels_of(ob); z0 = min(c.z - r for _, c, r, _ in w); x0 = sum(c.x for _, c, _, _ in w) / 4; mid = Vector((x0, 0, z0)); print('NOTE off centre', round(x0, 3)); ob.data.transform(Matrix.Translation(-mid)); unbadge(ob); w = [(n, c - mid, r, h) for n, c, r, h in w]; c = centres(ob); idx = mats_of(ob); paint = [ob.data.materials.find(x) for x in ('paint', 'school_yellow', 'glass', 'tint', 'interior', 'gap')]; masks = {}
     for n, p, r, h in w: masks[n] = (np.abs(c[:, 0] - p.x) < h + .03) & (np.hypot(c[:, 1] - p.y, c[:, 2] - p.z) < r * 1.03) & ~np.isin(idx, paint)
     allw = np.any(list(masks.values()), 0); parts = {}
     order = np.arange(len(c)); taken = np.zeros(len(c), bool)
     grp = np.full(len(c), -1); pending = []
     for i, n in enumerate(masks): grp[masks[n]] = i
     wh = split(ob, grp >= 0, 'wheels'); g2 = grp[grp >= 0]; pieces = []
-    for i, n in enumerate(list(masks)): m = g2 == i; pieces.append((n, split(wh, m, 'w' + n))); g2 = g2[~m]
-    bpy.data.objects.remove(wh); ob = thin_each(ob, g['tris']); fix = g.get('fix')
+    for i, n in enumerate(masks): m = g2 == i; pieces.append((n, split(wh, m, 'w' + n))); g2 = g2[~m]
+    bpy.data.objects.remove(wh); fast = []
+    for i, ((n, p, r, h), (_, o)) in enumerate(zip(w, pieces)):
+        q, off, _ = true_wheel(o, p) if n[0] == 'R' else (p, None, 0); w[i] = (n, q, r, h)
+        if off: fast.append(off)
+    ob = thin_each(ob, g['tris']); fix = g.get('fix')
     if fix: fix(ob)
-    root = node(k, [ob] + (g['extra']() if 'extra' in g else []) + plates(ob, ((1, g.get('pf', .45)), (-1, g.get('pr', .75))))); shade(root, g.get('ang', 32))
+    root = node(k, [ob] + fast + (g['extra']() if 'extra' in g else []) + plates(ob, ((1, g.get('pf', .45)), (-1, g.get('pr', .75))))); shade(root, g.get('ang', 32))
     side = {n[1]: (o, p) for (n, p, r, h), (_, o) in zip(w, pieces) if n[0] == 'R'} # straight rear wheels stand in for steered front ones
     side = {s_: (thin_each(o, 3200), p) for s_, (o, p) in side.items()}
     for (n, p, r, h), (_, o) in zip(w, pieces):
