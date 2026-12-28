@@ -62,6 +62,7 @@ namespace HR.Game
             Array.Sort(ms); double tail = 0; int one = Mathf.CeilToInt(n*.01f); for (int k=n-one; k<n; k++) tail += ms[k];
             street.Sort();
             Debug.Log($"HR STREET frames {n} p99 {street[(int)(n*.99f)]:F3} ms vehicles {vehicles/(double)n:F1} within60 {nearby/(double)n:F1}");
+            Debug.Log($"HR WALKERS allocated {Walkers.Main.allocated} bytes");
             var systems = new StringBuilder(); foreach (var q in sums) systems.Append(string.Format(i,"{0}\"{1}\": [{2:0.000}, {3:0.0}]",systems.Length>0 ? ", " : "",q.Key,q.Value.total/n,q.Value.worst));
             string json = string.Format(i,"{{ \"frames\": {0}, \"fps\": {1:0.0}, \"low1\": {2:0.0}, \"p50\": {3:0.0}, \"p95\": {4:0.0}, \"p99\": {5:0.0}, \"worst\": {6:0.0}, \"late\": {7:0.00}, \"over25\": {8}, \"over33\": {9}, \"cpu\": {10:0.00}, \"render\": {11:0.00}, \"gpu\": {12:0.00}, \"allocKB\": {13:0.0}, \"collections\": {14}, \"draws\": {15:0}, \"ktris\": {16:0}, \"scale\": {18:0.00}, \"systems\": {{ {17} }} }}",
                 n,1000*n/Sum(k=>rows[k].ms),1000*one/tail,ms[n/2],ms[(int)(n*.95f)],ms[(int)(n*.99f)],ms[n-1],100f*late/n,slow,bad,Sum(k=>rows[k].cpu)/n,Sum(k=>rows[k].render)/n,Sum(k=>rows[k].gpu)/n,Sum(k=>rows[k].alloc)/n/1024,Sum(k=>rows[k].gc),Sum(k=>rows[k].draws)/n,Sum(k=>rows[k].tris)/n/1000,systems,ScalableBufferManager.widthScaleFactor);
