@@ -4,7 +4,9 @@ A first-person riding game on the real street map of North Hyderabad: Suchitra, 
 ![Riding north from Suchitra Circle](docs/screenshots/v1.1-highway.jpg)
 
 ## Play
-Run `Builds/V1.1/ManaCity6PM.exe` (Windows, DirectX 11). Choose a start, then **Free Roam** or **Rush Hour**: reach the destination before the clock runs out, without crashing, jumping a red light or riding on the wrong side.
+Download the game from [Releases](https://github.com/ManishAdithya/ManaCity/releases) and follow the [installation guide](docs/INSTALL.md). What changed in each version is in the [changelog](CHANGELOG.md).
+
+Run `ManaCity6PM.exe` (Windows, DirectX 11). Choose a start, then **Free Roam** or **Rush Hour**: reach the destination before the clock runs out, without crashing, jumping a red light or riding on the wrong side.
 
 | Key | Action | Key | Action |
 |---|---|---|---|
@@ -88,5 +90,8 @@ RTX 3050 Laptop, 1920x1080, high quality, the same 38-second highway ride, runs 
 | Version 1.1 | 61.5, 59.6 | 47.6, 48.2 |
 
 The laptop's GPU reaches about 87 °C and slows down. Cooler runs of 1.1 gave 62 to 64 fps; a 110-second ride gave 55 fps, and 53 fps at the lowest. Other starts, 14 seconds each: Alwal 73, Kompally 76, Bowenpally 65, Quthbullapur 65 (standing still for part of it).
+
+## Releases
+`bash tools/release.sh all v1.1.0` packs a finished build into a ZIP, unpacks it in a folder outside the repository, compares every file, lets the game ride itself there, and creates a GitHub release **draft** from `docs/releases/v1.1.0.md`. It never publishes. For a new version: tag it, add one line to the script and write its notes.
 
 Licences and credits: [ATTRIBUTION.md](ATTRIBUTION.md). Plan: [ROADMAP.md](ROADMAP.md).
