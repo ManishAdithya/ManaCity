@@ -44,7 +44,7 @@ Shader "HR/Road"
                     float c = frac(across / lw); track = exp(-pow((abs(c - .5) - .24) * 9, 2)); a *= lerp(1, .87, track); rough *= lerp(1, .94, track); a *= lerp(1, .84, exp(-pow((c - .5) * 6, 2)) * smoothstep(.35, .7, mid)); // tyre polish, oil down the middle
                     float dash = band(frac(along / 9) * 9, 0, 3), k = round(across / lw), on = step(.5, k) * step(k, lanes - .5); float dk = across - k * lw;
                     float centre = (1 - i.uv1.y) * step(abs(k - lanes * .5), .1);
-                    line_ += on * (1 - centre) * dash * band(dk, -.06, .06) * i.col.r; line_ += on * centre * lerp(dash * band(dk, -.05, .05), band(abs(dk), .07, .17), i.col.r);
+                    line_ += on * (1 - centre) * dash * band(dk, -.06, .06) * i.col.r; line_ += on * centre * step(8.4, W + i.col.r * 99) * lerp(dash * band(dk, -.05, .05), band(abs(dk), .07, .17), i.col.r);
                     float side = band(fromEdge, .28, .40) * i.col.r; line_ += side; yellow = side * step(W * .5, across) * i.uv1.y;
                     float z0 = along, z1 = L - along;
                     for (int e = 0; e < 2; e++) { float z = e ? z1 : z0, has = e ? i.uv1.w : i.uv1.z; if (has > .5 && z < 8) { float keep = 1 - band(z, -1, 6.4); line_ *= keep; float near = e ? (i.uv1.y > .5 ? 1 : step(across, W * .5)) : (i.uv1.y > .5 ? 0 : step(W * .5, across)); line_ += band(z, 1.2, 4.2) * band(frac(across / 1.1) * 1.1, 0, .55) + band(z, 5.3, 5.75) * near; } }
