@@ -92,6 +92,16 @@ namespace HR.Game.Tests
         }
 
         [Test]
+        public void StoppedTruckCannotClaimAnOccupiedExitOnAShortLink()
+        {
+            Assert.IsFalse(Traffic.EntersJunction(-1.2f,0));
+            Assert.IsFalse(Traffic.EntersJunction(0,0));
+            Assert.IsFalse(Traffic.EntersJunction(.2f,.1f));
+            Assert.IsTrue(Traffic.EntersJunction(-1.2f,.01f));
+            Assert.IsTrue(Traffic.EntersJunction(.1f,.1f));
+        }
+
+        [Test]
         public void WaitingMergeGetsTheNextGapInArrivalOrder()
         {
             Assert.IsFalse(Traffic.MergeTurn(1,20,3,10,1));

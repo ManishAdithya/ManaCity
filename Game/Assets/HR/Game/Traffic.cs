@@ -668,6 +668,10 @@ namespace HR.Game
             => !aged && major!=otherMajor ? major : arrival!=otherArrival ? arrival<otherArrival : id<otherId;
 
         public static bool ExitSpace(float length,float rearDistance) => rearDistance>=length+1;
+        // On a short connector the front bumper can already overhang the next
+        // stop line at spawn or turn completion. Only forward motion claims it.
+        public static bool EntersJunction(float nose,float step) => step>0 && nose<=step;
+
         public static bool MergeSpace(float gap,float speed,float following)
             => gap>=1+Mathf.Max(0,following-speed)*1.5f;
 
@@ -1153,7 +1157,7 @@ namespace HR.Game
             }
             else
             {
-                if (!red && nose<=step && !Hub.Signalled(a.path.Exit,a.path.edge.index)) a.committed = true;
+                if (!red && EntersJunction(nose,step) && !Hub.Signalled(a.path.Exit,a.path.edge.index)) a.committed = true;
                 a.path.s += step;
                 a.backed = Mathf.Max(0,a.backed-step);
                 a.offset = offset;
