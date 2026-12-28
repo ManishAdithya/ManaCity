@@ -10,7 +10,7 @@ namespace HR.World
     sealed class CityIndex
     {
         const float Cell = 32;
-        public readonly WorldData w; public readonly Dictionary<string, List<int>> edgesByTile = new Dictionary<string, List<int>>(), nodesByTile = new Dictionary<string, List<int>>(), areasByTile = new Dictionary<string, List<int>>();
+        public readonly WorldData w; public readonly Dictionary<string, List<int>> edgesByTile = new Dictionary<string, List<int>>(), nodesByTile = new Dictionary<string, List<int>>(), areasByTile = new Dictionary<string, List<int>>(), railsByTile = new Dictionary<string, List<int>>();
         readonly Dictionary<long, List<(int e, int k)>> segs = new Dictionary<long, List<(int, int)>>();
         readonly Dictionary<string, string> paths = new Dictionary<string, string>();
         readonly ConcurrentDictionary<string, Building[]> cache = new ConcurrentDictionary<string, Building[]>();
@@ -20,7 +20,7 @@ namespace HR.World
 
         public CityIndex(WorldData world)
         {
-            w = world; boards = new System.Lazy<Dictionary<string, int>>(FindBoards); foreach (var t in w.tiles) paths[t] = WorldData.TilePath(t);
+            w = world; foreach (var t in w.tiles) paths[t] = WorldData.TilePath(t);
             foreach (var e in w.edges)
             {
                 RoadMath.Sample(e, e.length * .5f, out var mid, out _); Put(edgesByTile, TileAt(mid.x, mid.z), e.index);
@@ -30,6 +30,9 @@ namespace HR.World
                     for (int i = 0; i <= n; i++) { var p = Vector3.Lerp(a, b, n == 0 ? 0 : (float)i / n); long key = Key(C(p.x), C(p.z)); if (key == last) continue; last = key; if (!segs.TryGetValue(key, out var l)) segs[key] = l = new List<(int, int)>(); l.Add((e.index, k)); }
                 }
             }
+            // railways keep walls, trees and shops away just as roads do; they are filed under negative numbers
+            for (int i = 0; i < w.rails.Length; i++) { var q = w.rails[i].pts; for (int k = 2; k < q.Length; k += 2) { var a = new Vector2(q[k - 2], q[k - 1]); var b = new Vector2(q[k], q[k + 1]); int n = Mathf.CeilToInt(Vector2.Distance(a, b) / (Cell * .5f)); long last = long.MinValue; for (int m = 0; m <= n; m++) { var p = Vector2.Lerp(a, b, n == 0 ? 0 : (float)m / n); long key = Key(C(p.x), C(p.y)); if (key == last) continue; last = key; if (!segs.TryGetValue(key, out var l)) segs[key] = l = new List<(int, int)>(); l.Add((-1 - i, k)); if (m < n) Put(railsByTile, TileAt(p.x, p.y), i); } } }
+            foreach (var l in railsByTile.Values) { l.Sort(); for (int i = l.Count - 1; i > 0; i--) if (l[i] == l[i - 1]) l.RemoveAt(i); } Places();
             for (int i = 0; i < w.nodes.Length; i++) Put(nodesByTile, TileAt(w.nodes[i].x, w.nodes[i].z), i);
             foreach (var a in w.areas) { var q = new Vector2[a.pts.Length / 2]; Vector2 lo = Vector2.one * 1e9f, hi = -lo; for (int k = 0; k < q.Length; k++) { q[k] = new Vector2(a.pts[k * 2], a.pts[k * 2 + 1]); lo = Vector2.Min(lo, q[k]); hi = Vector2.Max(hi, q[k]); } closed.Add((q, Rect.MinMaxRect(lo.x, lo.y, hi.x, hi.y))); }
             for (int i = 0; i < w.areas.Length; i++) { var p = w.areas[i].pts; float x = 0, z = 0; for (int k = 0; k < p.Length; k += 2) { x += p[k]; z += p[k + 1]; } Put(areasByTile, TileAt(x * 2 / p.Length, z * 2 / p.Length), i); }
@@ -37,12 +40,12 @@ namespace HR.World
         static void Put(Dictionary<string, List<int>> d, string k, int v) { if (!d.TryGetValue(k, out var l)) d[k] = l = new List<int>(); l.Add(v); }
 
         /// Clear distance from p to the nearest carriageway edge (negative inside), ignoring one edge.
-        public float RoadGap(Vector2 p, int ignore = -1)
+        public float RoadGap(Vector2 p, int ignore = -1, bool rails = true)
         {
             float best = 99; int cx = C(p.x), cz = C(p.y);
             for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) if (segs.TryGetValue(Key(cx + i, cz + j), out var l)) foreach (var (e, k) in l)
                     {
-                        if (e == ignore) continue; var r = w.edges[e]; var a = r.line[k - 1]; var b = r.line[k];
+                        if (e == ignore && e >= 0) continue; if (e < 0) { if (!rails) continue; var q = w.rails[-1 - e].pts; best = Mathf.Min(best, Geo.SegDist(p, new Vector2(q[k - 2], q[k - 1]), new Vector2(q[k], q[k + 1])) - 2.4f); continue; } var r = w.edges[e]; var a = r.line[k - 1]; var b = r.line[k];
                         best = Mathf.Min(best, Geo.SegDist(p, new Vector2(a.x, a.z), new Vector2(b.x, b.z)) - r.width * .5f);
                     }
             return best;
@@ -81,7 +84,7 @@ namespace HR.World
             int cx = C(c.x), cz = C(c.y);
             for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) if (segs.TryGetValue(Key(cx + i, cz + j), out var l)) foreach (var (o, k) in l)
                     {   // at corners the road that comes first in the map owns the plot
-                        var g = w.edges[o]; if (o >= e.index || !g.Major || Continues(e, g)) continue; var a = g.line[k - 1]; var b = g.line[k]; if (Geo.SegDist(c, new Vector2(a.x, a.z), new Vector2(b.x, b.z)) < g.width * .5f + 18) return false;
+                        if (o < 0) continue; var g = w.edges[o]; if (o >= e.index || !g.Major || Continues(e, g)) continue; var a = g.line[k - 1]; var b = g.line[k]; if (Geo.SegDist(c, new Vector2(a.x, a.z), new Vector2(b.x, b.z)) < g.width * .5f + 18) return false;
                     }
             for (int i = 0; i <= 3; i++) for (int j = 0; j <= 3; j++)
                 {
@@ -106,22 +109,40 @@ namespace HR.World
             for (int i = 0; i < 2; i++) for (int j = 0; j < 2; j++) if ((i == 0 ? a.a : a.b) == (j == 0 ? b.a : b.b) && Vector3.Angle(RoadMath.DirectionFrom(a, i == 0), RoadMath.DirectionFrom(b, j == 0)) > 150) return true; return false;
         }
 
-        // public places whose names are lettered on the nearest building; the number is the cell in places.jpg
-        static readonly (string name, int cell)[] Known = { ("Cinepolis TNR", 2), ("Reliance Trends", 4), ("RUSSH", 5), ("Karachi Bakery", 6), ("Tirumala", 7), ("Irani Chai", 8), ("More", 9), ("Axis Bank", 10), ("HDFC", 11), ("Decathlon", 12), ("Pista House", 13) };
-        System.Lazy<Dictionary<string, int>> boards;
-        public int Board(string building) => boards.Value.TryGetValue(building, out int c) ? c : -1;
-        Dictionary<string, int> FindBoards()
+        // ---------------------------------------------------------------- named places
+
+        readonly Dictionary<long, List<int>> placeCells = new Dictionary<long, List<int>>(); readonly ConcurrentDictionary<int, string> owners = new ConcurrentDictionary<int, string>(); static readonly List<Place> None = new List<Place>();
+        static int P(float v) => Mathf.FloorToInt(v / 64);
+        void Places() { for (int i = 0; i < w.places.Length; i++) { var p = w.places[i]; long k = Key(P(p.x), P(p.z)); if (!placeCells.TryGetValue(k, out var l)) placeCells[k] = l = new List<int>(); l.Add(i); } }
+        /// Mapped places inside a rectangle.
+        public List<int> PlacesIn(float x0, float z0, float x1, float z1) { var r = new List<int>(); for (int i = P(x0); i <= P(x1); i++) for (int j = P(z0); j <= P(z1); j++) if (placeCells.TryGetValue(Key(i, j), out var l)) foreach (int k in l) { var p = w.places[k]; if (p.x >= x0 && p.x < x1 && p.z >= z0 && p.z < z1) r.Add(k); } return r; }
+
+        /// The building a place is in or beside, or "" when none stands within 28 m. The same whichever tile asks.
+        public string Owner(int place)
         {
-            var r = new Dictionary<string, int>();
-            int Cell(MapPoint p) { int cell = -1; if (!string.IsNullOrEmpty(p.name) && (p.kind == "shop" || p.kind == "amenity")) foreach (var (n, c) in Known) if (n == "More" ? p.name.StartsWith("More") && p.kind == "shop" : p.name.Contains(n)) cell = c; return cell; }
-            var named = new List<(MapPoint p, int cell)>(); foreach (var q in w.points) { int c = Cell(q); if (c >= 0) named.Add((q, c)); } named.Sort((a, b) => a.cell != b.cell ? a.cell.CompareTo(b.cell) : string.CompareOrdinal(a.p.name, b.p.name)); // landmarks choose first
-            foreach (var (p, cell) in named)
-            {
-                var at = new Vector2(p.x, p.z); float best = 32; string id = null; void Try(Building b) { if (r.ContainsKey(b.id)) return; int n = b.pts.Length / 2; var q = new Vector2[n]; for (int i = 0; i < n; i++) q[i] = new Vector2(b.pts[i * 2], b.pts[i * 2 + 1]); float d = 99; if (Geo.Inside(at, q)) d = 0; else for (int i = 0; i < n; i++) d = Mathf.Min(d, Geo.SegDist(at, q[i], q[(i + 1) % n])); if (d < best) { best = d; id = b.id; } }
-                var seen = new HashSet<string>(); for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) { string k = TileAt(p.x + i * 45, p.z + j * 45); if (!seen.Add(k)) continue; foreach (var b in Buildings(k)) Try(b); if (edgesByTile.TryGetValue(k, out var es)) foreach (int e in es) foreach (var b in Frontage(e)) Try(b); }
-                if (id != null) r[id] = cell;
-            }
-            return r;
+            if (owners.TryGetValue(place, out var known)) return known; var p = w.places[place]; var at = new Vector2(p.x, p.z); float best = 28; string id = ""; var seen = new HashSet<string>();
+            void Try(Building b, float bias) { float reach = best + Mathf.Sqrt(b.area) * 2 + 6; if ((b.x - p.x) * (b.x - p.x) + (b.z - p.z) * (b.z - p.z) > reach * reach) return; int n = b.pts.Length / 2; var q = new Vector2[n]; for (int i = 0; i < n; i++) q[i] = new Vector2(b.pts[i * 2], b.pts[i * 2 + 1]); float d = 99; if (Geo.Inside(at, q)) d = 0; else for (int i = 0; i < n; i++) d = Mathf.Min(d, Geo.SegDist(at, q[i], q[(i + 1) % n])); d += bias; if (d < best) { best = d; id = b.id; } }
+            for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) { string k = TileAt(p.x + i * 45, p.z + j * 45); if (!seen.Add(k)) continue; foreach (var b in Buildings(k)) Try(b, b.frontDist > 25 ? 8 : 0); if (edgesByTile.TryGetValue(k, out var es)) foreach (int e in es) foreach (var b in Frontage(e)) Try(b, 0); }
+            return owners[place] = id;
+        }
+        /// Places whose names this building carries, largest kind first.
+        public List<Place> Named(Building b)
+        {
+            float reach = 30 + Mathf.Sqrt(b.area) * 1.5f; List<Place> r = null; foreach (int i in PlacesIn(b.x - reach, b.z - reach, b.x + reach, b.z + reach)) if (Owner(i) == b.id) (r ??= new List<Place>()).Add(w.places[i]);
+            if (r == null) return None; r.Sort((x, y) => Rank(x) != Rank(y) ? Rank(x) - Rank(y) : string.CompareOrdinal(x.name, y.name)); return r;
+        }
+        static int Rank(Place p) => p.sort == "worship" ? 0 : p.sort == "big" ? 1 : p.sort == "school" || p.sort == "public" ? 2 : p.sort == "health" ? 3 : 4;
+
+        /// Nearest point on a road of at least this speed, and the direction towards the point asked about.
+        public RoadEdge Street(Vector2 p, float speed, float within, out Vector2 on, out Vector2 side)
+        {
+            RoadEdge best = null; on = side = default; float bd = within; int cx = C(p.x), cz = C(p.y), n = Mathf.CeilToInt(within / Cell);
+            for (int i = -n; i <= n; i++) for (int j = -n; j <= n; j++) if (segs.TryGetValue(Key(cx + i, cz + j), out var l)) foreach (var (e, k) in l)
+                    {
+                        if (e < 0) continue; var g = w.edges[e]; if (g.speed < speed || g.layer != 0 || g.bridge) continue; var a = new Vector2(g.line[k - 1].x, g.line[k - 1].z); var b = new Vector2(g.line[k].x, g.line[k].z); var d = b - a; if (d.sqrMagnitude < .01f) continue; var q = a + d * Mathf.Clamp01(Vector2.Dot(p - a, d) / d.sqrMagnitude); float m = Vector2.Distance(p, q); if (m >= bd) continue;
+                        bd = m; best = g; on = q; d.Normalize(); side = new Vector2(d.y, -d.x); if (Vector2.Dot(p - q, side) < 0) side = -side;
+                    }
+            return best;
         }
 
         public void Forget(string key) => cache.TryRemove(key, out _);

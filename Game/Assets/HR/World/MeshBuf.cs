@@ -1,3 +1,5 @@
+using System;
+using System.Buffers;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -12,7 +14,13 @@ namespace HR.World
         public readonly List<Color32> c = new List<Color32>();
         public readonly List<int> t = new List<int>();
 
-        public int Add(Vector3 p, Vector3 nn, Vector4 a, Vector4 b, Color32 col) { v.Add(p); n.Add(nn); uv.Add(a); uv1.Add(b); c.Add(col); return v.Count - 1; }
+        static readonly System.Collections.Concurrent.ConcurrentBag<MeshBuf> spare = new System.Collections.Concurrent.ConcurrentBag<MeshBuf>();
+        /// An empty buffer, used before if possible, so that building streets makes little garbage. Give it back with Free.
+        public static MeshBuf New() => spare.TryTake(out var b) ? b : new MeshBuf();
+        public void Free() { wide = four = false; raw = null; idx = null; v.Clear(); n.Clear(); uv.Clear(); uv1.Clear(); c.Clear(); t.Clear(); if (spare.Count < 700) spare.Add(this); }
+
+        bool wide, four; // some vertex uses the second set, or all four numbers of the first
+        public int Add(Vector3 p, Vector3 nn, Vector4 a, Vector4 b, Color32 col) { if (b.x != 0 || b.y != 0 || b.z != 0 || b.w != 0) wide = true; if (a.z != 0 || a.w != 0) four = true; v.Add(p); n.Add(nn); uv.Add(a); uv1.Add(b); c.Add(col); return v.Count - 1; }
 
         /// Corners as seen from the front: bottom-left, top-left, top-right, bottom-right.
         public void Quad(Vector3 a, Vector3 b, Vector3 cc, Vector3 d, Vector4 ua, Vector4 ub, Vector4 uc, Vector4 ud, Vector4 x, Color32 col)
@@ -74,20 +82,48 @@ namespace HR.World
         /// Deals the triangles out to an n x n grid of cells over an S metre tile, so cameras and shadow maps can skip the rest.
         public MeshBuf[] Split(int n, float S)
         {
-            var r = new MeshBuf[n * n]; var map = new int[v.Count]; var owner = new int[v.Count]; for (int i = 0; i < owner.Length; i++) owner[i] = -1;
+            var r = new MeshBuf[n * n]; var map = ArrayPool<int>.Shared.Rent(v.Count); var owner = ArrayPool<int>.Shared.Rent(v.Count); for (int i = 0; i < v.Count; i++) owner[i] = -1;
             for (int i = 0; i < t.Count; i += 3)
             {   // a quad's vertices are its own, so almost nothing is stored twice
-                var c = v[t[i]]; int k = Mathf.Clamp((int)(c.x / S * n), 0, n - 1) + n * Mathf.Clamp((int)(c.z / S * n), 0, n - 1); if (owner[t[i]] >= 0) k = owner[t[i]]; else if (owner[t[i + 1]] >= 0) k = owner[t[i + 1]]; else if (owner[t[i + 2]] >= 0) k = owner[t[i + 2]]; var b = r[k] ??= new MeshBuf();
+                var c = v[t[i]]; int k = Mathf.Clamp((int)(c.x / S * n), 0, n - 1) + n * Mathf.Clamp((int)(c.z / S * n), 0, n - 1); if (owner[t[i]] >= 0) k = owner[t[i]]; else if (owner[t[i + 1]] >= 0) k = owner[t[i + 1]]; else if (owner[t[i + 2]] >= 0) k = owner[t[i + 2]]; var b = r[k] ??= New();
                 for (int q = 0; q < 3; q++) { int o = t[i + q]; if (owner[o] != k) { bool first = owner[o] < 0; int at = b.Add(v[o], n_(o), uv[o], uv1[o], this.c[o]); if (first) { owner[o] = k; map[o] = at; } b.t.Add(at); } else b.t.Add(map[o]); }
             }
-            return r;
+            ArrayPool<int>.Shared.Return(map); ArrayPool<int>.Shared.Return(owner); foreach (var b in r) b?.Pack(); return r;
         }
         Vector3 n_(int i) => this.n[i];
 
-        public Mesh Upload(string name)
+        // ---- packing: done by the workers, so that the main thread only has to copy finished blocks to the graphics card
+        uint[] raw; ushort[] idx; int words; Bounds box;
+        static uint Bits(float f) => (uint)BitConverter.SingleToInt32Bits(f);
+        static uint Signed(float f) => (uint)(byte)(sbyte)(f * 127f + (f < 0 ? -.5f : .5f));
+        public void Pack()
         {
-            var m = new Mesh { name = name, indexFormat = v.Count > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16 };
-            m.SetVertices(v); m.SetNormals(n); m.SetUVs(0, uv); m.SetUVs(1, uv1); m.SetColors(c); m.SetTriangles(t, 0, true); m.UploadMeshData(false); return m;
+            int n = v.Count; if (n == 0 || n > 65000) return; words = 5 + (four ? 4 : 2) + (wide ? 4 : 0); var w = ArrayPool<uint>.Shared.Rent(n * words); Vector3 lo = v[0], hi = lo; int o = 0;
+            for (int i = 0; i < n; i++)
+            {
+                var p = v[i]; var q = this.n[i]; var k = c[i]; var a = uv[i]; if (p.x < lo.x) lo.x = p.x; else if (p.x > hi.x) hi.x = p.x; if (p.y < lo.y) lo.y = p.y; else if (p.y > hi.y) hi.y = p.y; if (p.z < lo.z) lo.z = p.z; else if (p.z > hi.z) hi.z = p.z;
+                w[o++] = Bits(p.x); w[o++] = Bits(p.y); w[o++] = Bits(p.z); w[o++] = Signed(q.x) | Signed(q.y) << 8 | Signed(q.z) << 16; w[o++] = (uint)(k.r | k.g << 8 | k.b << 16 | k.a << 24); w[o++] = Bits(a.x); w[o++] = Bits(a.y); if (four) { w[o++] = Bits(a.z); w[o++] = Bits(a.w); } if (wide) { var b = uv1[i]; w[o++] = Bits(b.x); w[o++] = Bits(b.y); w[o++] = Bits(b.z); w[o++] = Bits(b.w); }
+            }
+            var t2 = ArrayPool<ushort>.Shared.Rent(t.Count); for (int i = 0; i < t.Count; i++) t2[i] = (ushort)t[i]; box = new Bounds((lo + hi) * .5f, hi - lo); idx = t2; raw = w;
+        }
+        static readonly VertexAttributeDescriptor[][] Layouts = { Layout(false, false), Layout(true, false), Layout(false, true), Layout(true, true) };
+        static VertexAttributeDescriptor[] Layout(bool four, bool wide)
+        {
+            var l = new List<VertexAttributeDescriptor> { new VertexAttributeDescriptor(VertexAttribute.Position), new VertexAttributeDescriptor(VertexAttribute.Normal, VertexAttributeFormat.SNorm8, 4), new VertexAttributeDescriptor(VertexAttribute.Color, VertexAttributeFormat.UNorm8, 4), new VertexAttributeDescriptor(VertexAttribute.TexCoord0, VertexAttributeFormat.Float32, four ? 4 : 2) };
+            if (wide) l.Add(new VertexAttributeDescriptor(VertexAttribute.TexCoord1, VertexAttributeFormat.Float32, 4)); return l.ToArray();
+        }
+        const MeshUpdateFlags Quiet = MeshUpdateFlags.DontValidateIndices | MeshUpdateFlags.DontRecalculateBounds | MeshUpdateFlags.DontNotifyMeshUsers | MeshUpdateFlags.DontResetBoneBounds;
+        Mesh Ship(string name)
+        {
+            int n = v.Count, k = t.Count; var m = new Mesh { name = name }; m.SetVertexBufferParams(n, Layouts[(four ? 1 : 0) + (wide ? 2 : 0)]); m.SetVertexBufferData(raw, 0, 0, n * words, 0, Quiet); m.SetIndexBufferParams(k, IndexFormat.UInt16); m.SetIndexBufferData(idx, 0, 0, k, Quiet);
+            m.subMeshCount = 1; m.SetSubMesh(0, new SubMeshDescriptor(0, k) { bounds = box, vertexCount = n }, Quiet); m.bounds = box; m.UploadMeshData(true); ArrayPool<uint>.Shared.Return(raw); ArrayPool<ushort>.Shared.Return(idx); raw = null; idx = null; return m;
+        }
+
+        /// keep: leave a copy in main memory, which only colliders need.
+        public Mesh Upload(string name, bool keep = false)
+        {
+            if (raw != null && !keep) return Ship(name); var m = new Mesh { name = name, indexFormat = v.Count > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16 };
+            m.SetVertices(v); m.SetNormals(n); m.SetUVs(0, uv); if (wide) m.SetUVs(1, uv1); m.SetColors(c); m.SetTriangles(t, 0, true); m.UploadMeshData(!keep); return m;
         }
     }
 

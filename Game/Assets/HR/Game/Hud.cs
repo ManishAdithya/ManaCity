@@ -26,7 +26,7 @@ namespace HR.Game
         float lastYaw;
         bool dragging, moved, relabel;
         static readonly string[] Bearings = { "N","NE","E","SE","S","SW","W","NW" };
-        Text speed, goal, points, timer, title, summary, quality, alert;
+        Text speed, goal, points, timer, title, summary, quality, pace, alert;
         Button resume;
         readonly Button[] rows = new Button[8], pins = new Button[8];
         float refresh;
@@ -50,14 +50,18 @@ namespace HR.Game
             for (int i=0; i<speeds.Length; i++) speeds[i] = i.ToString();
             BuildDash(root);
             BuildStart(root);
-            menu = Panel(root,0,0,570,550,Ink);
-            title = Label(menu,"",0,205,510,58,40,Gold);
-            summary = Label(menu,"",0,141,530,72,20,Color.white);
-            resume = Action(menu,"RESUME",0,58,460,55,()=>ride.Show(ScreenMode.Playing),true);
-            Action(menu,"RESTART",0,-10,460,55,()=>ride.StartRide(ride.rush));
-            quality = Action(menu,"",0,-78,460,55,ChangeQuality).GetComponentInChildren<Text>();
+            menu = Panel(root,0,0,570,686,Ink);
+            title = Label(menu,"",0,273,510,58,40,Gold);
+            summary = Label(menu,"",0,209,530,72,20,Color.white);
+            resume = Action(menu,"RESUME",0,126,460,55,()=>ride.Show(ScreenMode.Playing),true);
+            Action(menu,"RESTART",0,58,460,55,()=>ride.StartRide(ride.rush));
+            quality = Action(menu,"",0,-10,460,55,ChangeQuality).GetComponentInChildren<Text>();
+            pace = Action(menu,"",0,-78,460,55,()=>{ steady = !steady; PlayerPrefs.SetInt("steady",steady ? 1 : 0); Pace(); Sync(); }).GetComponentInChildren<Text>();
             Action(menu,"CHANGE START",0,-146,460,55,()=>ride.Show(ScreenMode.Start));
-            Label(menu,"M  MAP      B  REVERSE      F9  REPLAY      F10  CAMERA",0,-220,500,30,17,Gold);
+            Action(menu,"QUIT GAME",0,-214,460,55,Quit);
+            Label(menu,"M  MAP      B  REVERSE      F9  REPLAY      F10  CAMERA",0,-288,500,30,17,Gold);
+            steady = Streets.Arg("-fps")!="free" && (ride.automation || PlayerPrefs.GetInt("steady",1)==1);
+            Pace();
             BuildAtlas(root);
             if (Streets.Arg("-map")!=null && ride.screen==ScreenMode.Playing) ToggleMap();
             Sync();
@@ -100,6 +104,7 @@ namespace HR.Game
             Select(map.selected);
             Action(start,"FREE ROAM",-426,-210,221,66,()=>ride.StartRide(false));
             Action(start,"RUSH HOUR",-188,-210,221,66,()=>ride.StartRide(true),true);
+            Action(start,"QUIT",-552,372,96,34,Quit);
             Label(start,"WASD / ARROWS   RIDE      SPACE   REAR BRAKE\nH   HORN     C   LOOK BACK     V   SWITCH     R   RESET\nB   REVERSE     M   MAP     ESC   MENU",-307,-309,568,100,17,Color.white);
         }
 
@@ -118,6 +123,15 @@ namespace HR.Game
             b.image.color = selected ? Gold : Slate;
             b.GetComponentInChildren<Text>().color = selected ? (Color)Ink : Color.white;
         }
+
+        bool steady;
+        /// Steady: every picture is shown for the same number of screen refreshes, close to 60 a second, so motion is even and the laptop stays cooler.
+        void Pace()
+        {
+            float hz = (float)Screen.currentResolution.refreshRateRatio.value;
+            QualitySettings.vSyncCount = steady && hz>0 ? Mathf.Clamp(Mathf.RoundToInt(hz/60),1,4) : 1;
+        }
+        static void Quit() { Debug.Log("HR QUIT"); Application.Quit(); }
 
         void ChangeQuality()
         {
@@ -268,6 +282,7 @@ namespace HR.Game
                 title.text = paused ? Hub.Title : ride.screen==ScreenMode.Finished ? "ARRIVED" : "TIME UP";
                 summary.text = ride.rush ? $"{ride.score} PTS    {ride.metres:0} M\n{ride.collisions} COLLISIONS    {ride.reds} RED LIGHTS" : "FREE ROAM";
                 quality.text = "QUALITY    /    "+Levels[Rider.Quality];
+                pace.text = "FRAME RATE    /    "+(steady ? "STEADY 60" : "AS FAST AS POSSIBLE");
                 return;
             }
             float yaw = Hub.Player.eulerAngles.y;

@@ -1,13 +1,13 @@
 Shader "HR/Facade"
 {
-    Properties { _Albedo("Albedo",2D)="white"{} [NoScaleOffset]_Normal("Normal",2D)="bump"{} [NoScaleOffset]_Mask("AO Rough Metal",2D)="white"{} _Tile("Tiles per metre",Float)=.3 _Bump("Bump",Float)=1 [NoScaleOffset]_Second("Worn plaster",2D)="white"{} [NoScaleOffset]_Stone("Stone",2D)="white"{} }
+    Properties { _Albedo("Albedo",2D)="white"{} [NoScaleOffset]_Normal("Normal",2D)="bump"{} [NoScaleOffset]_Mask("AO Rough Metal",2D)="white"{} _Tile("Tiles per metre",Float)=.3 _Bump("Bump",Float)=1 [NoScaleOffset]_Second("Worn plaster",2D)="white"{} [NoScaleOffset]_Stone("Stone",2D)="white"{} [NoScaleOffset]_Brick("Brick",2D)="white"{} [NoScaleOffset]_BrickN("Brick normal",2D)="bump"{} [NoScaleOffset]_Cement("Cement",2D)="white"{} }
     SubShader
     {
         Tags { "RenderPipeline"="UniversalPipeline" "RenderType"="Opaque" "Queue"="Geometry" }
         Cull Back
         HLSLINCLUDE
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
-        TEXTURE2D(_Albedo); SAMPLER(sampler_Albedo); TEXTURE2D(_Normal); TEXTURE2D(_Mask); TEXTURE2D(_Second); TEXTURE2D(_Stone);
+        TEXTURE2D(_Albedo); SAMPLER(sampler_Albedo); TEXTURE2D(_Normal); TEXTURE2D(_Mask); TEXTURE2D(_Second); TEXTURE2D(_Stone); TEXTURE2D(_Brick); TEXTURE2D(_BrickN); TEXTURE2D(_Cement);
         CBUFFER_START(UnityPerMaterial) float4 _Albedo_ST; float _Tile, _Bump; CBUFFER_END
         ENDHLSL
         Pass
@@ -34,9 +34,24 @@ Shader "HR/Facade"
                 a *= lerp(1, .5, smoothstep(.42, .85, n2) * saturate((q.y / H - .35) * 1.3) * .8 + smoothstep(H - .1, H - 1.4, q.y) * 0); a *= lerp(.5, 1, saturate(q.y * .7 + n3 - .1)); a *= lerp(.82, 1.08, n1);
                 // patches where the paint has gone, rain streaks under the parapet, a stone plinth on some fronts
                 float worn = smoothstep(.58, .74, fbm(q * .55 + seed * 77) + smoothstep(1.6, 0, q.y) * .14 + smoothstep(H - 1.2, H, q.y) * .08) * step(.35, frac(seed * 5.3)); half3 w2 = SAMPLE_TEXTURE2D(_Second, sampler_Albedo, q * .33).rgb; a = lerp(a, w2 * lerp(half3(.95, .92, .88), i.col.rgb, .6) * .9, worn * .5);
+                // finish of the wall (colour alpha): bare brick in a concrete frame, glazed tiles, stone strips, raw cement
+                float tileGloss = 0; int kind = (int)(i.col.a * 255 + .5);
+                if (kind < 250 && H > 0)
+                {
+                    float g = lerp(.8, 1.1, n1) * lerp(1, .72, smoothstep(.45, .9, n2));
+                    if (kind < 30) { float slab = saturate(1 - band(l.y, .28, fh + 1)) , post = i.uv.z > .5 ? 1 - band(frac(q.x / (bw * 2)) * bw * 2, .24, bw * 2) : 0, frame = saturate(slab + post); half3 b = SAMPLE_TEXTURE2D(_Brick, sampler_Albedo, q * .42).rgb, k = SAMPLE_TEXTURE2D(_Cement, sampler_Albedo, q * .4 + seed).rgb; float smear = smoothstep(.52, .66, fbm(q * .8 + seed * 9)) * .8; a = lerp(lerp(b * half3(1.05, .82, .72), k * .85, smear), k * .8, frame) * g; ts = lerp(UnpackNormalScale(SAMPLE_TEXTURE2D(_BrickN, sampler_Albedo, q * .42), 1), ts, saturate(frame + smear)); }
+                    else if (kind < 90) { float2 t = q / float2(.6, .3); float2 id = floor(t), c = abs(frac(t) - .5); float w = fwidth(t.x) + .01, grout = smoothstep(.5 - .012 - w, .5 - .004, c.x) + smoothstep(.5 - .02 - w, .5 - .008, c.y); half3 base = lerp(i.col.rgb, half3(.72, .68, .62), .45), alt = h21(floor(seed * 7) + 3) > .5 ? half3(.32, .17, .11) : half3(.16, .19, .24); a = lerp(base, alt, step(.62, h21(float2(floor(q.x / bw * 2), seed * 40)))) * lerp(.93, 1.05, h21(id + seed)) * lerp(.85, 1.05, n1); a = lerp(a, a * .45, saturate(grout) * .7); ts = lerp(half3((h21(id) - .5) * .03, (h21(id + 9) - .5) * .03, 1), half3(0, 0, 1), saturate(grout)); tileGloss = 1 - saturate(grout); }
+                    else if (kind < 150) { float strip = band(frac(q.x / (bw * 3) + seed) * 3, 0, 1); float2 t = q / float2(.45, .15); t.x += h21(float2(floor(t.y), 3)) ; float2 c = abs(frac(t) - .5); float joint = smoothstep(.40, .5, c.y) * .6 + smoothstep(.47, .5, c.x) * .6; half3 st = SAMPLE_TEXTURE2D(_Stone, sampler_Albedo, q * .5 + h21(floor(t))).rgb * lerp(.55, 1.1, h21(floor(t) + 5)) * half3(1.0, .86, .72); a = lerp(a, st * (1 - saturate(joint) * .6), strip); ts = lerp(ts, normalize(half3((h21(floor(t)) - .5) * .25, -.2 * smoothstep(.36, .5, c.y) * sign(frac(t.y) - .5), 1)), strip); }
+                    else { half3 k = SAMPLE_TEXTURE2D(_Cement, sampler_Albedo, q * .35 + seed).rgb; a = k * half3(.92, .90, .86) * g; }
+                }
                 float plinth = step(q.y, .55) * step(.55, frac(seed * 9.1)); a = lerp(a, SAMPLE_TEXTURE2D(_Stone, sampler_Albedo, q * .8).rgb * .7, plinth);
-                half sm = lerp((1 - m.g) * .5, .55, plinth); half occ = m.r; half3 emit = 0; float metal = 0;
-                if (style >= 0 && i.uv.z > .5)
+                half sm = lerp(lerp((1 - m.g) * .5, .80, tileGloss), .55, plinth); half occ = m.r; half3 emit = 0; float metal = 0;
+                if (style > 3.5 && i.uv.z > .5)
+                {   // glass showroom front: tinted panes in slim aluminium, a spandrel at each floor, blinds and lights behind some of them
+                    float pw = bw / 2; float2 pane = float2(floor(q.x / pw), floor(q.y / fh * 2)), c = float2(frac(q.x / pw) * pw, frac(q.y / fh * 2) * fh * .5); float bar = saturate(1 - band(c.x, .035, pw - .035) * band(c.y, .035, fh * .5 - .035)), spandrel = band(l.y, 0, .55), edge = 1 - band(q.x, .3, i.uv1.z - .3) * band(q.y, 0, H - .25), p1 = h21(pane + seed * 31); half3 tint = seed > .66 ? half3(.020, .055, .085) : seed > .33 ? half3(.020, .060, .050) : half3(.055, .050, .045);
+                    float blind = step(.62, p1); half3 g = lerp(tint, tint + half3(.10, .095, .085) * lerp(.7, 1, frac(q.y * 12)), blind * .6); g = lerp(g, tint * 1.6 + .015, spandrel); float open = 1 - saturate(bar + edge); a = lerp(a, half3(.42, .43, .44), bar * (1 - edge)); a = lerp(a, g, open); sm = lerp(lerp(sm, .6, bar), .95, open); ts = lerp(ts, half3((h21(pane) - .5) * .02, (h21(pane + 3) - .5) * .02, 1), open); occ = lerp(occ, 1, open); emit = open * (1 - spandrel) * step(.80, h21(pane + seed * 77)) * half3(.95, .78, .52) * .55;
+                }
+                else if (style >= 0 && i.uv.z > .5)
                 {
                     float ww = min(bw * .56, lerp(1.1, 1.75, frac(seed * 7.7))), x0 = (bw - ww) * .5, y0 = .92, y1 = min(fh - .55, 2.22); if (style > 2.5) { ww = bw * .86; x0 = bw * .07; y0 = .5; y1 = fh - .3; }
                     bool door = r > .86 && style < 2.5; if (door) y0 = .12; float2 w = float2(l.x - x0, l.y - y0); float hh = y1 - y0; float inside = band(l.x, x0, x0 + ww) * band(l.y, y0, y1), surround = band(l.x, x0 - .09, x0 + ww + .09) * band(l.y, y0 - .1, y1 + .09) - inside;
