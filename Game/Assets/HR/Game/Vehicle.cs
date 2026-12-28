@@ -23,14 +23,16 @@ namespace HR.Game
             new(2.5f,3.2f,10.5f), new(2.45f,3.1f,7.5f) };
         /// Bodies per traffic type; repeats make a body more common. A size is given where it differs from the type's own.
         static readonly (string id, Vector3 size)[][] bodies = {
-            new (string, Vector3)[] { ("auto",default), ("auto_cng",default), ("auto",default) },
+            new (string, Vector3)[] { ("auto_black",default), ("auto",default), ("auto_black",default), ("auto_cng",default), ("auto_black",default) },
             new (string, Vector3)[] { ("scooter",default), ("scooter",default), ("scooter_b",default), ("scooter",default) },
             new (string, Vector3)[] { ("motorcycle",default), ("motorcycle_b",default), ("motorcycle",default), ("motorcycle_c",default), ("motorcycle_b",default) },
-            new (string, Vector3)[] { ("hatchback",new(1.6f,1.7f,3.55f)), ("hatchback_b",new(1.5f,1.85f,3.4f)) },
-            new (string, Vector3)[] { ("sedan",default) },
-            new (string, Vector3)[] { ("suv",default), ("suv_b",default) },
-            new (string, Vector3)[] { ("bus",default), ("bus_b",new(2.5f,3,7.1f)), ("bus",default) },
-            new (string, Vector3)[] { ("truck",default), ("truck_b",new(1.6f,1.9f,3.9f)), ("truck_b",new(1.6f,1.9f,3.9f)) } };
+            new (string, Vector3)[] { ("hatchback_c",new(1.78f,1.48f,3.97f)), ("hatchback",new(1.6f,1.7f,3.55f)), ("hatchback_c",new(1.78f,1.48f,3.97f)), ("hatchback_b",new(1.5f,1.85f,3.4f)) },
+            new (string, Vector3)[] { ("sedan_b",new(1.74f,1.46f,4.44f)), ("sedan",default) },
+            new (string, Vector3)[] { ("suv_c",new(1.92f,1.53f,4.33f)), ("suv",default), ("suv_c",new(1.92f,1.53f,4.33f)), ("suv_b",default) },
+            new (string, Vector3)[] { ("bus_blue",default), ("bus",default), ("bus_b",new(2.5f,3,7.1f)), ("bus_blue",default), ("bus_white",default) },
+            new (string, Vector3)[] { ("truck",default), ("truck_b",new(1.6f,1.9f,3.9f)), ("truck_box",default), ("truck_b",new(1.6f,1.9f,3.9f)), ("truck_tank",default) } };
+        /// Order in which paints are handed out: most cars here are white, silver or grey.
+        static readonly int[] shades = { 0, 1, 8, 5, 0, 4, 8, 2, 0, 3, 1, 8, 9, 0, 5, 6, 8, 1, 7 };
         static int dressed;
         static readonly int[] made = new int[8];
         static Material[] paints, plates;
@@ -119,7 +121,7 @@ namespace HR.Game
                 {
                     if (!mats[i]) continue;
                     string name = mats[i].name;
-                    if (name=="paint" && paints.Length>0) { mats[i] = Pick(paints,n*7+n/3); hit = true; }
+                    if (name=="paint" && paints.Length>0) { mats[i] = Pick(paints,shades[(n*7+n/3)%shades.Length]); hit = true; }
                     else if (name=="plate" && plates.Length==16) { mats[i] = Resources.Load<Material>("Plates/plate_"+(hire ? 10+n%6 : n*3%10)); hit = true; }
                     else if (name=="scooter" || name=="ybr" || name=="classic_metal")
                     {

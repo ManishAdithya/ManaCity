@@ -148,5 +148,35 @@
   "source": "https://sketchfab.com/3d-models/tvs-jupiter-grande-scooter-ec06d06938f24660bb244712ac82f1ad",
   "license": "CC-BY-4.0",
   "use": "scooter"
+ },
+ {
+  "id": "2866efdf",
+  "uid": "2866efdfa943484391ef8313768e074d",
+  "title": "Generic SUV - Low poly model",
+  "author": "Daniel Zhabotinsky",
+  "profile": "https://sketchfab.com/DanielZhabotinsky",
+  "source": "https://sketchfab.com/3d-models/generic-suv-low-poly-model-2866efdfa943484391ef8313768e074d",
+  "license": "CC-BY-4.0",
+  "use": "third SUV"
+ },
+ {
+  "id": "055ff8a2",
+  "uid": "055ff8a21b8d4d279debca089e2fafcd",
+  "title": "Modern Hatchback - Low Poly model",
+  "author": "Daniel Zhabotinsky",
+  "profile": "https://sketchfab.com/DanielZhabotinsky",
+  "source": "https://sketchfab.com/3d-models/modern-hatchback-low-poly-model-055ff8a21b8d4d279debca089e2fafcd",
+  "license": "CC-BY-4.0",
+  "use": "second hatchback"
+ },
+ {
+  "id": "7fd6e157",
+  "uid": "7fd6e15785fa4aa9bfd6e31eb7c97ba6",
+  "title": "Generic sedan 2010 - Low poly model",
+  "author": "Daniel Zhabotinsky",
+  "profile": "https://sketchfab.com/DanielZhabotinsky",
+  "source": "https://sketchfab.com/3d-models/generic-sedan-2010-low-poly-model-7fd6e15785fa4aa9bfd6e31eb7c97ba6",
+  "license": "CC-BY-4.0",
+  "use": "second sedan"
  }
 ]

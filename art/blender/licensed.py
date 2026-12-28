@@ -17,7 +17,27 @@ def bed():
     p += [both(box('paint', (.03, .05, .38), (.80, y, .92), .006)) for y in (-1.8, -1.2, -.6, 0)] + [box('black', (1.5, .05, .1), (0, -1.86, .5), .01), both(box('lamp_red', (.16, .03, .1), (.66, -1.895, .52), .01)), both(box('lamp_amber', (.07, .03, .1), (.53, -1.895, .52), .01)), box('steel', (1.5, .05, .05), (0, .14, 1.5), .01), both(box('steel', (.05, .05, .5), (.74, .14, 1.27), .01))]
     p += [box('cargo', (.55, .5, .42), (-.38, -.35, .98), .01), box('cargo', (.5, .6, .36), (.3, -.5, .95), .01), box('canvas', (.7, .7, .5), (.1, -1.25, 1.0), .12)]
     return list(flat(p))
+def clear_lamps(ob):
+    """Drops the dark cover glass over the lamps so that the lamps themselves show."""
+    i = ob.data.materials.find('tint'); c = centres(ob); L = np.abs(c[:, 1]).max(); z0 = c[:, 2].min(); kill = (mats_of(ob) == i) & (c[:, 2] < z0 + 1.02) & (np.abs(c[:, 1]) > L * .68)
+    if kill.any(): bpy.data.objects.remove(split(ob, kill, 'junk'))
+def rims(share):
+    """The model has tyre and rim in one material: what lies well inside the tyre becomes the rim."""
+    def f(ob):
+        clear_lamps(ob); w = wheels_of(ob); r = slot(ob, 'alloy'); i = {ob.data.materials.find(x) for x in ('rubber', 'black')}
+        for p in ob.data.polygons:
+            if p.material_index in i and any(math.hypot(p.center.y - c.y, p.center.z - c.z) < R * share and abs(p.center.x) > abs(c.x) - .03 for _, c, R, _ in w): p.material_index = r
+    return f
+def roundels(ob):
+    """The model has one material for everything: the four round pieces near the ground are its wheels."""
+    clear_lamps(ob); _, k = np.unique(loose(ob), return_inverse=True); k = k.ravel(); c = centres(ob); n = k.max() + 1; lo = np.full((n, 3), 9e9); hi = -lo; np.minimum.at(lo, k, c); np.maximum.at(hi, k, c); d = hi - lo; z0 = c[:, 2].min()
+    good = (np.abs(d[:, 1] - d[:, 2]) < .06) & (d[:, 1] > .2) & (d[:, 1] < .75) & (d[:, 0] < .35) & (hi[:, 2] < z0 + .8) & (np.abs(lo[:, 0] + hi[:, 0]) > .8); r = slot(ob, 'rubber'); print('NOTE wheel pieces', int(good.sum()), np.round(d[good], 2).tolist())
+    for i in np.nonzero(good[k])[0]: ob.data.polygons[int(i)].material_index = r
+
 V = {
+ 'suv_c': dict(prep=rims(.66), glb='2866efdf', long=4.32, flip=1, pf=.62, pr=.92, tris=20000, m={'dust_body': 'paint', 'dust_bottom': 'black', 'dust_glass': 'tint', 'dust_glass_rim': 'black', 'dust_headlights': '=suvc_lights', 'dust_void': 'gap', 'WX220_tier_1t': 'rubber'}),
+ 'sedan_b': dict(prep=rims(.68), glb='7fd6e157', long=4.42, flip=1, pf=.42, pr=.68, tris=20000, m={'07_-_Default': 'black', 'solar_body': 'paint', 'solar_bottom': 'black', 'solar_glass': 'tint', 'solar_glass_rim': 'black', 'solar_headlights': '=sedanb_lights', 'solar_tier': 'rubber', 'solar_void': 'gap'}),
+ 'hatchback_c': dict(prep=roundels, skin='hatch', whole=1, glb='055ff8a2', long=3.95, flip=1, pf=.42, pr=.76, tris=20000, m={'MODERNHATCH_body': '=hatch', 'MODERNHATCH_INTERIOR': '', 'GLASS': 'tint'}),
  'hatchback': dict(glb='e6a63979', long=3.6, flip=1, tris=30000, m={'Material.001': 'paint', 'Material.002': 'black', 'Material.003': 'black', 'Material.004': 'steel', 'Material.005': '', 'Material.006': 'paint', 'Material.007': '', 'Material.008': '', 'Material.009': '', 'Material.010': 'lamp', 'Material.011': 'lamp_red', 'Material.012': 'steel', 'Material.013': 'rubber', 'Material.014': 'tint', 'Material.015': 'paint', 'Material.016': 'paint', 'Material.017': 'paint', 'Material': '', 'material_0': 'paint'}),
  'hatchback_b': dict(glb='5c0007c0', long=3.37, flip=1, tris=36000, m={'08_-_Default': '', '10_-_Default': 'lamp_amber', '13_-_Default': 'black', 'Black': 'black', 'Chrome': 'chrome', 'Gray': 'interior', 'Lights': 'lamp', 'material': 'lamp_red', 'Material_326': 'tint', 'mirror': 'chrome', 'Rims': 'steel', 'Rims_Gray': 'steel', 'S_Boya': 'paint', 'Signal': 'lamp_amber', 'Stop': 'lamp_red', 'Tires': 'rubber', 'Zemin': ''}),
  'sedan': dict(glb='d0ef6528', long=4.2, flip=1, tris=42000, m={'bottom': 'gap', 'brake_disk': 'steel', 'disc': 'alloy', 'glass_low': 'glass', 'glass_trim_low': 'black', 'interior_low': 'interior', 'metal_low': 'steel', 'mirror_low': 'chrome', 'number_plate_low': '', 'paint_low': 'paint', 'plastic_lights_low': 'black', 'plastic_low': 'black', 'plastic_trans_low': '=sedan_lights', 'plastic_trans_refl_low': 'lamp', 'rubber_low': 'black', 'tyre': 'rubber'}),
@@ -185,11 +205,12 @@ def outward(ob):
 
 def car(k):
     g = V[k]; ob, names = load(g['glb'], tyres=g.get('tyres', ())); g['m']['TYRE'] = 'rubber'; body = set(range(len(names))) if g.get('whole') else {i for i, n in enumerate(names) if g['m'].get(n) in ('paint', 'school_yellow')}; upright(ob, g['long'], g['flip'], body); rename(ob, names, g['m']); weld(ob)
+    if 'prep' in g: g['prep'](ob)
     if len(ob.data.polygons) > 400000: ob = thin_each(ob, 300000)
     if g.get('turn'): outward(ob)
     for _ in range(3): # square the body up with its own axles
         q = {n: p for n, p, _, _ in wheels_of(ob)}; yaw = math.atan2((q['FL'].x + q['FR'].x - q['RL'].x - q['RR'].x) / 2, q['FL'].y - q['RL'].y); print('NOTE yaw', round(math.degrees(yaw), 2)); ob.data.transform(Matrix.Rotation(yaw, 4, 'Z'))
-    w = wheels_of(ob); z0 = min(c.z - r for _, c, r, _ in w); x0 = sum(c.x for _, c, _, _ in w) / 4; mid = Vector((x0, 0, z0)); print('NOTE off centre', round(x0, 3)); ob.data.transform(Matrix.Translation(-mid)); unbadge(ob); w = [(n, c - mid, r, h) for n, c, r, h in w]; c = centres(ob); idx = mats_of(ob); paint = [ob.data.materials.find(x) for x in ('paint', 'school_yellow', 'glass', 'tint', 'interior', 'gap')]; masks = {}
+    w = wheels_of(ob); z0 = min(c.z - r for _, c, r, _ in w); x0 = sum(c.x for _, c, _, _ in w) / 4; mid = Vector((x0, 0, z0)); print('NOTE off centre', round(x0, 3)); ob.data.transform(Matrix.Translation(-mid)); unbadge(ob); w = [(n, c - mid, r, h) for n, c, r, h in w]; c = centres(ob); idx = mats_of(ob); paint = [ob.data.materials.find(x) for x in ('paint', 'school_yellow', 'glass', 'tint', 'interior', 'gap', g.get('skin', 'paint'))]; masks = {}
     for n, p, r, h in w: masks[n] = (np.abs(c[:, 0] - p.x) < h + .03) & (np.hypot(c[:, 1] - p.y, c[:, 2] - p.z) < r * 1.03) & ~np.isin(idx, paint)
     allw = np.any(list(masks.values()), 0); parts = {}
     order = np.arange(len(c)); taken = np.zeros(len(c), bool)
@@ -201,6 +222,10 @@ def car(k):
     for i, ((n, p, r, h), (_, o)) in enumerate(zip(w, pieces)):
         q, off, _ = true_wheel(o, p) if n[0] == 'R' else (p, None, 0); w[i] = (n, q, r, h)
         if off: fast.append(off)
+    if 'skin' in g: # wheels go back to the shared texture
+        for _, o in pieces:
+            for i, m in enumerate(o.data.materials):
+                if m.name == 'rubber': o.data.materials[i] = bpy.data.materials[g['skin']]
     ob = thin_each(ob, g['tris']); fix = g.get('fix')
     if fix: fix(ob)
     root = node(k, [ob] + fast + (g['extra']() if 'extra' in g else []) + plates(ob, ((1, g.get('pf', .45)), (-1, g.get('pr', .75))))); shade(root, g.get('ang', 32))

@@ -25,4 +25,7 @@ Licence: https://creativecommons.org/licenses/by/4.0/. All were cut apart, simpl
 | Sedan | [Suzuki Esteem 1998](https://sketchfab.com/3d-models/suzuki-esteem-1998-d0ef65285179484191b75602d67804a1) | [Artem P](https://sketchfab.com/temp0.crazy) |
 | Small bus | [Bus PAZ](https://sketchfab.com/3d-models/bus-paz-e36f7c642f344eaa849db4c0312ef7e2) | [slavashatrovoy](https://sketchfab.com/slavashatrovoy) |
 | Hatchback | [Maruti suzuki wagon r](https://sketchfab.com/3d-models/maruti-suzuki-wagon-r-e6a63979813c4ee8953a740f05aa3d9e) | [Gouravsuthar](https://sketchfab.com/Gouravsuthar) |
+| Third SUV | [Generic SUV - Low poly model](https://sketchfab.com/3d-models/generic-suv-low-poly-model-2866efdfa943484391ef8313768e074d) | [Daniel Zhabotinsky](https://sketchfab.com/DanielZhabotinsky) |
+| Second hatchback | [Modern Hatchback - Low Poly model](https://sketchfab.com/3d-models/modern-hatchback-low-poly-model-055ff8a21b8d4d279debca089e2fafcd) | [Daniel Zhabotinsky](https://sketchfab.com/DanielZhabotinsky) |
+| Second sedan | [Generic sedan 2010 - Low poly model](https://sketchfab.com/3d-models/generic-sedan-2010-low-poly-model-7fd6e15785fa4aa9bfd6e31eb7c97ba6) | [Daniel Zhabotinsky](https://sketchfab.com/DanielZhabotinsky) |
 | Scooter | [TVS Jupiter Grande Scooter](https://sketchfab.com/3d-models/tvs-jupiter-grande-scooter-ec06d06938f24660bb244712ac82f1ad) | [Shyam Barange](https://sketchfab.com/shyam11) |

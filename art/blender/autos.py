@@ -165,5 +165,6 @@ def _auto(name, player=False, low='auto_yellow', top='auto_yellow', canvas='auto
 
 def make_auto(): return _auto('auto')
 def make_auto_cng(): return _auto('auto_cng', low='auto_green', top='auto_yellow')
+def make_auto_black(): return _auto('auto_black', canvas='canvas')
 def make_player_auto(): return _auto('player_auto', True)
 player_auto = make_player_auto
