@@ -1,8 +1,28 @@
 # Changelog
 All finished versions of the game. Newest first. Dates are when the version was tagged.
 
-## Unreleased: 1.2
-Stability, frame rate and local detail on the same map. Work in progress; see [ROADMAP.md](ROADMAP.md).
+## [1.2.0] - 2026-12-28: Mana City, 6 PM
+Stability, frame rate and local detail on the same map.
+
+### Added
+- More than 30 real places around Suchitra, HT Road, Cine Planet Road and Kompally, built by hand from street photos: malls, hospitals, colleges, banks, showrooms, restaurants and shops, with their present names. Plain lettering, no logos.
+- These places on the full map (`M`), replacing outdated mapped names.
+- Real road dividers: planted walls with chevrons, tree-lined service strips, and the flyover works with deck, ramp, piers and launching girder.
+- High-tension power lines, the railway, petrol bunks, temples, mosques and churches at their mapped positions.
+- Boards with real mapped names across the map, new wall finishes, and new shop fronts.
+- A Quit button.
+
+### Changed
+- Buildings and streets hidden behind other buildings are not drawn, and new streets are prepared off the main thread. The game now holds a steady 60 fps on the test laptop.
+- The highway is one-way on each side throughout, lanes are smoother, and boards face the road.
+- Streets are loaded before the ride starts.
+
+### Fixed
+- Every mapped road and turn is clear of buildings, walls and posts, including the house in the lane at Quthbullapur. Dead ends that should join are joined.
+- Traffic no longer locks up at junctions: vehicles check for room beyond the junction, give way in turn, and back out of a standoff.
+- Narrow lanes take one vehicle at a time.
+- Scooter wheels wobbled, and the pickup's load bed stood to one side.
+- Black patches in some puddle reflections.
 
 ## [1.1.0] - 2026-12-27: Mana City, 6 PM
 The game got its present name with this version.

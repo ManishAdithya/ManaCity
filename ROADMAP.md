@@ -3,6 +3,7 @@
 ## Checklist
 - [x] V1 Suchitra: ride, collisions, traffic, wet-road visuals, desktop build. Tagged `v1`; checked with scripted rides from all 8 starts.
 - [x] V1.1 "Mana City, 6 PM": realism and gameplay polish, same map. Tagged `v1.1.0`, build in `Builds/V1.1`. `Builds/HyderabadRush` is V1 and must not change (checksums in `Builds/V1.sha256`). Results and limits are in the README. Waiting for review before V2.
+- [x] V1.2 stability pass: clear roads, no traffic deadlocks, steady 60 fps, real places from street photos. Tag `v1.2.0`, build in `Builds/V1.2`. Results and limits are in the README. Waiting for review before V2.
 - [ ] V2 Connected districts: streaming, navigation, start selector, minimap. Tag `v2`.
 - [ ] V3 Every mapped footprint, landmarks, replay route, measured frame rate, README. Tag `v3`.
 

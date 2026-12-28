@@ -3,7 +3,8 @@
 - Materials, skies, and street props from Poly Haven (https://polyhaven.com), CC0. Exact asset ids are listed in `tools/fetch-assets.mjs`.
 - People from the Microsoft Rocketbox Avatar Library (https://github.com/microsoft/Microsoft-Rocketbox), MIT License, Copyright (c) Microsoft Corporation. Re-posed, re-toned and decimated by `art/blender/people.py`.
 - The auto-rickshaws, city bus, truck, bus shelter, traffic signals, carts and all code are original to this project. Trees are built here from photographed Poly Haven twigs.
-- Shop names on signs are invented. A few public places (for example Suchitra Bus Stop, RUSSH, Cinepolis TNR North City, Reliance Trends) are named in plain lettering at their mapped position. Those names belong to their owners, no logos are used, and none of them endorses this project.
+- Many shop names on signs are invented. Real places carry their real names in plain lettering, taken from OpenStreetMap or from street photos that ManishAdithya looked up. Those names belong to their owners, no logos are used, and none of them endorses this project.
+- The hand-built places were modelled by eye from those photos. No photo or part of one is in the game or in this repository.
 
 ## Models under Creative Commons Attribution 4.0
 Licence: https://creativecommons.org/licenses/by/4.0/. All were cut apart, simplified, recoloured and rebuilt for the game by the scripts in `art/blender`. Badges the scripts recognise were removed, but others may remain. The same list is in `art/licensed.json`.

@@ -1,7 +1,7 @@
 # Mana City, 6 PM
-A first-person riding game on the real street map of North Hyderabad: Suchitra, Kompally, Pet Basheerabad, Alwal, Bolarum, Bowenpally, Jeedimetla and Quthbullapur. This is version 1.1. Version 1 was called Hyderabad Rush.
+A first-person riding game on the real street map of North Hyderabad: Suchitra, Kompally, Pet Basheerabad, Alwal, Bolarum, Bowenpally, Jeedimetla and Quthbullapur. This is version 1.2. Version 1 was called Hyderabad Rush.
 
-![Riding north from Suchitra Circle](docs/screenshots/v1.1-highway.jpg)
+![Riding north from Suchitra Circle](docs/screenshots/v1.2-suchitra.jpg)
 
 ## Play
 Download the game from [Releases](https://github.com/ManishAdithya/ManaCity/releases) and follow the [installation guide](docs/INSTALL.md). What changed in each version is in the [changelog](CHANGELOG.md).
@@ -18,26 +18,30 @@ Run `ManaCity6PM.exe` (Windows, DirectX 11). Choose a start, then **Free Roam** 
 | H | Horn | F10 | Cinematic camera |
 | Esc | Pause and graphics quality | | |
 
-## New in 1.1
-- New motorcycle and auto cockpits, with hands that grip, brake and work the throttle.
-- New traffic bodies, riders and a city bus.
-- Signals, stop lines and crossings at major junctions, obeyed by traffic.
-- Both vehicles can back out of a collision without a reset.
-- Evening light, haze, a rebuilt road surface with small puddles, new trees, plot walls and gates, shops on every street front, bus shelters, carts, parked vehicles and people.
-- A full map with routes, and a clearer dashboard.
+## New in 1.2
+- A steady 60 fps on the test laptop, with almost no stutter.
+- Every mapped road and turn is clear of buildings and posts.
+- Traffic no longer locks up at junctions.
+- More than 30 real places around Suchitra, HT Road, Cine Planet Road and Kompally, built by hand from street photos and shown on the map.
+- Real dividers, the flyover works, power lines, the railway, petrol bunks and places of worship.
 
-| Version 1 | Version 1.1 |
+| | |
 |---|---|
-| ![](docs/screenshots/before-1.jpg) | ![](docs/screenshots/after-1.jpg) |
-| ![](docs/screenshots/before-2.jpg) | ![](docs/screenshots/after-2.jpg) |
+| ![Vijetha](docs/screenshots/v1.2-vijetha.jpg) | ![Resonance on HT Road](docs/screenshots/v1.2-resonance.jpg) |
+| ![Kompally](docs/screenshots/v1.2-royaloak.jpg) | ![Flyover works](docs/screenshots/v1.2-flyover.jpg) |
+
+The pictures of single places were taken in the game with a fixed camera.
 
 ## Build
 Needs Unity 6000.3.31f1; Blender 5.3 only to change models. The generated map and models are in the repository.
 
     bash tools/unity.sh setup    # materials, model import settings, scene
-    bash tools/unity.sh build    # writes Builds/V1.1
+    bash tools/unity.sh build    # writes Builds/V1.2
     bash tools/unity.sh test     # EditMode tests
     bash tools/unity.sh probe    # quick pictures of every model, in Builds/probe
+    bash tools/unity.sh audit    # drives a box down every mapped road and turn
+    bash tools/traffic.sh name   # watches every vehicle for 3 minutes at 9 places
+    bash tools/trace.sh name     # records every frame at all 8 starts
     bash tools/shots.sh name 24  # the game rides itself and saves screenshots
     bash tools/perf.sh "" props  # frame timing, optionally with one effect off
     node tools/fetch-assets.mjs  # source art, only for rebuilding models
@@ -69,27 +73,30 @@ Road layout, mapped footprints and the position of named public places come from
 - Heights of nearly all buildings (OSM has them for under 100).
 - All facades, walls, paint and most shop names. They are invented, not copies of real buildings.
 - Which building carries a named board: it is the mapped building nearest to the place.
+- The places built by hand are approximations made by eye from street photos: colours, boards and proportions, not measured copies. Some positions are estimated, such as the Royal Meadows gate, KIMS, Urban Casa and Solis, and so are the ends of the flyover deck.
 - Shop rows along main roads where OSM has no building. In code they are marked `estimated`, with ids starting `f`.
 - Signals, poles, trees and street clutter.
 
 ## Known limits
 - The look does not reach real footage. Facades up close, tree leaves and people still look like a game.
-- The ground is flat, and flyovers and underpasses are drawn at street level.
-- Some mapped roads run too close to mapped buildings. At the Quthbullapur start a house corner stands in the lane and stops the self-riding mode; a player has to steer around it.
+- The ground is flat. Bridges and underpasses are drawn at street level; only the unfinished flyover stands above the road, and it cannot be ridden.
 - Pedestrians cannot be hit, and the figure in outside views does not move with the bars.
-- In one of five long traffic tests, one vehicle stood still for over a minute before it was replaced.
-- Two public places can compete for one building, so a board can sit next door to the right plot.
+- Four of the 29 mapped petrol bunks have no room for a canopy and are left out.
+- At Bowenpally a long queue can form behind you if you stop in the lane.
+- The railway crossings have no gates and no trains run.
 - The self-riding mode stays on the highway and does not follow a route that turns off.
 
-## Frame rate
-RTX 3050 Laptop, 1920x1080, high quality, the same 38-second highway ride, runs of both versions alternated on 27 December 2026:
+## Tests
+- **Roads.** A box the size of a vehicle is driven down all 31,371 mapped road pieces and 118,731 turns: none is blocked.
+- **Traffic.** Every vehicle is watched for 3 minutes at 9 places. No vehicle stood for over a minute except at a red light, none crossed on red, and none overlapped; the longest wait was 34 seconds. Two 10-minute runs, at Suchitra and Bowenpally, also passed, with a longest wait of 59 seconds at Bowenpally. A vehicle that is stuck for 25 seconds out of your sight is replaced.
+- **Frame rate.** RTX 3050 Laptop, 1920x1080, high quality, 22 seconds of self-riding from each of the 8 starts, 28 December 2026. "Late" is the share of frames that missed their turn on the screen.
 
-| | Average fps | Slowest 1% of frames |
-|---|---|---|
-| Version 1 | 64.5, 64.8 | 42.8, 45.2 |
-| Version 1.1 | 61.5, 59.6 | 47.6, 48.2 |
+| | Average fps | Slowest 1% of frames | Late frames | Worst frame |
+|---|---|---|---|---|
+| Version 1.1 | 65.0 | 39.3 | 4.9% | 33 ms |
+| Version 1.2 | 60.0 | 57.0 | 0.1% | 25 ms |
 
-The laptop's GPU reaches about 87 °C and slows down. Cooler runs of 1.1 gave 62 to 64 fps; a 110-second ride gave 55 fps, and 53 fps at the lowest. Other starts, 14 seconds each: Alwal 73, Kompally 76, Bowenpally 65, Quthbullapur 65 (standing still for part of it).
+Version 1.2 is held at 60 fps on purpose (the pause menu can lift this), because an even pace looks smoother than a higher average with stutters. The version 1.1 used here also has the repaired map, so that both ride the same roads. A second set of rides on the release build gave 59.9 fps, 53.5 fps for the slowest 1%, and one single hitch of 242 ms at Suchitra that did not come back in three repeats.
 
 ## Releases
 `bash tools/release.sh all v1.1.0` packs a finished build into a ZIP, unpacks it in a folder outside the repository, compares every file, lets the game ride itself there, and creates a GitHub release **draft** from `docs/releases/v1.1.0.md`. It never publishes. For a new version: tag it, add one line to the script and write its notes.

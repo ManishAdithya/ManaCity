@@ -639,6 +639,8 @@ namespace HR.Game
             float lane = RoadMath.LaneOffset(l.edge,l.lane);
             float limit = l.edge.width*.5f-a.Half.x-.08f;
             float shift = sign*dt*.65f;
+            // In a stand that small shifts cannot open, whoever goes second reverses out of the turn.
+            float back = a.turning && (a.wait>20 || a.wait>10 && a.priority<=0) ? 5 : 1.2f;
             var aim = a.p+side*shift;
             if (a.turning)
             {
@@ -646,7 +648,7 @@ namespace HR.Game
                 float longitudinal = Vector3.Dot(away,a.d);
                 if (longitudinal>0 && Vector3.Dot(a.end-a.p,a.d)>.2f)
                     aim += a.d*dt*.7f;
-                else if (longitudinal<0 && a.backed<1.2f)
+                else if (longitudinal<0 && a.backed<back)
                     aim -= a.d*dt*.45f;
                 if (other==null)
                 {
@@ -669,7 +671,7 @@ namespace HR.Game
                 {
                     float forward = (i==0 ? along : i==1 ? -along : 0)*dt*.55f;
                     shift = (i==2 ? sign : i==3 ? -sign : 0)*dt*.65f;
-                    if (forward<0 && a.backed>=1.2f) continue;
+                    if (forward<0 && a.backed>=back) continue;
                     if (!a.turning && (forward>0 || a.path.s+forward<a.path.Start ||
                         Mathf.Abs(lane+a.offset+shift)>limit)) continue;
                     if (a.turning && (Mathf.Abs(a.offset+shift)>2.3f ||
