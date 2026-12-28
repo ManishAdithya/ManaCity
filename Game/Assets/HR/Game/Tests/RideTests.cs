@@ -92,6 +92,25 @@ namespace HR.Game.Tests
         }
 
         [Test]
+        public void RoundaboutEndsAtTheOutgoingRoad()
+        {
+            var map = new WorldData { nodes=new RoadNode[4], edges=new RoadEdge[4] };
+            for (int i=0; i<4; i++) map.nodes[i] = new RoadNode();
+            for (int i=0; i<4; i++)
+            {
+                int from = i==3 ? 1 : i;
+                map.edges[i] = new RoadEdge { a=from, b=i==3 ? 3 : (i+1)%3, index=i,
+                    speed=50, length=18, oneway=true, name=i==3 ? "Exit" : "Circle" };
+                map.nodes[from].edges.Add(i);
+                map.nodes[map.edges[i].b].edges.Add(i);
+            }
+            Assert.IsTrue(Traffic.OnCircle(map,map.edges[0]));
+            Assert.IsFalse(Traffic.OnCircle(map,map.edges[3]));
+            map.edges[2].oneway = false;
+            Assert.IsFalse(Traffic.OnCircle(map,map.edges[0]));
+        }
+
+        [Test]
         public void StoppedTruckCannotClaimAnOccupiedExitOnAShortLink()
         {
             Assert.IsFalse(Traffic.EntersJunction(-1.2f,0));

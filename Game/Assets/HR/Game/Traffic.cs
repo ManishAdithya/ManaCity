@@ -31,6 +31,7 @@ namespace HR.Game
         readonly Agent[] grid = new Agent[256], neighbours = new Agent[MaxFleet];
         internal readonly List<Lane> stops = new();
         readonly Dictionary<(int,bool),List<float>> pickupPoints = new();
+        bool[] circle;
         int count;
         static int Tile(float x) => Mathf.FloorToInt(x/36);
         static int Cell(int x,int z) => (x&15) | ((z&15)<<4);
@@ -151,6 +152,8 @@ namespace HR.Game
         public void Begin(WorldData w)
         {
             Main = this;
+            circle = new bool[w.edges.Length];
+            foreach (var edge in w.edges) circle[edge.index] = OnCircle(w,edge);
             string check = Streets.Arg("-checkTraffic");
             monitor = check!=null;
             parked = monitor && Streets.Arg("-parkTraffic")!=null;
@@ -387,6 +390,32 @@ namespace HR.Game
 
         static bool HasWayOut(Lane l,Agent a) => a.routes[2*l.edge.index+(l.forward ? 0 : 1)];
 
+        // A mapped roundabout can be several very short links. Follow the
+        // named carriageway back to its start, without classifying slip roads.
+        public static bool OnCircle(WorldData world,RoadEdge start)
+        {
+            if (!start.oneway || !start.Major || string.IsNullOrEmpty(start.name)) return false;
+            var link = start;
+            float length = 0;
+            for (int i=0; i<16; i++)
+            {
+                length += link.length;
+                if (length>250) break;
+                if (link.b==start.a) return i>=2;
+                RoadEdge next = null;
+                foreach (int id in world.nodes[link.b].edges)
+                {
+                    var e = world.edges[id];
+                    if (e.a!=link.b || !e.oneway || e.name!=start.name) continue;
+                    if (next!=null) return false;
+                    next = e;
+                }
+                if (next==null) break;
+                link = next;
+            }
+            return false;
+        }
+
         Lane Choose(Agent a,Lane l,RoadEdge avoid=null)
         {
             var node = Streets.Map.world.nodes[l.Exit];
@@ -402,6 +431,10 @@ namespace HR.Game
                 if (!HasWayOut(candidate,a)) continue;
                 float score = Vector3.Dot(dir,RoadMath.DirectionFrom(e,forward)) + (float)random.NextDouble()*.95f
                     + (e.Major ? .25f : 0) + (e.cls==l.edge.cls ? .5f : 0);
+                // A tangent and matching road class otherwise favour circling
+                // indefinitely. The outer lane takes the earlier exits.
+                if (circle[l.edge.index] && !circle[index] && e.Major)
+                    score += l.lane==0 ? 1.6f : .95f;
                 if (score<=best) continue;
                 best = score;
                 result = candidate;
@@ -765,6 +798,17 @@ namespace HR.Game
         void Divert(Agent a)
         {
             var lane = a.next;
+            // Changing lane to find room on the circle can keep a queue
+            // feeding itself. Take an open exit first when one is available.
+            if (!a.turning && circle[a.path.edge.index] && circle[lane.edge.index])
+            {
+                var road = Choose(a,a.path,lane.edge);
+                if (road.edge!=null && BypassesRider(a,road) && Room(a,road))
+                {
+                    PlanExit(a,road);
+                    return;
+                }
+            }
             for (int i=1; i<lane.edge.lanes; i++)
             {
                 lane.lane = (lane.lane+1)%lane.edge.lanes;
@@ -775,6 +819,7 @@ namespace HR.Game
                 if (a.turning) Curve(a);
                 return;
             }
+            if (circle[a.path.edge.index] && !circle[a.next.edge.index]) return;
             var alternative = Choose(a,a.path,a.next.edge);
             if (alternative.edge==null || !BypassesRider(a,alternative) || !Room(a,alternative)) return;
             alternative.Pose(out var end,out _);
