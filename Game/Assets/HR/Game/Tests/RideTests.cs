@@ -7,6 +7,130 @@ namespace HR.Game.Tests
     public class RideTests
     {
         [Test]
+        public void EveningPoolMixIncludesAllEightBodyTypes()
+        {
+            var counts = new int[8];
+            for (int i=0; i<40; i++) counts[Traffic.TypeAt(i)]++;
+            Assert.AreEqual(20,counts[1]+counts[2]);
+            Assert.AreEqual(10,counts[0]);
+            foreach (int count in counts) Assert.Greater(count,0);
+        }
+
+        [Test]
+        public void ShopsAndSignalsIncreaseTrafficUpToThePoolLimit()
+        {
+            int highway = Traffic.FleetTarget(true,0,200);
+            Assert.Less(Traffic.FleetTarget(false,0,200),highway);
+            Assert.Greater(Traffic.FleetTarget(true,5,200),highway);
+            Assert.Greater(Traffic.FleetTarget(true,0,25),highway);
+            Assert.AreEqual(Traffic.MaxFleet,Traffic.FleetTarget(true,100,0));
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public void FilteringStaysInsideTheCarriageway(bool oneWay)
+        {
+            var road = new RoadEdge { width=oneWay ? 7 : 14, lanes=2, oneway=oneWay };
+            var l = new Lane { edge=road };
+            Assert.AreEqual(-1.26f,Traffic.RoadOffset(l,.4f,-4),.001f);
+            Assert.AreEqual(1.75f,Traffic.RoadOffset(l,.4f,1.75f),.001f);
+            l.lane = 1;
+            Assert.AreEqual(1.26f,Traffic.RoadOffset(l,.4f,4),.001f);
+        }
+
+        [Test]
+        public void LongerHeadwayBrakesEarlier()
+        {
+            Assert.Greater(Traffic.Follow(8,12,9,7,.02f,.6f),Traffic.Follow(8,12,9,7,.02f,1.2f));
+        }
+
+        [Test]
+        public void NoCrossingIntoAMedianOrAcrossABridge()
+        {
+            var road = new RoadEdge { speed=60, oneway=true };
+            Assert.IsFalse(Walkers.CanCross(road));
+            road.oneway = false;
+            Assert.IsTrue(Walkers.CanCross(road));
+            road.bridge = true;
+            Assert.IsFalse(Walkers.CanCross(road));
+        }
+
+        [Test]
+        public void CrossingAllowsForClosingSpeedAndIgnoresDepartingCars()
+        {
+            var car = new Vector3(.9f,.75f,2);
+            bool Near(float z,float speed) => Traffic.Approaching(Vector3.left*5,Vector3.right*5,
+                Vector3.forward*z,Vector3.forward,car,speed);
+            Assert.IsTrue(Near(-12,10));
+            Assert.IsFalse(Near(-12,2));
+            Assert.IsFalse(Near(4,10));
+            Assert.IsTrue(Near(1,0));
+            Assert.IsTrue(Near(2.4f,0));
+            Assert.IsFalse(Near(2.8f,0));
+        }
+
+        [Test]
+        public void BusReservesItsOwnExitAndCrossingPathsButNotParallelLanes()
+        {
+            var road = new RoadEdge { a=1,b=2,lanes=3 };
+            var onward = new RoadEdge { a=2,b=3,lanes=3 };
+            var bus = new Lane { edge=road,forward=true };
+            var exit = new Lane { edge=onward,forward=true };
+            var other = new Lane { edge=road,forward=true,lane=1 };
+            var next = new Lane { edge=onward,forward=true,lane=1 };
+            Assert.IsFalse(Traffic.ConflictingMerge(bus,exit,other,next,true));
+            Assert.IsTrue(Traffic.ConflictingMerge(bus,exit,other,exit,true));
+            Assert.IsTrue(Traffic.ConflictingMerge(bus,next,other,exit,true));
+            road.line = new[] { Vector3.zero, Vector3.forward*8 };
+            road.dist = new[] { 0f,8f };
+            road.length = 8;
+            other.edge = new RoadEdge { a=4,b=2,lanes=2,length=8,
+                line=new[] { Vector3.left*8,Vector3.zero },dist=road.dist };
+            Assert.IsTrue(Traffic.ConflictingMerge(bus,exit,other,next,true));
+            other.edge.line = new[] { Vector3.right*4,Vector3.right*4+Vector3.forward*8 };
+            Assert.IsFalse(Traffic.ConflictingMerge(bus,exit,other,next,true));
+        }
+
+        [Test]
+        public void RoundaboutEndsAtTheOutgoingRoad()
+        {
+            var map = new WorldData { nodes=new RoadNode[4], edges=new RoadEdge[4] };
+            for (int i=0; i<4; i++) map.nodes[i] = new RoadNode();
+            for (int i=0; i<4; i++)
+            {
+                int from = i==3 ? 1 : i;
+                map.edges[i] = new RoadEdge { a=from, b=i==3 ? 3 : (i+1)%3, index=i,
+                    speed=50, length=18, oneway=true, name=i==3 ? "Exit" : "Circle" };
+                map.nodes[from].edges.Add(i);
+                map.nodes[map.edges[i].b].edges.Add(i);
+            }
+            Assert.IsTrue(Traffic.OnCircle(map,map.edges[0]));
+            Assert.IsFalse(Traffic.OnCircle(map,map.edges[3]));
+            map.edges[2].oneway = false;
+            Assert.IsFalse(Traffic.OnCircle(map,map.edges[0]));
+        }
+
+        [Test]
+        public void StoppedTruckCannotClaimAnOccupiedExitOnAShortLink()
+        {
+            Assert.IsFalse(Traffic.EntersJunction(-1.2f,0));
+            Assert.IsFalse(Traffic.EntersJunction(0,0));
+            Assert.IsFalse(Traffic.EntersJunction(.2f,.1f));
+            Assert.IsTrue(Traffic.EntersJunction(-1.2f,.01f));
+            Assert.IsTrue(Traffic.EntersJunction(.1f,.1f));
+        }
+
+        [Test]
+        public void WaitingMergeGetsTheNextGapInArrivalOrder()
+        {
+            Assert.IsFalse(Traffic.MergeTurn(1,20,3,10,1));
+            Assert.IsTrue(Traffic.MergeTurn(6,20,3,10,1));
+            Assert.IsFalse(Traffic.MergeTurn(6,10,1,20,3));
+            Assert.IsTrue(Traffic.MergeTurn(6,20,3,20,1));
+            Assert.IsFalse(Traffic.MergeTurn(6,20,3,0,1));
+        }
+
+        [Test]
         public void OneWayCannotBeTraversedBackwards()
         {
             var w = new WorldData {

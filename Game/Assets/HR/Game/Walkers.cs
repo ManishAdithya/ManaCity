@@ -1,33 +1,91 @@
-﻿using HR.Core;
+﻿using System.Collections.Generic;
+using HR.Core;
 using UnityEngine;
 
 namespace HR.Game
 {
+    [DefaultExecutionOrder(6)]
     public sealed class Walkers : MonoBehaviour, IGameSystem
     {
         public int Order => -600;
+        internal static Walkers Main;
+        const int Static = 1<<Layers.Static, Moving = (1<<Layers.Traffic)|(1<<Layers.Player);
+        const float Radius = .29f;
         sealed class Walker
         {
             public Transform body;
             public Animation gait;
+            public AnimationState walk, idle;
             public Lane lane;
-            public float speed, wait, inset, crossAt;
-            public bool crossing, stands, walking, started;
+            public Vector3 pos, target, facing;
+            public float speed, phase, wait, inset, crossAt, elapsed;
+            public int sign;
+            public bool active, crossing, returning, stands, walking, started, displayedWalk;
             public void Animate(bool moving)
             {
-                if (!gait || (started && walking==moving)) return;
-                started = true;
                 walking = moving;
-                gait.CrossFade(moving ? "walk" : "idle",.25f);
-                if (moving) gait["walk"].speed = speed/1.25f;
+                ShowGait(moving);
             }
-            public Vector3 target;
+            public void ShowGait(bool moving)
+            {
+                if (!gait || (started && displayedWalk==moving)) return;
+                started = true;
+                displayedWalk = moving;
+                gait.CrossFade(moving ? "walk" : "idle",.25f);
+                var state = moving ? walk : idle;
+                if (state==null) return;
+                state.normalizedTime = phase;
+                state.speed = moving ? speed/1.25f : .86f+phase*.28f;
+            }
         }
-        readonly Walker[] people = new Walker[64];
+
+        readonly Walker[] people = new Walker[88];
+        readonly List<Walker> crossing = new(88);
+        readonly List<Lane> frontage = new(256), stops = new(32);
         readonly System.Random rng = new(521);
+        Vector3 centre;
+        int capacity, tick;
+        internal int crossed, waitingAtStops, groups;
+        internal long allocated;
+        float Random01() => (float)rng.NextDouble();
+
+        struct Pose
+        {
+            public bool active, walking;
+            public Vector3 position, facing;
+            public Pose(Walker p)
+            {
+                active = p.active;
+                walking = p.walking;
+                position = p.pos;
+                facing = p.facing;
+            }
+        }
+        Pose[] tape;
+
+        internal void AllocateTape(int frames) => tape = new Pose[frames*people.Length];
+
+        internal void Record(int frame)
+        {
+            for (int i=0; i<people.Length; i++) tape[frame*people.Length+i] = new Pose(people[i]);
+        }
+
+        internal void Playback(int frame)
+        {
+            for (int i=0; i<people.Length; i++)
+            {
+                var p = people[i];
+                var pose = frame>=0 ? tape[frame*people.Length+i] : new Pose(p);
+                if (p.body.gameObject.activeSelf!=pose.active) p.body.gameObject.SetActive(pose.active);
+                if (!pose.active) continue;
+                p.body.SetPositionAndRotation(pose.position,Quaternion.LookRotation(pose.facing));
+                p.ShowGait(pose.walking);
+            }
+        }
 
         public void Begin(WorldData w)
         {
+            Main = this;
             var models = Resources.LoadAll<GameObject>("People");
             for (int i=0; i<people.Length; i++)
             {
@@ -36,90 +94,289 @@ namespace HR.Game
                 if (models.Length>0)
                 {
                     var art = Instantiate(models[i%models.Length],obj.transform,false);
-                    art.transform.localRotation = Quaternion.Euler(0,180,0); // the skinned people face -Z
+                    art.transform.localRotation = Quaternion.Euler(0,180,0);
                     foreach (var t in art.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = Layers.Pedestrian;
                 }
-                var p = people[i] = new Walker { body=obj.transform, gait=obj.GetComponentInChildren<Animation>(), speed=1.1f+(float)rng.NextDouble()*.65f, inset=.6f+(float)rng.NextDouble()*1.3f, stands=i%3==2 };
-                if (p.gait) p.gait.cullingType = AnimationCullingType.BasedOnRenderers;
-                Place(p);
-            }
-        }
-
-        void Place(Walker p)
-        {
-            float angle = (float)rng.NextDouble()*Mathf.PI*2;
-            var point = Hub.Player.position+new Vector3(Mathf.Cos(angle),0,Mathf.Sin(angle))*rng.Next(15,125);
-            p.lane = Streets.Map.Nearest(point);
-            p.lane.lane = 0;
-            p.lane.forward = p.lane.edge.oneway || rng.Next(2)==0;
-            p.lane.s = Mathf.Lerp(p.lane.Start,p.lane.Stop,(float)rng.NextDouble());
-            p.crossAt = rng.Next(5)==0 ? Mathf.Lerp(p.lane.s,p.lane.Stop,.55f) : p.lane.Stop;
-            p.crossing = false;
-            p.wait = 0;
-            p.body.position = Kerb(p);
-            if (!p.stands) return;
-            // people waiting, chatting or shopping: two in three have someone to face
-            p.lane.Pose(out _,out var d);
-            p.body.forward = Quaternion.Euler(0,rng.Next(360),0)*d;
-            if (partner!=null && rng.Next(3)>0 && (partner.body.position-Hub.Player.position).sqrMagnitude<150*150)
-            {
-                p.body.position = partner.body.position+partner.body.forward*.95f;
-                p.body.forward = -partner.body.forward;
-                partner = null;
-            }
-            else partner = p;
-        }
-        Walker partner;
-
-        static Vector3 Kerb(Walker w)
-        {
-            var lane = w.lane;
-            lane.Pose(out var p,out var d);
-            return p-RoadMath.Right(d)*(RoadMath.LaneOffset(lane.edge,0)+lane.edge.width*.5f+w.inset)+Vector3.up*(lane.edge.Major ? .165f : 0);
-        }
-
-        void Update()
-        {
-            if (Time.timeScale==0) return;
-            Vector3 rider = Hub.Player.position;
-            float dt = Time.deltaTime;
-            foreach (var p in people)
-            {
-                Vector3 here = p.body.position;
-                if ((here-rider).sqrMagnitude>190*190) { Place(p); continue; }
-                if (p.stands) { p.Animate(false); continue; }
-                float step = p.speed*dt;
-                if (!p.crossing)
+                var p = people[i] = new Walker { body=obj.transform, gait=obj.GetComponentInChildren<Animation>(),
+                    speed=.95f+Random01()*.85f, phase=Random01() };
+                if (p.gait)
                 {
-                    p.lane.s = Mathf.Min(p.crossAt,p.lane.s+step);
-                    p.target = Kerb(p);
-                    if (p.lane.s>=p.crossAt && (here-p.target).sqrMagnitude<.04f)
+                    p.gait.cullingType = AnimationCullingType.BasedOnRenderers;
+                    p.walk = p.gait["walk"];
+                    p.idle = p.gait["idle"];
+                }
+                obj.SetActive(false);
+            }
+        }
+
+        void Refresh(Vector3 rider)
+        {
+            centre = rider;
+            frontage.Clear();
+            stops.Clear();
+            foreach (var stop in Traffic.Main.stops)
+            {
+                stop.Pose(out var pos,out _);
+                if ((pos-rider).sqrMagnitude<130*130) stops.Add(stop);
+            }
+            foreach (var h in Hub.Signals)
+            {
+                if ((h.pos-rider).sqrMagnitude>125*125) continue;
+                var e = Streets.Map.world.edges[h.edge];
+                var l = new Lane { edge=e, forward=e.b==h.node };
+                l.s = l.Stop-8;
+                frontage.Add(l);
+            }
+            foreach (var shop in Streets.Map.world.places)
+            {
+                var pos = new Vector3(shop.x,0,shop.z);
+                if ((pos-rider).sqrMagnitude<125*125) frontage.Add(Streets.Map.Nearest(pos));
+            }
+            capacity = Mathf.Min(people.Length,32+4*frontage.Count+12*stops.Count);
+        }
+
+        static Vector3 Kerb(Lane l,float inset)
+        {
+            l.Pose(out var p,out var d);
+            return p-RoadMath.Right(d)*(RoadMath.LaneOffset(l.edge,0)+l.edge.width*.5f+inset)
+                +Vector3.up*(l.edge.Major ? .165f : 0);
+        }
+
+        // Test the whole swept space, including low barriers, before committing to a step.
+        static bool Blocked(Vector3 from,Vector3 to,int mask)
+        {
+            var span = to-from;
+            span.y = 0;
+            return Physics.CheckBox((from+to)*.5f+Vector3.up*.89f,new Vector3(Radius,.69f,span.magnitude*.5f+Radius),
+                span.sqrMagnitude<.00001f ? Quaternion.identity : Quaternion.LookRotation(span),mask,QueryTriggerInteraction.Ignore);
+        }
+
+        bool Occupied(Vector3 at)
+        {
+            foreach (var p in people)
+                if (p.active && (p.pos-at).sqrMagnitude<.64f) return true;
+            return Blocked(at,at,Static|Moving);
+        }
+
+        void Place(int index,Vector3 rider)
+        {
+            bool waiting = stops.Count>0 && index%10==0;
+            bool group = !waiting && index%6==1;
+            for (int attempt=0; attempt<4; attempt++)
+            {
+                Lane l;
+                if (waiting) l = stops[rng.Next(stops.Count)];
+                else if (frontage.Count>0 && attempt<2) l = frontage[rng.Next(frontage.Count)];
+                else
+                {
+                    float angle = Random01()*Mathf.PI*2;
+                    var point = rider+new Vector3(Mathf.Cos(angle),0,Mathf.Sin(angle))*rng.Next(18,126);
+                    l = Streets.Map.Nearest(point);
+                }
+                l.lane = 0;
+                if (l.edge.bridge || l.Stop-l.Start<10) continue;
+                l.s = Mathf.Clamp(l.s+(Random01()-.5f)*(waiting ? 10 : 34),l.Start+3,l.Stop-4);
+                float inset = l.edge.Major ? .52f+Random01()*.78f : .38f+Random01()*.32f;
+                var at = Kerb(l,inset);
+                float range = (at-rider).sqrMagnitude;
+                if (range<9*9 || range>145*145 || Occupied(at)) continue;
+                l.Pose(out _,out var d);
+                var right = RoadMath.Right(d);
+                if (group && index+1<capacity && !people[index+1].active)
+                {
+                    var other = at+d*1.08f;
+                    if (Occupied(other) || Blocked(at,other,Static)) continue;
+                    var third = at+d*.54f-right*.83f;
+                    bool trio = index+2<capacity && !people[index+2].active && inset<.95f && l.edge.Major
+                        && rng.Next(2)==0 && !Occupied(third) && !Blocked(at,third,Static);
+                    var focus = trio ? (at+other+third)/3 : (at+other)*.5f;
+                    StartAt(people[index],l,inset,at,focus-at,true);
+                    StartAt(people[index+1],l,inset,other,focus-other,true);
+                    if (trio) StartAt(people[index+2],l,inset,third,focus-third,true);
+                    groups++;
+                }
+                else
+                {
+                    StartAt(people[index],l,inset,at,waiting ? right-d*.6f : d,waiting);
+                    if (waiting) waitingAtStops++;
+                }
+                return;
+            }
+        }
+
+        void StartAt(Walker p,Lane l,float inset,Vector3 pos,Vector3 facing,bool stands)
+        {
+            p.active = true;
+            p.stands = stands;
+            p.inset = inset;
+            p.wait = p.elapsed = 0;
+            p.pos = p.target = pos;
+            p.lane = l;
+            p.sign = 1;
+            p.crossAt = CanCross(l.edge) && !Hub.Signalled(l.Exit,l.edge.index) && rng.Next(3)==0
+                ? Mathf.Lerp(l.s,l.Stop-2.7f,.45f) : l.Stop-2.7f;
+            p.facing = facing.normalized;
+            p.body.SetPositionAndRotation(pos,Quaternion.LookRotation(p.facing));
+            p.body.gameObject.SetActive(true);
+            p.started = false;
+            p.Animate(!stands);
+        }
+
+        // The right edge of a divided carriageway is a median, never a destination.
+        public static bool CanCross(RoadEdge e) => !e.bridge && !(e.Major && e.oneway);
+
+        void TurnBack(Walker p)
+        {
+            p.sign = -p.sign;
+            p.wait = 0;
+            p.crossAt = p.sign>0 ? p.lane.Stop-2.7f : p.lane.Start+2.7f;
+        }
+
+        void AtEnd(Walker p,float dt)
+        {
+            p.Animate(false);
+            p.wait += dt;
+            if (p.wait<.8f+p.phase) return;
+            var l = p.lane;
+            if (p.sign<0 || !CanCross(l.edge) || p.wait>12) { TurnBack(p); return; }
+            if (Hub.Signalled(l.Exit,l.edge.index) && Hub.SignalState(l.Exit,l.edge.index)!=HR.Core.Light.Red) return;
+            l.Pose(out _,out var d);
+            var across = p.pos+RoadMath.Right(d)*(l.edge.width+2*p.inset);
+            // Include the descent from the pavement to road level in the sweep.
+            if (Blocked(p.pos,across,Static) || Blocked(new Vector3(p.pos.x,0,p.pos.z),
+                new Vector3(across.x,0,across.z),Static)) { TurnBack(p); return; }
+            if (Blocked(p.pos,across,Moving) || !Traffic.Main.SafeToCross(p.pos,across)) return;
+            p.target = across;
+            p.crossing = true;
+            p.returning = false;
+            p.wait = 0;
+            crossing.Add(p);
+        }
+
+        void Move(Walker p,float dt)
+        {
+            var l = p.lane;
+            float step = p.speed*dt;
+            if (!p.crossing)
+            {
+                if (l.s==p.crossAt && (p.target-p.pos).sqrMagnitude<.0001f) { AtEnd(p,dt); return; }
+                l.s = Mathf.MoveTowards(l.s,p.crossAt,step);
+                p.target = Kerb(l,p.inset);
+            }
+            var aim = p.target;
+            if (p.crossing) aim.y = p.pos.y;
+            var next = Vector3.MoveTowards(p.pos,aim,step);
+            if (p.crossing && l.edge.Major)
+            {
+                float left = Vector3.Distance(next,aim);
+                float edge = Mathf.Min(left,l.edge.width+2*p.inset-left);
+                next.y = .165f*Mathf.Clamp01((p.inset+.15f-edge)*3);
+            }
+            if (Blocked(p.pos,next,p.crossing ? Moving : Static|Moving))
+            {
+                p.Animate(false);
+                p.wait += dt;
+                if (!p.crossing && p.wait>1) TurnBack(p);
+                else if (p.crossing && !p.returning && p.wait>1)
+                {
+                    // The rider can enter a crossing after we have set off.
+                    // Retrace the checked route if the original kerb is clear.
+                    var back = Kerb(l,p.inset);
+                    if (!Blocked(p.pos,back,Moving))
                     {
-                        p.wait += dt;
-                        p.Animate(false);
-                        if (p.wait<2 || (p.crossAt==p.lane.Stop && Hub.Signalled(p.lane.Exit,p.lane.edge.index)
-                            && Hub.SignalState(p.lane.Exit,p.lane.edge.index)!=HR.Core.Light.Red)) continue;
-                        p.lane.Pose(out _,out var d);
-                        var across = here+RoadMath.Right(d)*(p.lane.edge.width+2*p.inset);
-                        if (Physics.CheckCapsule(here+Vector3.up,across+Vector3.up,1.1f,
-                            (1<<Layers.Traffic)|(1<<Layers.Player),QueryTriggerInteraction.Ignore)) continue;
-                        p.target = across;
-                        p.crossing = true;
+                        p.target = back;
+                        p.returning = true;
                     }
                 }
-                if ((p.target-here).sqrMagnitude>.00001f) p.body.forward = (p.target-here).normalized;
-                bool moving = (p.target-here).sqrMagnitude>.0004f;
-                p.Animate(moving);
-                p.body.position = Vector3.MoveTowards(here,p.target,step);
-                if (p.crossing && (p.target-p.body.position).sqrMagnitude<.01f)
-                {
-                    p.lane.forward = !p.lane.forward;
-                    p.lane.s = p.lane.edge.length-p.crossAt;
-                    p.crossAt = p.lane.Stop;
-                    p.crossing = false;
-                    p.wait = 0;
-                }
+                return;
             }
+            p.wait = 0;
+            p.lane = l;
+            var dir = next-p.pos;
+            dir.y = 0;
+            if (dir.sqrMagnitude>.000001f)
+                p.body.forward = p.facing = Vector3.RotateTowards(p.facing,dir.normalized,dt*5,0);
+            p.Animate(true);
+            p.body.position = p.pos = next;
+            if (!p.crossing || (p.target-next).sqrMagnitude>.0001f) return;
+            p.crossing = false;
+            crossing.Remove(p);
+            if (p.returning) { TurnBack(p); return; }
+            p.lane.forward = !l.forward;
+            p.lane.s = l.edge.length-l.s;
+            p.crossAt = p.lane.Stop-2.7f;
+            crossed++;
+        }
+
+        internal bool OccupiesRoad(Vector3 pos,Vector3 dir,Vector3 half)
+        {
+            for (int i=0; i<crossing.Count; i++)
+            {
+                var p = crossing[i];
+                if ((p.pos-pos).sqrMagnitude>24*24) continue;
+                // Guard the remaining path also against turning vehicles and
+                // lane changes, which a longitudinal following gap cannot see.
+                var span = p.target-p.pos;
+                span.y = 0;
+                if (Traffic.Touch(p.pos+span*.5f-pos,dir,half,span.normalized,
+                    new Vector3(.46f,0,span.magnitude*.5f+.46f),0)) return true;
+            }
+            return false;
+        }
+
+        // Reserve a crossing only from the moment someone actually steps out.
+        internal float Gap(Vector3 pos,Vector3 dir,Vector3 half,float gap)
+        {
+            for (int i=0; i<crossing.Count; i++)
+            {
+                var p = crossing[i];
+                var delta = p.pos-pos;
+                if (delta.sqrMagnitude>32*32) continue;
+                float ahead = Vector3.Dot(delta,dir);
+                if (ahead<=0 || ahead-half.z-.55f>=gap) continue;
+                var right = RoadMath.Right(dir);
+                float side = Vector3.Dot(delta,right);
+                float end = Vector3.Dot(p.target-pos,right);
+                if (Mathf.Min(side,end)>half.x+Radius || Mathf.Max(side,end)<-half.x-Radius) continue;
+                gap = ahead-half.z-.55f;
+            }
+            return gap;
+        }
+
+        void FixedUpdate()
+        {
+            if (Signals.ReplayTime>=0 || !Hub.WorldReady()) return;
+            long start = Cost.Start();
+            long bytes = Cost.On ? System.GC.GetAllocatedBytesForCurrentThread() : 0;
+            Vector3 rider = Hub.Player.position;
+            if (capacity==0 || (centre-rider).sqrMagnitude>45*45) Refresh(rider);
+            float dt = Time.fixedDeltaTime;
+            int budget = 2;
+            tick++;
+            for (int i=0; i<people.Length; i++)
+            {
+                var p = people[i];
+                if (!p.active)
+                {
+                    if (i<capacity && budget>0) { Place(i,rider); budget--; }
+                    continue;
+                }
+                float dist = (p.pos-rider).sqrMagnitude;
+                if (dist>170*170 || i>=capacity && dist>125*125)
+                {
+                    if (p.crossing) crossing.Remove(p);
+                    p.active = p.crossing = false;
+                    p.body.gameObject.SetActive(false);
+                    continue;
+                }
+                if (p.stands) continue;
+                p.elapsed += dt;
+                if (!p.crossing && dist>50*50 && ((tick+i)&3)!=0) continue;
+                Move(p,p.elapsed);
+                p.elapsed = 0;
+            }
+            if (Cost.On) allocated += System.GC.GetAllocatedBytesForCurrentThread()-bytes;
+            Cost.Stop("street",start);
         }
     }
 }
