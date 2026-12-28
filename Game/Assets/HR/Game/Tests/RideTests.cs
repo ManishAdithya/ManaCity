@@ -68,6 +68,22 @@ namespace HR.Game.Tests
         }
 
         [Test]
+        public void BusReservesItsOwnExitAndCrossingPathsButNotParallelLanes()
+        {
+            var road = new RoadEdge { a=1,b=2,lanes=3 };
+            var onward = new RoadEdge { a=2,b=3,lanes=3 };
+            var bus = new Lane { edge=road,forward=true };
+            var exit = new Lane { edge=onward,forward=true };
+            var other = new Lane { edge=road,forward=true,lane=1 };
+            var next = new Lane { edge=onward,forward=true,lane=1 };
+            Assert.IsFalse(Traffic.ConflictingMerge(bus,exit,other,next,true));
+            Assert.IsTrue(Traffic.ConflictingMerge(bus,exit,other,exit,true));
+            Assert.IsTrue(Traffic.ConflictingMerge(bus,next,other,exit,true));
+            other.edge = new RoadEdge { a=4,b=2 };
+            Assert.IsTrue(Traffic.ConflictingMerge(bus,exit,other,next,true));
+        }
+
+        [Test]
         public void WaitingMergeGetsTheNextGapInArrivalOrder()
         {
             Assert.IsFalse(Traffic.MergeTurn(1,20,3,10,1));

@@ -667,6 +667,15 @@ namespace HR.Game
 
         static bool SameLane(Lane a,Lane b) => a.edge==b.edge && a.forward==b.forward && a.lane==b.lane;
 
+        public static bool ConflictingMerge(Lane first,Lane exit,Lane other,Lane destination,bool heavy)
+        {
+            if (SameLane(exit,destination)) return true;
+            if (!heavy || exit.edge!=destination.edge || first.Exit!=other.Exit) return false;
+            // A bus continuing straight need not wait for all parallel lanes
+            // to empty. Keep the wider reservation when paths can cross.
+            return first.edge!=other.edge || (first.lane-other.lane)*(exit.lane-destination.lane)<=0;
+        }
+
         // Reserve one whole vehicle beyond the box, including space for its rear bumper.
         bool Room(Agent a,Lane exit)
         {
@@ -685,8 +694,7 @@ namespace HR.Game
             {
                 var b = neighbours[i];
                 if (b==a || !b.active) continue;
-                if (b.committed && (SameLane(b.next,exit) ||
-                    b.next.edge==exit.edge && (a.type>=6 || b.type>=6) && b.path.Exit==a.path.Exit) ||
+                if (b.committed && ConflictingMerge(a.path,exit,b.path,b.next,a.type>=6 || b.type>=6) ||
                     SameLane(b.path,exit) && !ExitSpace(a.Half.z*2,b.path.s-exit.Start-b.Half.z))
                 {
                     obstacle = b;
@@ -888,6 +896,10 @@ namespace HR.Game
                 float alignment = Vector3.Dot(b.d,a.d);
                 if (alignment<.45f && (a.turning || impatient || alignment<-.8f)) continue;
                 float free = ahead-a.Half.z-b.Half.z;
+                // A bike already alongside a bus is not following its rear.
+                // Check the full oriented body on every step as usual.
+                if (a.Small && free<0 && alignment>.97f &&
+                    Mathf.Abs(Vector3.Dot(diff,right))>a.Half.x+b.Half.x+.09f) continue;
                 if (free<gap) { a.reason = Stop.Leader; a.blocker = b; gap = free; lead = Mathf.Max(0,b.speed*alignment); }
             }
 
