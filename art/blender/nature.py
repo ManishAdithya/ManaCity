@@ -1,4 +1,4 @@
-"""Leaf-card trees and low-poly street props. blender -b --factory-startup -P art/blender/nature.py -- leaves|trees|props|hedge [--preview dir]"""
+"""Leaf-card trees and low-poly street props. blender -b --factory-startup -P art/blender/nature.py -- leaves|trees|props|hedge|ball [--preview dir]"""
 import sys, os; HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 import random, glob, shutil, subprocess; from lib import *
 ROOT = os.path.abspath(os.path.join(HERE, '../..')); MOD = os.path.join(ROOT, 'art/source/models'); OUT = os.path.join(ROOT, 'Game/Assets/Resources/Props'); args = sys.argv[sys.argv.index('--') + 1:]
@@ -70,6 +70,18 @@ def hedge():
     if PREV:
         m = bpy.data.materials.get('leaves'); nt = m.node_tree; b = next(x for x in nt.nodes if x.type == 'BSDF_PRINCIPLED'); t = nt.nodes.new('ShaderNodeTexImage'); t.image = bpy.data.images.load(OUT + '/Textures/leaves.png'); nt.links.new(t.outputs[0], b.inputs['Base Color']); nt.links.new(t.outputs[1], b.inputs['Alpha'])
         render(f'{PREV}/hedge.jpg', (-1.4, 2.6, .9), (0, 0, .3), res=(640, 400), lens=42, hdri=HD, samples=24)
+
+def ball():
+    """Small divider tree clipped to a ball: a bare stem under a dense round crown."""
+    rnd = random.Random(8); MATS['bark'] = ((.16, .12, .09), 0, .9, {}); MATS['leaves'] = ((.07, .15, .03), 0, .6, {}); bm = bmesh.new(); uvl = bm.loops.layers.uv.new('UVMap'); cl = bm.loops.layers.color.new('Color'); C0 = Vector((0, 0, 1.62)); R = .74
+    for k in range(340):
+        z = 1 - 2 * (k + .5) / 340; a = k * 2.39996; q = math.sqrt(1 - z * z); n = Vector((q * math.cos(a), q * math.sin(a), z * .82)); deep = rnd.uniform(.62, 1); p = C0 + n * (R * deep * (.93 + .07 * math.sin(k * 1.7))); out = (n + Vector([rnd.uniform(-.7, .7) for _ in range(3)])).normalized(); ax = (out * .7 + Vector((rnd.uniform(-.7, .7), rnd.uniform(-.7, .7), .35))).normalized(); sd = ax.cross(out + Vector((.3, .1, 0))).normalized(); s = rnd.uniform(.30, .46); up = ax.cross(sd); c = 0 if k % 3 else 1; u0, v0 = c * .5, .5; ao = .22 + .78 * deep ** 2 * (.62 + .38 * z)
+        v = [[bm.verts.new(p + sd * (i - .5) * s + ax * (j - .5) * s) for i in range(2)] for j in (0, 1)]; f = bm.faces.new((v[0][0], v[0][1], v[1][1], v[1][0]))
+        for l, (x, y) in zip(f.loops, ((0, 0), (1, 0), (1, 1), (0, 1))): l[uvl].uv = (u0 + .5 * (.01 + .98 * x), v0 + .5 * (.01 + .98 * y)); l[cl] = (ao, ao, ao, 1)
+    crown = from_bm(bm, 'balltree_leaves', 0); slot(crown, 'leaves'); crown.data.normals_split_custom_set_from_vertices([((v.co - C0).normalized() * .85 + Vector((0, 0, .3))).normalized() for v in crown.data.vertices])
+    root = node('balltree', [tube('bark', [Vector((0, 0, -.05)), Vector((.03, .01, .55)), Vector((-.02, .02, 1.1)), Vector((0, 0, 1.6))], [.055, .045, .04, .03], seg=7, sub=1, cap=False)]); me = root.data; uv = me.uv_layers.new(name='UVMap')
+    for l in me.loops: v = me.vertices[l.vertex_index].co; uv.data[l.index].uv = (math.atan2(v.y, v.x) / 6.283 * 2, v.z * .5)
+    crown.parent = root; export(root, f'{OUT}/balltree.fbx')
 
 def palm():
     MATS['bark'] = ((.2, .17, .13), 0, .9, {}); MATS['leaves'] = ((.07, .15, .03), 0, .6, {}); H = 8.5; pts = [Vector((.5 * (t / 6) ** 2, 0, H * t / 6)) for t in range(7)]; tr = tube('bark', pts, [.2, .15, .14, .13], seg=10); bm = bmesh.new(); uvl = bm.loops.layers.uv.new('UVMap'); cl = bm.loops.layers.color.new('Color'); top = pts[-1]

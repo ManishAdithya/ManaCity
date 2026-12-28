@@ -39,6 +39,7 @@ namespace HR.World
         /// Box standing on base centre, x along right, z along fwd.
         public void Box(Vector3 basePos, Vector3 right, Vector3 fwd, float sx, float sy, float sz, Color32 col, bool bottom = false)
         {
+            if (Vector3.Dot(Vector3.Cross(right, Vector3.up), fwd) < 0) right = -right; // otherwise the box comes out inside out
             Vector3 r = right * sx * .5f, f = fwd * sz * .5f, u = Vector3.up * sy;
             Vector3 a = basePos - r - f, b = basePos + r - f, cc = basePos + r + f, d = basePos - r + f;
             Panel(a, a + u, b + u, b, col); Panel(b, b + u, cc + u, cc, col); Panel(cc, cc + u, d + u, d, col); Panel(d, d + u, a + u, a, col);

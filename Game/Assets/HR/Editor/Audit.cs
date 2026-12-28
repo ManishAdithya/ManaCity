@@ -59,7 +59,7 @@ namespace HR.EditorTools
                     }
             });
             string sum = $"HR AUDIT {(badWall + badPost + badTurn + failed == 0 ? "PASS" : "FAIL")} tiles {done} failed {failed}, roads {w.edges.Length} in {metres} samples, blocked by walls {badWall}, by posts {badPost}; turns {turns}, blocked {badTurn}; tile build average {total / Math.Max(1, done):F0} ms, slowest {slowest:F0} ms; {clock.Elapsed.TotalSeconds:F0} s";
-            File.WriteAllText("../Builds/audit.txt", sum + "\n" + said); Debug.Log(sum);
+            File.WriteAllText("../Builds/audit.txt", sum + "\n" + said + "\nPetrol bunks\n" + string.Join("\n", TileBuilder.Bunks)); Debug.Log(sum);
         }
         static void Put<T>(Dictionary<long, List<T>> d, long k, T v) { if (!d.TryGetValue(k, out var l)) d[k] = l = new List<T>(); l.Add(v); }
     }

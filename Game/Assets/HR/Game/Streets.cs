@@ -73,6 +73,11 @@ namespace HR.Game
                 if (point.kind=="place") places.Add(point);
                 else landmarks.Add(point);
             }
+            foreach (var (name,x,z,old) in Landmark.All)
+            {
+                landmarks.RemoveAll(p => (p.name==old || p.name==name) && (new Vector2(p.x-x,p.z-z)).sqrMagnitude<150*150);
+                landmarks.Insert(0,new MapPoint { kind="landmark", sub="", name=name, x=x, z=z });
+            }
             places.Sort((a,b)=>string.CompareOrdinal(a.name,b.name));
             foreach (var e in w.edges)
             {

@@ -46,7 +46,12 @@ Shader "HR/Facade"
                 }
                 float plinth = step(q.y, .55) * step(.55, frac(seed * 9.1)); a = lerp(a, SAMPLE_TEXTURE2D(_Stone, sampler_Albedo, q * .8).rgb * .7, plinth);
                 half sm = lerp(lerp((1 - m.g) * .5, .80, tileGloss), .55, plinth); half occ = m.r; half3 emit = 0; float metal = 0;
-                if (style > 3.5 && i.uv.z > .5)
+                if (style > 4.5 && i.uv.z > .5)
+                {   // plain panes of a hand-built front, tinted by the wall colour
+                    float ph = fh / max(1, round(fh / 1.6)); float2 pane = float2(floor(q.x / bw), floor(q.y / ph)), c = float2(frac(q.x / bw) * bw, frac(q.y / ph) * ph); float bar = saturate(1 - band(c.x, .03, bw - .03) * band(c.y, .03, ph - .03)); half3 g = i.col.rgb * i.col.rgb * lerp(.86, 1.06, h21(pane + seed * 31));
+                    a = lerp(g, g * .45 + .05, bar); sm = lerp(.93, .5, bar); ts = lerp(half3((h21(pane) - .5) * .016, (h21(pane + 3) - .5) * .016, 1), half3(0, 0, 1), bar); occ = 1;
+                }
+                else if (style > 3.5 && i.uv.z > .5)
                 {   // glass showroom front: tinted panes in slim aluminium, a spandrel at each floor, blinds and lights behind some of them
                     float pw = bw / 2; float2 pane = float2(floor(q.x / pw), floor(q.y / fh * 2)), c = float2(frac(q.x / pw) * pw, frac(q.y / fh * 2) * fh * .5); float bar = saturate(1 - band(c.x, .035, pw - .035) * band(c.y, .035, fh * .5 - .035)), spandrel = band(l.y, 0, .55), edge = 1 - band(q.x, .3, i.uv1.z - .3) * band(q.y, 0, H - .25), p1 = h21(pane + seed * 31); half3 tint = seed > .66 ? half3(.020, .055, .085) : seed > .33 ? half3(.020, .060, .050) : half3(.055, .050, .045);
                     float blind = step(.62, p1); half3 g = lerp(tint, tint + half3(.10, .095, .085) * lerp(.7, 1, frac(q.y * 12)), blind * .6); g = lerp(g, tint * 1.6 + .015, spandrel); float open = 1 - saturate(bar + edge); a = lerp(a, half3(.42, .43, .44), bar * (1 - edge)); a = lerp(a, g, open); sm = lerp(lerp(sm, .6, bar), .95, open); ts = lerp(ts, half3((h21(pane) - .5) * .02, (h21(pane + 3) - .5) * .02, 1), open); occ = lerp(occ, 1, open); emit = open * (1 - spandrel) * step(.80, h21(pane + seed * 77)) * half3(.95, .78, .52) * .55;

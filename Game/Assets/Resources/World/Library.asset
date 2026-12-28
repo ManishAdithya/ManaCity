@@ -38,6 +38,7 @@ MonoBehaviour:
   - {fileID: 2100000, guid: 29c0dded1f9c5014b808f4395062a831, type: 2}
   - {fileID: 2100000, guid: 74a9b4606f8a716448edfc8c72e13e2c, type: 2}
   - {fileID: 2100000, guid: d6c68543da5e4d34a8db381b4eb87d2f, type: 2}
+  - {fileID: 2100000, guid: 86216ea8bac514040975a649a4ff379c, type: 2}
   props:
   - {fileID: 919132149155446097, guid: 9f21d867f7956a648a82bdd99a4abbd2, type: 3}
   - {fileID: 919132149155446097, guid: 582f2069b5bef30479cf4e5cc76f8c80, type: 3}
@@ -89,6 +90,7 @@ MonoBehaviour:
   - {fileID: 919132149155446097, guid: eb46aa2b7aa90104f83fb7365991cdd1, type: 3}
   - {fileID: 919132149155446097, guid: b3f890a2ecdc8e4448b26417a3ce1d31, type: 3}
   - {fileID: 919132149155446097, guid: 2b95f8a8f5a1a49428774be8f6d8ee18, type: 3}
+  - {fileID: 919132149155446097, guid: c0f2063719f75544292ff2308119f82a, type: 3}
   far1:
   - {fileID: 919132149155446097, guid: ebae58a81b97eb34bbeaaf5d26ad7821, type: 3}
   - {fileID: 919132149155446097, guid: e2cc5d6511bd5d144966f46136008761, type: 3}

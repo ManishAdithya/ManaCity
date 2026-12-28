@@ -15,7 +15,7 @@ namespace HR.World
         /// Angle around the rider as a number from 0 to 1,024, without trigonometry. Even along each side of a square, which is all that is needed.
         static float Turn(float x, float z) { float ax = Math.Abs(x), az = Math.Abs(z), s = ax + az; if (s < 1e-6f) return 0; float t = z / s; return (x < 0 ? 2 - t : z < 0 ? 4 + t : t) * (N / 4f); }
 
-        public void Begin(Vector3 eye) { ex = eye.x; ey = eye.y; ez = eye.z; Array.Clear(ring, 0, ring.Length); Array.Clear(used, 0, used.Length); Ready = true; Walls = 0; }
+        public void Begin(Vector3 eye) { ex = eye.x; ey = eye.y; ez = eye.z; Array.Fill(ring, -1e9f); /* no wall that way: nothing is hidden, not even ground below the eye */ Array.Clear(used, 0, used.Length); Ready = true; Walls = 0; }
 
         public void Add(List<Wall> walls)
         {
