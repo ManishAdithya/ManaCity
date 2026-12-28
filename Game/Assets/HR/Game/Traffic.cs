@@ -11,6 +11,7 @@ namespace HR.Game
         public static Traffic Main;
         public int nearMisses;
         public float horn, density;
+        internal int activeCount, within60;
         readonly System.Random random = new(449);
         readonly HashSet<RoadEdge> nearby = new(2048);
         readonly List<RoadEdge> roads = new(4096), corridor = new(2048);
@@ -58,11 +59,13 @@ namespace HR.Game
 
         internal void Record(int frame)
         {
+            long start = Cost.Start();
             for (int i=0; i<fleet.Length; i++)
             {
                 var a = fleet[i];
                 tape[frame*fleet.Length+i] = new Snapshot { active=a.active, position=a.p, direction=a.d, speed=a.speed };
             }
+            Cost.Stop("street",start);
         }
 
         internal void Playback(int frame)
@@ -371,6 +374,7 @@ namespace HR.Game
         void FixedUpdate()
         {
             if (fleet.Length==0 || showingReplay || !Hub.WorldReady()) return;
+            long frameStart = Cost.Start();
             long start = monitor ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
             long bytes = monitor ? System.GC.GetAllocatedBytesForCurrentThread() : 0;
             rider = Hub.Player.position;
@@ -381,6 +385,7 @@ namespace HR.Game
             hornDelay -= dt;
             horn = Mathf.Max(0,horn-dt);
             density = 0;
+            activeCount = within60 = 0;
             System.Array.Clear(grid,0,grid.Length);
             foreach (var a in fleet) if (a.active) Index(a);
             for (int i=0; i<2; i++)
@@ -393,6 +398,8 @@ namespace HR.Game
                 if (!a.active) continue;
                 float dist = (a.p-rider).sqrMagnitude;
                 if (dist>220*220) { Disable(a); continue; }
+                activeCount++;
+                if (dist<3600) within60++;
                 if (dist<35*35) density += .08f;
                 Around(a.p);
                 Vector3 before = a.p;
@@ -407,6 +414,7 @@ namespace HR.Game
             }
             ticks++;
             if (ticks%25==0) ScanCycles();
+            Cost.Stop("street",frameStart);
             if (!monitor) return;
             allocated += System.GC.GetAllocatedBytesForCurrentThread()-bytes;
             elapsedTicks += System.Diagnostics.Stopwatch.GetTimestamp()-start;

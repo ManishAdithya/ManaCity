@@ -3,6 +3,7 @@ using UnityEngine;
 
 namespace HR.Game
 {
+    [DefaultExecutionOrder(-10)]
     public sealed class Walkers : MonoBehaviour, IGameSystem
     {
         public int Order => -600;
@@ -81,6 +82,7 @@ namespace HR.Game
         void Update()
         {
             if (Time.timeScale==0) return;
+            long start = Cost.Start();
             Vector3 rider = Hub.Player.position;
             float dt = Time.deltaTime;
             foreach (var p in people)
@@ -120,6 +122,7 @@ namespace HR.Game
                     p.wait = 0;
                 }
             }
+            Cost.Stop("street",start);
         }
     }
 }
