@@ -83,7 +83,7 @@ namespace HR.World
         /// Wall of the nala bridge on the side towards the city, pasted over with film posters.
         void PosterWall(Vector3 a, Vector3 b, bool pasted)
         {
-            var f = new Front(new Vector2(a.x, a.z), new Vector2(b.x, b.z), Vector3.zero); if (f.W < .1f) return; d.solid.Panel(f.P(0, 0, .1f), f.P(0, 1.7f, .1f), f.P(f.W, 1.7f, .1f), f.P(f.W, 0, .1f), White); Bar(d.Far(Mat.Paint), f, 0, f.W, 1.05f, 1.72f, -.13f, .1f, C(158, 152, 140)); Bar(d.Far(Mat.Paint), f, 0, f.W, .2f, 1.05f, -.02f, .1f, C(158, 152, 140)); if (pasted) Mark(f, f.W * .5f, .28f, .125f, f.W * .98f, 239, 1.45f);
+            var f = new Front(new Vector2(a.x, a.z), new Vector2(b.x, b.z), Vector3.zero); if (f.W < .1f) return; d.solid.Panel(f.P(0, 0, .1f), f.P(0, 1.7f, .1f), f.P(f.W, 1.7f, .1f), f.P(f.W, 0, .1f), White); Bar(d.Far(Mat.Paint), f, 0, f.W, 1.05f, 1.72f, -.13f, .1f, C(158, 152, 140)); Bar(d.Far(Mat.Paint), f, 0, f.W, .2f, 1.05f, -.02f, .1f, C(158, 152, 140)); if (pasted) Mark(f, f.W * .5f, .28f, .125f, f.W * .98f, Geo.Hash("film" + (int)(a.z * 7)) % 2 == 0 ? 239 : 247, 1.45f);
         }
     }
 }
