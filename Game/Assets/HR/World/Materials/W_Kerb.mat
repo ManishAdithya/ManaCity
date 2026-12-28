@@ -47,6 +47,7 @@ Material:
     m_Floats:
     - _Bump: 0.8
     - _Gloss: 0.8
+    - _Light: 1
     - _Mix: 0
     - _Mode: 0
     - _Tile: 0.5

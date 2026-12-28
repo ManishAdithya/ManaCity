@@ -61,7 +61,7 @@ def atlas():
     print('ATLAS')
 
 # ------------------------------------------------------------------ trees
-def grow(rnd, H, spread, trunk, lift, levels, fork, lean):
+def grow(rnd, H, spread, trunk, lift, levels, fork, lean, reach=1):
     wood, tips = [], []
     def g(p, d, L, r, depth):
         pts, q, dd = [p], p.copy(), d.copy(); m = 5 if depth == 0 else 4
@@ -72,31 +72,35 @@ def grow(rnd, H, spread, trunk, lift, levels, fork, lean):
         if depth == levels: return
         n = fork[depth]; off = rnd.uniform(0, 6.28)
         for k in range(n):
-            a = off + 2 * math.pi * k / n + rnd.uniform(-.45, .45); o = Vector((math.cos(a), math.sin(a), 0)); nd = (dd * rnd.uniform(.35, .75) + o * spread * rnd.uniform(.65, 1.2) + Vector((0, 0, lift * rnd.uniform(.3, 1)))).normalized(); at = pts[-1] if k == 0 else pts[-1 - rnd.randint(0, 2 if depth else 1)]; g(at, nd, L * rnd.uniform(.58, .84), r * rnd.uniform(.5, .62), depth + 1)
+            a = off + 2 * math.pi * k / n + rnd.uniform(-.45, .45); o = Vector((math.cos(a), math.sin(a), 0)); nd = (dd * rnd.uniform(.35, .75) + o * spread * rnd.uniform(.65, 1.2) + Vector((0, 0, lift * rnd.uniform(.3, 1)))).normalized(); at = pts[-1] if k == 0 else pts[-1 - rnd.randint(0, 2 if depth else 1)]; g(at, nd, L * rnd.uniform(.58, .84) * (reach if depth == 0 else 1), r * rnd.uniform(.5, .62), depth + 1)
     g(Vector((0, 0, -.1)), Vector((lean, 0, 1)).normalized(), H, trunk, 0); return wood, tips
 
-def crown(rnd, name, tips, cells, cards, size, droop, flat):
+def crown(rnd, name, tips, cells, cards, size, droop, flat, dry=0, frac=1):
     bm = bmesh.new(); uvl = bm.loops.layers.uv.new('UVMap'); cl = bm.loops.layers.color.new('Color'); P = [t[0] for t in tips]; c = sum(P, Vector()) / len(P); ext = Vector([max(abs((p - c)[i]) for p in P) + size * .4 for i in range(3)]); order = list(range(len(tips))); rnd.shuffle(order)
-    for k in range(cards):
+    for k in range(int(cards * frac)): # a coarser level keeps the first leaf cards of the full tree, so all levels share their shape; the shader folds the others away with distance
         p, d, _ = tips[order[k % len(order)]]; p = p + Vector([rnd.uniform(-.5, .5) for _ in range(3)]) * size * .8; rel = Vector([(p - c)[i] / ext[i] for i in range(3)]); out = Vector((rel.x, rel.y, rel.z * .9 + .15)); out = out.normalized() if out.length > .05 else Vector((0, 0, 1))
         nrm = (out * rnd.uniform(-.2, .8) + Vector([rnd.uniform(-.8, .8) for _ in range(3)]) + Vector((0, 0, flat))).normalized(); up = Vector((0, 0, 1)) - nrm * nrm.z; up = up.normalized() if up.length > .1 else nrm.orthogonal().normalized(); a = rnd.uniform(-.9, .9) + (math.pi if rnd.random() < .5 else 0); rt = nrm.cross(up); u2 = up * math.cos(a) + rt * math.sin(a); r2 = u2.cross(nrm); s = size * rnd.uniform(.7, 1.3); cell = rnd.choice(cells); cu, cv = cell % 4 * .25, .5 if cell < 4 else 0
-        ao = min(1, max(.12, .15 + .85 * min(1, rel.length) ** 1.6 + .25 * rel.z)); vs = []
+        ao = min(1, max(.12, .15 + .85 * min(1, rel.length) ** 1.6 + .25 * rel.z)); leafy = rnd.random(); vs = []
         for j in range(3): vs.append([bm.verts.new(p + r2 * (i - .5) * s + u2 * (j * .5 - .5) * s + nrm * (.16 * s * (1 - (j - 1) ** 2)) - Vector((0, 0, droop * s * abs(j - 1)))) for i in range(2)])
         for j in range(2):
             f = bm.faces.new((vs[j][0], vs[j][1], vs[j + 1][1], vs[j + 1][0]))
-            for l, (x, y) in zip(f.loops, ((0, j / 2), (1, j / 2), (1, (j + 1) / 2), (0, (j + 1) / 2))): l[uvl].uv = (cu + .25 * (.004 + .992 * x), cv + .5 * (.004 + .992 * y)); l[cl] = (ao, rnd.random(), 0, 1)
+            for l, (x, y) in zip(f.loops, ((0, j / 2), (1, j / 2), (1, (j + 1) / 2), (0, (j + 1) / 2))): l[uvl].uv = (cu + .25 * (.004 + .992 * x), cv + .5 * (.004 + .992 * y)); l[cl] = (ao, leafy, dry, (k + .5) / cards)
     ob = from_bm(bm, name + '_leaves', 0); slot(ob, 'foliage'); N = []
     for v in ob.data.vertices: r = v.co - c; r = Vector([r[i] / ext[i] for i in range(3)]); N.append((r.normalized() * .85 + Vector((0, 0, .3))).normalized())
     ob.data.normals_split_custom_set_from_vertices(N); return ob
 
 # name: seed, trunk length, spread, radius, lift, levels, forks, lean, cells, cards, card size, droop, flatness
-TREES = {'tree_rain': (11, 3.0, 1.25, .30, .30, 4, (4, 3, 3, 2), .05, (0, 1), 2600, .95, .05, .25), 'tree_neem': (29, 2.7, .8, .22, .55, 4, (4, 3, 3, 2), .04, (6, 7), 2100, .85, .10, .05), 'tree_ficus': (41, 2.2, .95, .26, .5, 4, (5, 3, 3, 2), .0, (4, 5), 2200, .95, .02, .1), 'tree_gulmohar': (57, 2.6, 1.35, .20, .22, 4, (4, 3, 3, 2), .10, (0, 1, 2), 1900, .85, .06, .4), 'tree_young': (71, 1.7, .75, .07, .5, 3, (4, 3, 2), .08, (4, 6, 7), 520, .62, .06, .1)}
+TREES = {'tree_rain': (11, 3.0, 1.25, .30, .30, 4, (4, 3, 3, 2), .05, (6, 7, 6, 4), 3000, .92, .05, .25), 'tree_neem': (29, 2.7, .8, .22, .55, 4, (4, 3, 3, 2), .04, (6, 7), 2100, .85, .10, .05), 'tree_ficus': (41, 2.2, .95, .26, .5, 4, (5, 3, 3, 2), .0, (4, 5), 2200, .95, .02, .1), 'tree_gulmohar': (57, 2.6, 1.35, .20, .22, 4, (4, 3, 3, 2), .10, (6, 7, 2), 2100, .85, .06, .4), 'tree_young': (71, 1.7, .75, .07, .5, 3, (4, 3, 2), .08, (4, 6, 7), 520, .62, .06, .1),
+    # the dry roadside: thorn trees with crooked stems, eucalyptus with pale trunks, old trees one can see through
+    'tree_thorn': (83, 1.7, .8, .16, .5, 4, (4, 3, 3, 2), .22, (4, 5), 460, .66, .05, .35), 'tree_euca': (97, 6.4, .5, .24, .85, 4, (3, 3, 3, 2), .05, (4, 5), 760, .85, .30, 0), 'tree_open': (113, 2.3, .72, .26, .5, 4, (4, 3, 3, 2), .06, (4, 5, 5, 6), 820, .86, .06, .2)}
+DRY = {'tree_thorn': .75, 'tree_euca': .35, 'tree_open': .3}; REACH = {'tree_thorn': 1.9, 'tree_open': 1.75}
 def trees():
     for name in ([args[1]] if len(args) > 1 and args[1] in TREES else TREES):
-        for lod, (frac, big, deep) in enumerate(((1, 1, 4), (.36, 1.5, 2), (.13, 2.35, 1))):
-            reset(); MATS['bark'] = ((.16, .12, .09), 0, .9, {}); MATS['foliage'] = ((.07, .15, .03), 0, .6, {}); seed, H, spread, tr, lift, lv, fork, lean, cells, cards, size, droop, flat = TREES[name]; wood, tips = grow(random.Random(seed), H, spread, tr, lift, lv, fork, lean)
-            keep = [o for d, o in wood if d <= deep]; [bpy.data.objects.remove(o) for d, o in wood if d > deep]; cr = crown(random.Random(seed + 1), name, tips, cells, int(cards * frac), size * big, droop, flat); out = name + ('_far%d' % lod if lod else ''); root = node(out, keep); me = root.data; uv = me.uv_layers.get('UVMap') or me.uv_layers.new(name='UVMap')
+        for lod, (frac, deep) in enumerate(((1, 4), (.36, 3), (.13, 2))):
+            reset(); MATS['bark'] = ((.16, .12, .09), 0, .9, {}); MATS['foliage'] = ((.07, .15, .03), 0, .6, {}); seed, H, spread, tr, lift, lv, fork, lean, cells, cards, size, droop, flat = TREES[name]; wood, tips = grow(random.Random(seed), H, spread, tr, lift, lv, fork, lean, REACH.get(name, 1))
+            keep = [o for d, o in wood if d <= deep]; [bpy.data.objects.remove(o) for d, o in wood if d > deep]; cr = crown(random.Random(seed + 1), name, tips, cells, cards, size, droop, flat, DRY.get(name, 0), frac); out = name + ('_far%d' % lod if lod else ''); root = node(out, keep); me = root.data; uv = me.uv_layers.get('UVMap') or me.uv_layers.new(name='UVMap')
             for l in me.loops: v = me.vertices[l.vertex_index]; uv.data[l.index].uv = (math.atan2(v.normal.y, v.normal.x) / 6.283 * 2, v.co.z * .6 + (v.co.x + v.co.y) * .3)
+            if name == 'tree_euca': me.materials.clear(); MATS['bark_pale'] = ((.55, .5, .42), 0, .8, {}); slot(root, 'bark_pale')
             cr.parent = root; tri = lambda o: sum(len(p.vertices) - 2 for p in o.data.polygons); print('TREE', out, tri(root), tri(cr), [round(x, 1) for x in cr.dimensions])
             if PREV and lod != 1:
                 for n, f in (('foliage', OUT + '/Textures/foliage.png'), ('bark', ROOT + '/art/source/textures/bark_brown_02_diff.jpg')):
@@ -162,8 +166,19 @@ def props():
         if PREV: show(ob, 'cow')
         one_mat(ob, 'prop_cow'); export(ob, f'{OUT}/cow.fbx'); print('PROP cow', tris(ob), [round(x, 2) for x in ob.dimensions])
     if w == 'thela': thela()
+    if w == 'pole': pole()
     if w == 'signal': signal()
     if w == 'shelter': shelter()
+
+def pole():
+    """Cast concrete electricity pole of the Hyderabad streets: tapering, square, with steel cross arms, porcelain, a street light, a grey fuse box, coils of cable and old bills tied round it."""
+    MATS.update(oldconcrete=((.21, .195, .17), 0, .9, {}), galv=((.45, .46, .47), .8, .45, {}), insulator=((.3, .13, .07), 0, .3, {}), seat=((.02, .02, .02), 0, .6, {}), lampcase=((.6, .6, .6), .2, .4, {}), plate_white=((.8, .8, .78), 0, .5, {}), cloth_red=((.42, .05, .03), 0, .8, {}))
+    reset(); shaft = cyl('oldconcrete', (0, 0, -.1), (0, 0, 8.3), .19, .115, seg=4); shaft.data.transform(Matrix.Rotation(math.pi / 4, 4, 'Z')); p = [shaft]
+    p += [box('galv', (1.5, .07, .07), (0, .09, z), .008) for z in (7.45, 6.55)] + [cyl('insulator', (x, .09, 7.48), (x, .09, 7.66), .035, .028, seg=8, bevel=.006) for x in (-.45, -.15, .15, .45)] + [cyl('insulator', (x, .09, 6.58), (x, .09, 6.74), .03, seg=8) for x in (-.5, .5)] + [both(cyl('galv', (.6, .09, 7.42), (.08, .09, 6.95), .014, seg=6))]
+    p += [box('galv', (.24, .15, .34), (.02, -.21, 1.75), .012), cyl('seat', (.02, -.19, 1.92), (.02, -.14, 5.4), .016, seg=6), tube('galv', [(.1, 0, 6.2), (.7, 0, 6.55), (1.5, 0, 6.62)], .025, seg=8), box('lampcase', (.5, .16, .07), (1.7, 0, 6.6), .02)]
+    p += [torus('seat', (.05 + .03 * k, -.17 - .02 * k, 5.25 - .09 * k), .24 + .02 * k, .014, axis='Y', seg=16, rseg=5) for k in range(3)] + [torus('seat', (-.03, .19, 5.0), .2, .016, axis='Y', seg=16, rseg=5), box('galv', (.32, .05, .05), (0, -.12, 5.45), .005)]
+    p += [box('plate_white', (.36, .012, .48), (.0, -.19, 2.62), .003), box('cloth_red', (.36, .013, .16), (.0, -.191, 2.80), .003), box('plate_white', (.012, .30, .40), (.18, 0, 2.2), .003)]
+    r = node('pole', p); print('PROP pole', tris(r)); show(r, 'pole', 4); export(r, f'{OUT}/pole.fbx')
 
 def signal():
     """Kerb pole with a primary head, and a cantilever arm over the lanes: galvanised steel, black hooded heads with backing boards."""

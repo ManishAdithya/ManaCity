@@ -7,8 +7,18 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: cloth_red
+    second: {fileID: 2100000, guid: 876e4a522ef0b6943b195a1023601f1b, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: concrete
     second: {fileID: 2100000, guid: 090759f7d016a6847937229161bf6b76, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: galv
+    second: {fileID: 2100000, guid: 37072b616b1a76c4b848e790002010b4, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
@@ -22,8 +32,23 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: oldconcrete
+    second: {fileID: 2100000, guid: 41cd780c61d07f341a436e9d66159f8a, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: paint_yellow
     second: {fileID: 2100000, guid: 381b837a8760bcb4a9ceaf8d0b0c0988, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: plate_white
+    second: {fileID: 2100000, guid: 0f06fb90ff5600944bec2e7ae872825c, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: seat
+    second: {fileID: 2100000, guid: c0e0e0984f6dc3f4ebd9dd73bedad11c, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
@@ -131,6 +156,6 @@ ModelImporter:
   importBlendShapeDeformPercent: 1
   remapMaterialsIfMaterialImportModeIsNone: 0
   additionalBone: 0
-  userData: hr4 36700
+  userData: hr4 57580
   assetBundleName: 
   assetBundleVariant: 
