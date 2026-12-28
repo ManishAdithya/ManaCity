@@ -803,8 +803,23 @@ namespace HR.Game
                 for (int k=0; k<count; k++)
                 {
                     var b = neighbours[k];
-                    if (b==a || !b.active || b.wait<1 || Vector3.Dot(b.d,d)>.3f) continue;
-                    if (!Touch(p-b.p,d,a.Half,b.d,b.Half,.1f)) continue;
+                    if (b==a || !b.active || b.wait>=1 && Vector3.Dot(b.d,d)>.3f) continue;
+                    Vector3 at = b.p, facing = b.d;
+                    if (b.wait<1)
+                    {
+                        // Still rolling up to its own line, or turning onto a very short
+                        // road that ends at it: count the place where it will stand.
+                        var stop = b.turning ? b.next : b.path;
+                        if (b.turning) stop.s = stop.Start;
+                        else if (b.committed) continue;
+                        if (stop.edge==null || stop.Exit!=a.path.Exit || stop.edge==a.path.edge ||
+                            stop.Stop-stop.s-b.Half.z>6) continue;
+                        stop.s = Mathf.Max(stop.s,stop.Stop-b.Half.z);
+                        stop.Pose(out at,out facing);
+                        if (!b.turning) at += RoadMath.Right(facing)*b.offset;
+                        if (Vector3.Dot(facing,d)>.3f) continue;
+                    }
+                    if (!Touch(p-at,d,a.Half,facing,b.Half,.1f)) continue;
                     obstacle = b;
                     return false;
                 }
@@ -966,6 +981,8 @@ namespace HR.Game
         static bool GiveWay(Agent a,Agent b)
         {
             if (a.priority>0 || b.next.edge==null || a.path.Exit!=b.path.Exit) return false;
+            // It cannot start before this one has gone, so waiting for it would hold both.
+            if (!b.committed && !b.turning && b.reason==Stop.Exit && b.blocker==a) return false;
             // Reserve the gap through the whole merge, even when the traffic
             // yielding to it has itself been waiting for more than six seconds.
             if (!b.committed && b.path.Stop-b.path.s-b.Half.z<2 && b.blocker!=a &&
