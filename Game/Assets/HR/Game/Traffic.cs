@@ -15,7 +15,7 @@ namespace HR.Game
         readonly System.Random random = new(449);
         readonly HashSet<RoadEdge> nearby = new(2048);
         readonly List<RoadEdge> roads = new(4096), corridor = new(2048);
-        public const int MaxFleet = 152;
+        public const int MaxFleet = 160;
         Agent[] fleet = new Agent[MaxFleet];
         Vector3 centre, rider, heading, riderHalf;
         int capacity, cursor, crossings, violations, over30, over60, recycled, visible, overlaps;
@@ -156,8 +156,6 @@ namespace HR.Game
             parked = monitor && Streets.Arg("-parkTraffic")!=null;
             trace = Streets.Arg("-trafficTrace")!=null;
             if (!int.TryParse(check,out duration) || duration<1) duration = 180;
-            foreach (var point in w.points)
-                if (point.kind=="bus_stop") MapStop(new Vector3(point.x,0,point.z));
             if (Hub.Off("traffic")) fleet = System.Array.Empty<Agent>();
             var routes = new Dictionary<(float,float,bool),bool[]>();
             for (int i=0; i<fleet.Length; i++)
@@ -181,6 +179,8 @@ namespace HR.Game
                 box.center = Vector3.up*a.Half.y;
                 box.size = a.Half*2;
             }
+            foreach (var point in w.points)
+                if (point.kind=="bus_stop") MapStop(new Vector3(point.x,0,point.z));
             Refresh(Hub.Player.position);
         }
 
@@ -269,11 +269,30 @@ namespace HR.Game
         {
             for (int trial=0; trial<12 && roads.Count>0; trial++)
             {
-                var e = corridor.Count>0 && random.Next(100)<70 ? corridor[random.Next(corridor.Count)] : roads[random.Next(roads.Count)];
-                if (a.type>=6 && (!e.Major || e.length<14)) continue;
-                var l = new Lane { edge=e, forward=e.oneway || random.Next(2)==0, lane=a.type==6 ? 0 : random.Next(e.lanes) };
-                if (!HasWayOut(l,a)) continue;
-                l.s = Mathf.Lerp(l.Start,l.Stop,(float)random.NextDouble());
+                Lane l = default;
+                // Start one local service on its approach to the nearest mapped stop.
+                if (initial && a.type==6 && a.id==0 && trial==0)
+                {
+                    float nearest = 155*155;
+                    foreach (var stop in stops)
+                    {
+                        stop.Pose(out var at,out _);
+                        float distance = (at-rider).sqrMagnitude;
+                        if (distance>=nearest || stop.s-stop.Start<a.Half.z+11 || !HasWayOut(stop,a)) continue;
+                        nearest = distance;
+                        l = stop;
+                        l.s = Mathf.Max(l.Start+a.Half.z+1,stop.s-20);
+                    }
+                }
+                if (l.edge==null)
+                {
+                    var road = corridor.Count>0 && random.Next(100)<70 ? corridor[random.Next(corridor.Count)] : roads[random.Next(roads.Count)];
+                    if (a.type>=6 && (!road.Major || road.length<14)) continue;
+                    l = new Lane { edge=road, forward=road.oneway || random.Next(2)==0, lane=a.type==6 ? 0 : random.Next(road.lanes) };
+                    if (!HasWayOut(l,a)) continue;
+                    l.s = Mathf.Lerp(l.Start,l.Stop,(float)random.NextDouble());
+                }
+                var e = l.edge;
                 l.Pose(out var p,out var d);
                 float range = (p-rider).sqrMagnitude;
                 if (range>215*215 || range<(initial ? 12*12 : 55*55) ||
@@ -576,6 +595,9 @@ namespace HR.Game
                 for (int side=0; side<(e.oneway ? 1 : 2); side++)
                 {
                     var l = new Lane { edge=e, forward=side==0 };
+                    int entry = l.forward ? e.a : e.b;
+                    if (Streets.Map.world.nodes[entry].edges.Count<2 ||
+                        fleet.Length>0 && !HasWayOut(l,fleet[0])) continue;
                     for (float s=l.Start+12; s<=l.Stop-10; s+=2)
                     {
                         l.s = s;
