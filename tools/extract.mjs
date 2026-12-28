@@ -181,7 +181,7 @@ const boxOf = (p) => [Math.min(...p.map((q) => q[0])), Math.min(...p.map((q) => 
 /// Share of p that lies inside other houses, from a grid of samples.
 function crowded(p, self) {
   const [x0, z0, x1, z1] = boxOf(p), near = new Set(); for (let i = Math.floor(x0 / HOUSE); i <= Math.floor(x1 / HOUSE); i++) for (let j = Math.floor(z0 / HOUSE); j <= Math.floor(z1 / HOUSE); j++) for (const o of homes.get(i + ',' + j) || []) if (o !== self) near.add(o);
-  let n = 0, hit = 0; for (let i = 0.5; i < 9; i++) for (let j = 0.5; j < 9; j++) { const q = [x0 + ((x1 - x0) * i) / 9, z0 + ((z1 - z0) * j) / 9]; if (!ins(q, p)) continue; n++; for (const o of near) if (ins(q, o.p)) { hit++; break; } } return n ? hit / n : 0;
+  let n = 0, hit = 0; for (let i = 0.5; i < 9; i++) for (let j = 0.5; j < 9; j++) { const q = [x0 + ((x1 - x0) * i) / 9, z0 + ((z1 - z0) * j) / 9]; if (!ins(q, p)) continue; n++; for (const o of near) if (o.p && ins(q, o.p)) { hit++; break; } } return n ? hit / n : 0;
 }
 function fit(o) {
   const segs = around(o.p), worst = (p) => { let w = null; for (const [ei, a, b] of segs) { const e = edges[ei], r = apart(p, a, b), lack = need(e) - r.d; if (lack > 0.02 && (!w || lack > w.lack)) w = { lack, a, ...r, e }; } return w; };
@@ -194,7 +194,6 @@ function fit(o) {
     p = clipTo(p, w.a, w.n, need(w.e) + 0.04); }
   if (best) { o.p = best.p; fitted[best.how]++; if (best.d) fitted.shift += best.d; } else { o.p = null; fitted.dropped++; }
 }
-for (const o of outlines) { const [x0, z0, x1, z1] = boxOf(o.p); for (let i = Math.floor(x0 / HOUSE); i <= Math.floor(x1 / HOUSE); i++) for (let j = Math.floor(z0 / HOUSE); j <= Math.floor(z1 / HOUSE); j++) { const k = i + ',' + j; if (!homes.has(k)) homes.set(k, []); homes.get(k).push(o); } }
 
 function describe({ id, tags, p }) {
   let A = area(p); if (A < 0) { p.reverse(); A = -A; }
@@ -230,7 +229,22 @@ for (const e of els.values()) {
 }
 for (const o of outlines) for (const [ei, a, b] of around(o.p)) { const e = edges[ei], d = apart(o.p, a, b).d; e._room = Math.min(e._room ?? 1e9, d); }
 for (const e of edges) { const room = 2 * (e._room - MARGIN(e)); if (room < e.width) e.width = r1(Math.max(FLOOR(e), room)); delete e._room; }
-for (const o of outlines) fit(o);
+const settle = () => { homes.clear(); for (const o of outlines) if (o.p) { const [x0, z0, x1, z1] = boxOf(o.p); for (let i = Math.floor(x0 / HOUSE); i <= Math.floor(x1 / HOUSE); i++) for (let j = Math.floor(z0 / HOUSE); j <= Math.floor(z1 / HOUSE); j++) { const k = i + ',' + j; if (!homes.has(k)) homes.set(k, []); homes.get(k).push(o); } } };
+settle(); for (const o of outlines) fit(o); settle();
+// Sharp corners: vehicles cut across them, so a house corner that reaches into a turn is shaved off. Same lane and turn shapes as the game (RoadMath, Audit).
+{ const at = new Map(); edges.forEach((e, i) => { for (const n of new Set([e.a, e.b])) { if (!at.has(n)) at.set(n, []); at.get(n).push(i); } });
+  const lens = new Map(), len = (e) => lens.get(e) ?? lens.set(e, e._p.slice(1).reduce((s, q, i) => s + Math.hypot(q[0] - e._p[i][0], q[1] - e._p[i][1]), 0)).get(e), unit = (a, b) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1e-9; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; };
+  const from = (e, n) => (e.a === n ? unit(e._p[0], e._p[1]) : unit(e._p.at(-1), e._p.at(-2))), angle = (u, v) => (Math.acos(Math.max(-1, Math.min(1, u[0] * v[0] + u[1] * v[1]))) * 180) / Math.PI;
+  const trim = (i, n) => { const e = edges[i]; let t = 0; for (const j of at.get(n)) { if (j === i) continue; const o = edges[j], g = angle(from(e, n), from(o, n)); if (g > 150) continue; const r = (g * Math.PI) / 180, s = Math.max(0.35, Math.sin(r)); t = Math.max(t, o.width / 2 / s + (g < 90 ? ((e.width / 2) * Math.abs(Math.cos(r))) / s : 0)); } return Math.min(t, len(e) * 0.45, 18); };
+  const pose = (e, n, d, out) => { const p = e.a === n ? e._p : [...e._p].reverse(); let k = 1; while (k < p.length - 1 && d > Math.hypot(p[k][0] - p[k - 1][0], p[k][1] - p[k - 1][1])) d -= Math.hypot(p[k][0] - p[k - 1][0], p[k][1] - p[k - 1][1]), k++; let u = unit(p[k - 1], p[k]); const c = [p[k - 1][0] + u[0] * d, p[k - 1][1] + u[1] * d]; if (!out) u = [-u[0], -u[1]]; const usable = e.oneway ? e.width : e.width / 2, off = -e.width / 2 + usable / e.lanes / 2; return [[c[0] + u[1] * off, c[1] - u[0] * off], u]; };
+  const mix = (a, b, u) => [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u]; let shaved = 0;
+  for (const [n, list] of at) for (const f of list) for (const t of list) {
+    if (f === t) continue; const a = edges[f], b = edges[t]; if ((a.oneway && a.b !== n) || (b.oneway && b.a !== n)) continue;
+    const [p0, d0] = pose(a, n, trim(f, n), false), [p1, d1] = pose(b, n, trim(t, n), true), arc = Math.max(0.2, Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) * 1.1) * 0.36, c0 = [p0[0] + d0[0] * arc, p0[1] + d0[1] * arc], c1 = [p1[0] - d1[0] * arc, p1[1] - d1[1] * arc];
+    for (let k = 0; k <= 10; k++) { const u = k / 10, x = mix(p0, c0, u), y = mix(c0, c1, u), z = mix(c1, p1, u), q = mix(mix(x, y, u), mix(y, z, u), u);
+      for (const o of homes.get(Math.floor(q[0] / HOUSE) + ',' + Math.floor(q[1] / HOUSE)) || []) { if (!o.p) continue; const r = apart(o.p, q, [q[0] + 0.01, q[1]]), hit = ins(q, o.p); if (!hit && r.d >= 0.95) continue;
+        const cx = o.p.reduce((s, v) => s + v[0], 0) / o.p.length, cz = o.p.reduce((s, v) => s + v[1], 0) / o.p.length, w = hit ? unit(q, [cx, cz]) : r.away, cut = clipTo(o.p, q, w, 1); if (cut.length > 2 && Math.abs(area(cut)) > 16 && Math.abs(area(cut)) > 0.4 * Math.abs(area(o.p))) { o.p = cut; shaved++; } } } }
+  console.log('house corners shaved at sharp turns', shaved); }
 for (const o of outlines) if (o.p) describe(o);
 console.log('houses fitted to streets', { ...fitted, shift: r1(fitted.shift / Math.max(1, fitted.moved)) + ' m on average' });
 

@@ -14,6 +14,7 @@ namespace HR.World
         readonly Dictionary<long, List<(int e, int k)>> segs = new Dictionary<long, List<(int, int)>>();
         readonly Dictionary<string, string> paths = new Dictionary<string, string>();
         readonly ConcurrentDictionary<string, Building[]> cache = new ConcurrentDictionary<string, Building[]>();
+        public readonly List<RoadEdge> Majors = new List<RoadEdge>();
         static long Key(int x, int z) => ((long)x << 32) ^ (uint)z;
         static int C(float v) => Mathf.FloorToInt(v / Cell);
         public string TileAt(float x, float z) => WorldData.TileKey(Mathf.FloorToInt(x / w.tileSize), Mathf.FloorToInt(z / w.tileSize));
@@ -21,6 +22,7 @@ namespace HR.World
         public CityIndex(WorldData world)
         {
             w = world; foreach (var t in w.tiles) paths[t] = WorldData.TilePath(t);
+            foreach (var e in w.edges) if (e.Major) Majors.Add(e);
             foreach (var e in w.edges)
             {
                 RoadMath.Sample(e, e.length * .5f, out var mid, out _); Put(edgesByTile, TileAt(mid.x, mid.z), e.index);
@@ -34,16 +36,20 @@ namespace HR.World
             for (int i = 0; i < w.rails.Length; i++) { var q = w.rails[i].pts; for (int k = 2; k < q.Length; k += 2) { var a = new Vector2(q[k - 2], q[k - 1]); var b = new Vector2(q[k], q[k + 1]); int n = Mathf.CeilToInt(Vector2.Distance(a, b) / (Cell * .5f)); long last = long.MinValue; for (int m = 0; m <= n; m++) { var p = Vector2.Lerp(a, b, n == 0 ? 0 : (float)m / n); long key = Key(C(p.x), C(p.y)); if (key == last) continue; last = key; if (!segs.TryGetValue(key, out var l)) segs[key] = l = new List<(int, int)>(); l.Add((-1 - i, k)); if (m < n) Put(railsByTile, TileAt(p.x, p.y), i); } } }
             foreach (var l in railsByTile.Values) { l.Sort(); for (int i = l.Count - 1; i > 0; i--) if (l[i] == l[i - 1]) l.RemoveAt(i); } Places();
             for (int i = 0; i < w.nodes.Length; i++) Put(nodesByTile, TileAt(w.nodes[i].x, w.nodes[i].z), i);
+            foreach (var n in w.nodes) if (n.edges.Count > 1) { long key = Key(C(n.x), C(n.z)); if (!corners.TryGetValue(key, out var l)) corners[key] = l = new List<Vector2>(); l.Add(new Vector2(n.x, n.z)); }
             foreach (var a in w.areas) { var q = new Vector2[a.pts.Length / 2]; Vector2 lo = Vector2.one * 1e9f, hi = -lo; for (int k = 0; k < q.Length; k++) { q[k] = new Vector2(a.pts[k * 2], a.pts[k * 2 + 1]); lo = Vector2.Min(lo, q[k]); hi = Vector2.Max(hi, q[k]); } closed.Add((q, Rect.MinMaxRect(lo.x, lo.y, hi.x, hi.y))); }
             for (int i = 0; i < w.areas.Length; i++) { var p = w.areas[i].pts; float x = 0, z = 0; for (int k = 0; k < p.Length; k += 2) { x += p[k]; z += p[k + 1]; } Put(areasByTile, TileAt(x * 2 / p.Length, z * 2 / p.Length), i); }
         }
+        /// Within 9 m of a junction, where turning vehicles cut across the corner.
+        public bool Corner(float x, float z) { for (int i = C(x - 9); i <= C(x + 9); i++) for (int j = C(z - 9); j <= C(z + 9); j++) if (corners.TryGetValue(Key(i, j), out var l)) foreach (var p in l) if ((p.x - x) * (p.x - x) + (p.y - z) * (p.y - z) < 81) return true; return false; }
+        readonly Dictionary<long, List<Vector2>> corners = new Dictionary<long, List<Vector2>>();
         static void Put(Dictionary<string, List<int>> d, string k, int v) { if (!d.TryGetValue(k, out var l)) d[k] = l = new List<int>(); l.Add(v); }
 
         /// Clear distance from p to the nearest carriageway edge (negative inside), ignoring one edge.
         public float RoadGap(Vector2 p, int ignore = -1, bool rails = true)
         {
-            float best = 99; int cx = C(p.x), cz = C(p.y);
-            for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) if (segs.TryGetValue(Key(cx + i, cz + j), out var l)) foreach (var (e, k) in l)
+            float best = 99; const float Look = 20; int x1 = C(p.x + Look), z1 = C(p.y + Look); // nobody asks about gaps wider than 11 m
+            for (int i = C(p.x - Look); i <= x1; i++) for (int j = C(p.y - Look); j <= z1; j++) if (segs.TryGetValue(Key(i, j), out var l)) foreach (var (e, k) in l)
                     {
                         if (e == ignore && e >= 0) continue; if (e < 0) { if (!rails) continue; var q = w.rails[-1 - e].pts; best = Mathf.Min(best, Geo.SegDist(p, new Vector2(q[k - 2], q[k - 1]), new Vector2(q[k], q[k + 1])) - 2.4f); continue; } var r = w.edges[e]; var a = r.line[k - 1]; var b = r.line[k];
                         best = Mathf.Min(best, Geo.SegDist(p, new Vector2(a.x, a.z), new Vector2(b.x, b.z)) - r.width * .5f);
@@ -72,7 +78,12 @@ namespace HR.World
                     {
                         float wd = rng.Range(6.5f, 13), dp = rng.Range(9, 14), gap = rng.Next() < .14f ? rng.Range(3, 9) : rng.Range(0, .4f), roll = rng.Next(), set = depth + rng.Range(0, .5f); int lv = roll < .18f ? 1 : roll < .48f ? 2 : roll < .76f ? 3 : roll < .92f ? 4 : 5; if (s + wd > end) break;
                         RoadMath.Sample(e, s + wd * .5f, out var p, out var d); s += wd + gap; var r3 = RoadMath.Right(d) * side; var r = new Vector2(r3.x, r3.z); var f = new Vector2(r.y, -r.x); var o = new Vector2(p.x, p.z) + r * (e.width * .5f + 2.2f + set);
-                        var q = new[] { o - f * wd * .5f, o + f * wd * .5f, o + f * wd * .5f + r * dp, o - f * wd * .5f + r * dp }; var c = o + r * dp * .5f; if (last != null && (Geo.Inside(q[0], last) || Geo.Inside(q[1], last) || Geo.Inside(q[2], last) || Geo.Inside(q[3], last)) || !Vacant(e, q, c)) continue; last = q;
+                        Vector2[] q = null; Vector2 c = default; bool fits = false;
+                        for (int t = 0; t < 3 && !fits; t++)
+                        {   // a full plot if there is room, else a shallow shop, else a one-storey stall row in front of what stands behind
+                            if (t == 1) { if (dp <= 7) continue; dp = 6.4f; lv = Mathf.Min(lv, 2); } else if (t == 2) { dp = 3.8f; lv = 1; } q = new[] { o - f * wd * .5f, o + f * wd * .5f, o + f * wd * .5f + r * dp, o - f * wd * .5f + r * dp }; c = o + r * dp * .5f; fits = !(last != null && (Geo.Inside(q[0], last) || Geo.Inside(q[1], last) || Geo.Inside(q[2], last) || Geo.Inside(q[3], last))) && Vacant(e, q, c);
+                        }
+                        if (!fits) continue; last = q;
                         list.Add(new Building { id = "f" + id + "_" + side + "_" + n, kind = "commercial", levels = lv, height = lv * 3.25f, estimated = true, front = 0, frontDist = set, area = wd * dp, x = c.x, z = c.y, pts = new[] { q[0].x, q[0].y, q[1].x, q[1].y, q[2].x, q[2].y, q[3].x, q[3].y } });
                     }
                 }
