@@ -79,8 +79,14 @@ namespace HR.Game.Tests
             Assert.IsFalse(Traffic.ConflictingMerge(bus,exit,other,next,true));
             Assert.IsTrue(Traffic.ConflictingMerge(bus,exit,other,exit,true));
             Assert.IsTrue(Traffic.ConflictingMerge(bus,next,other,exit,true));
-            other.edge = new RoadEdge { a=4,b=2 };
+            road.line = new[] { Vector3.zero, Vector3.forward*8 };
+            road.dist = new[] { 0f,8f };
+            road.length = 8;
+            other.edge = new RoadEdge { a=4,b=2,lanes=2,length=8,
+                line=new[] { Vector3.left*8,Vector3.zero },dist=road.dist };
             Assert.IsTrue(Traffic.ConflictingMerge(bus,exit,other,next,true));
+            other.edge.line = new[] { Vector3.right*4,Vector3.right*4+Vector3.forward*8 };
+            Assert.IsFalse(Traffic.ConflictingMerge(bus,exit,other,next,true));
         }
 
         [Test]

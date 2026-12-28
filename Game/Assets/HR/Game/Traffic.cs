@@ -673,7 +673,14 @@ namespace HR.Game
             if (!heavy || exit.edge!=destination.edge || first.Exit!=other.Exit) return false;
             // A bus continuing straight need not wait for all parallel lanes
             // to empty. Keep the wider reservation when paths can cross.
-            return first.edge!=other.edge || (first.lane-other.lane)*(exit.lane-destination.lane)<=0;
+            if (first.edge==other.edge) return (first.lane-other.lane)*(exit.lane-destination.lane)<=0;
+            first.s = first.Stop;
+            other.s = other.Stop;
+            first.Pose(out var p,out var d);
+            other.Pose(out var q,out var f);
+            if (Vector3.Dot(d,f)<.8f) return true;
+            float side = Vector3.Dot(p-q,RoadMath.Right((d+f).normalized));
+            return Mathf.Abs(side)<2.7f || side*(exit.lane-destination.lane)<=0;
         }
 
         // Reserve one whole vehicle beyond the box, including space for its rear bumper.
@@ -847,11 +854,17 @@ namespace HR.Game
 
         static bool GiveWay(Agent a,Agent b)
         {
-            if (a.priority>0 || b.next.edge==null || a.path.Exit!=b.path.Exit || b.path.edge==a.path.edge) return false;
+            if (a.priority>0 || b.next.edge==null || a.path.Exit!=b.path.Exit) return false;
+            // Reserve the gap through the whole merge, even when the traffic
+            // yielding to it has itself been waiting for more than six seconds.
+            if (!b.committed && b.path.Stop-b.path.s-b.Half.z<2 && b.blocker!=a &&
+                (b.reason==Stop.Exit || b.reason==Stop.Yield) &&
+                MergeTurn(b.queued,a.arrival,a.id,b.arrival,b.id) &&
+                ConflictingMerge(a.path,a.next,b.path,b.next,a.type>=6 || b.type>=6) &&
+                Hub.SignalState(b.path.Exit,b.path.edge.index)==HR.Core.Light.Green) return true;
+            if (b.path.edge==a.path.edge) return false;
             if (a.queued>6) return false;
             if (b.committed) return b.wait<2;
-            if (a.next.edge==b.next.edge && MergeTurn(b.queued,a.arrival,a.id,b.arrival,b.id)
-                && Hub.SignalState(b.path.Exit,b.path.edge.index)==HR.Core.Light.Green) return true;
             if (b.arrival==0 || b.wait>=2 && b.priority<=0) return false;
             // An earlier arrival finally gets a gap even on a busy side street.
             bool first = b.priority>0 || GoesFirst(b.path.edge.Major,b.arrival,b.id,
