@@ -14,3 +14,6 @@ art/source/
 __pycache__/
 data/refs/
 data/ms-footprints.gz
+
+# street photos sent by the user: reference only, never in the game or the repository
+myphotos/

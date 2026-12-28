@@ -282,6 +282,8 @@ for (const e of edges) { const room = 2 * (e._room - MARGIN(e)); if (room < e.wi
     if (len >= 60 || rim.length < 2 || !rim[0] || !rim[1] || rim[0].lanes >= e.lanes || rim[1].lanes >= e.lanes) continue; const lanes = Math.max(rim[0].lanes, rim[1].lanes), width = Math.max(rim[0].width, rim[1].width); for (const o of run) { o.lanes = lanes; o.width = Math.min(o.width, width); n++; } }
   console.log('short extra lanes smoothed', n); }
 const settle = () => { homes.clear(); for (const o of outlines) if (o.p) { const [x0, z0, x1, z1] = boxOf(o.p); for (let i = Math.floor(x0 / HOUSE); i <= Math.floor(x1 / HOUSE); i++) for (let j = Math.floor(z0 / HOUSE); j <= Math.floor(z1 / HOUSE); j++) { const k = i + ',' + j; if (!homes.has(k)) homes.set(k, []); homes.get(k).push(o); } } };
+// The island with the golden statue in old Alwal stands between two short one-way arms.
+for (const e of edges) if (e.name === 'towards alwal' && e.oneway && e.length < 25 && e._p.some((p) => Math.hypot(p[0] - 2967, p[1] - 748) < 12)) { e.width = 4.4; e.lanes = 1; }
 // Buildings OpenStreetMap does not have (tools/footprints.mjs). They come after the streets have found their width, so a rough outline never narrows a road.
 { const f = path.join(ROOT, 'data/extra-buildings.json'); if (fs.existsSync(f)) JSON.parse(fs.readFileSync(f)).forEach((b) => { const x = b.p.reduce((s, q) => s + q[0], 0) / b.p.length, z = b.p.reduce((s, q) => s + q[1], 0) / b.p.length; if (within(QUIET, x, z)) return; outlines.push({ id: b.s + Math.round(x * 10) + '_' + Math.round(z * 10), tags: { building: 'yes' }, p: b.p.map((q) => [...q]), src: b.s }); }); else console.log('no data/extra-buildings.json: only OpenStreetMap buildings'); }
 settle(); for (const o of outlines) fit(o); settle();

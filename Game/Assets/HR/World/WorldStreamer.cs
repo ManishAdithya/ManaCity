@@ -29,7 +29,7 @@ namespace HR.World
         struct Part { public bool paint; public Mesh mesh; public Material mat; public int sub; public Matrix4x4 local; }
 
         CityIndex index; Library lib; readonly Dictionary<long, Tile> live = new Dictionary<long, Tile>(); readonly HashSet<long> pending = new HashSet<long>(), known = new HashSet<long>(); static long Id(int x, int z) => ((long)x << 32) ^ (uint)z; readonly ConcurrentQueue<(int x, int z, TileData d, Exception e)> done = new ConcurrentQueue<(int, int, TileData, Exception)>();
-        readonly List<Part>[] parts = new List<Part>[(int)Prop.Count], far1 = new List<Part>[(int)Prop.Count], far2 = new List<Part>[(int)Prop.Count]; static readonly float[] Reach = { 380, 380, 380, 380, 260, 330, 85, 45, 230, 260, 120, 120, 150, 90, 70, 70, 80, 70, 60, 80, 70, 60, 50, 90, 80, 80, 120, 120, 120, 150, 170, 170, 170, 170, 170, 170, 170, 190, 130, 130, 75, 260, 75, 130, 220, 330, 300, 380, 380, 380, 130, 230, 170, 200 };
+        readonly List<Part>[] parts = new List<Part>[(int)Prop.Count], far1 = new List<Part>[(int)Prop.Count], far2 = new List<Part>[(int)Prop.Count]; static readonly float[] Reach = { 380, 380, 380, 380, 260, 380, 380, 380, 330, 85, 45, 230, 260, 120, 120, 150, 90, 70, 70, 80, 70, 60, 80, 70, 60, 50, 90, 80, 80, 120, 120, 120, 150, 170, 170, 170, 170, 170, 170, 170, 190, 130, 130, 75, 260, 75, 130, 220, 330, 300, 380, 380, 380, 130, 230, 170, 200 };
         static bool Parked(Prop p) => p == Prop.Scooter || p == Prop.Bike || p >= Prop.ScooterB && p <= Prop.Van;
         int radius = 3; float detail = 150, reachScale = 1; SemaphoreSlim gate; Transform boards; float S;
         Material[] paints; readonly bool offProps = Hub.Off("props");
@@ -37,7 +37,7 @@ namespace HR.World
         public void Begin(WorldData w)
         {
             lib = Library.Get; if (!lib) { Debug.LogError("World library missing: run HR.EditorTools.ProjectSetup.Run"); return; }
-            paints = Resources.LoadAll<Material>("Paints"); S = w.tileSize; index = new CityIndex(w); gate = new SemaphoreSlim(Mathf.Clamp(SystemInfo.processorCount / 4, 1, 3)); void Know(string t) { int at = t.IndexOf('_', 1); known.Add(Id(int.Parse(t.Substring(0, at)), int.Parse(t.Substring(at + 1)))); } foreach (var t in w.tiles) Know(t); foreach (var k in index.edgesByTile.Keys) Know(k);
+            TileBuilder.Measure(lib); TileBuilder.ReadStrays(System.IO.Path.Combine(Application.streamingAssetsPath, "World", "strays.txt")); paints = Resources.LoadAll<Material>("Paints"); S = w.tileSize; index = new CityIndex(w); gate = new SemaphoreSlim(Mathf.Clamp(SystemInfo.processorCount / 4, 1, 3)); void Know(string t) { int at = t.IndexOf('_', 1); known.Add(Id(int.Parse(t.Substring(0, at)), int.Parse(t.Substring(at + 1)))); } foreach (var t in w.tiles) Know(t); foreach (var k in index.edgesByTile.Keys) Know(k);
             GameObject Of(GameObject[] a, int i) => a != null && i < a.Length ? a[i] : null; for (int i = 0; i < parts.Length; i++) { parts[i] = Collect(Of(lib.props, i)); far1[i] = Collect(Of(lib.far1, i)); far2[i] = Collect(Of(lib.far2, i)); }
             Hub.WorldReady = Ready; Hub.ApplyQuality += Quality; Quality(2); Signs(w);
         }
@@ -119,7 +119,7 @@ namespace HR.World
         MeshRenderer Show(MeshBuf b, Mat m, Transform parent, bool shadow)
         {
             var g = new GameObject(m.ToString()) { layer = m == Mat.Road ? 4 : m == Mat.Contact || parent.name == "Detail" ? 1 : 0 }; g.transform.SetParent(parent, false); g.AddComponent<MeshFilter>().sharedMesh = b.Upload(m.ToString()); var r = g.AddComponent<MeshRenderer>(); r.sharedMaterial = lib.materials[(int)m]; r.lightProbeUsage = LightProbeUsage.Off;
-            r.shadowCastingMode = shadow && m != Mat.Road && m != Mat.Ground && m != Mat.Paver && m != Mat.Grass && m != Mat.Water && m != Mat.Yard && m != Mat.Contact && m != Mat.Mark ? ShadowCastingMode.On : ShadowCastingMode.Off; return r;
+            r.shadowCastingMode = shadow && m != Mat.Road && m != Mat.Ground && m != Mat.Paver && m != Mat.Grass && m != Mat.Water && m != Mat.Yard && m != Mat.Contact && m != Mat.Mark && m != Mat.Mark2 && m != Mat.Mark3 ? ShadowCastingMode.On : ShadowCastingMode.Off; return r;
         }
 
         /// Every object picks its own detail level. What the rider sees and what only the mirrors or shadows need are drawn separately, so each camera can skip the other half.
@@ -140,9 +140,13 @@ namespace HR.World
             }
         }
         bool Hidden(in Bounds b) => sky.Ready && sky.Hidden(b.min.x, b.min.z, b.max.x, b.max.z, b.max.y);
+        static readonly int EyeId = Shader.PropertyToID("_HREye");
+        /// Which set of leaf cards a tree needs at a distance; the numbers belong to Leaf() in Foliage.shader. Level 2 only throws a coarser shadow than level 1.
+        static int TreeLevel(float d) => d < 34.5f ? 0 : d < 40.5f ? 1 : d < 82.5f ? 2 : 3;
+        List<Part> Crown(int p, int lod) => lod == 0 ? parts[p] : lod < 3 ? far1[p] : far2[p];
         void DrawProps()
         {
-            var cam = Hub.Camera; if (!cam || index == null) return; var eye = cam.transform.position; Hide(eye); if (offProps) return; GeometryUtility.CalculateFrustumPlanes(cam, planes); foreach (var k in live2) { k.m.Clear(); k.shade.Clear(); foreach (var l in k.tint) l?.Clear(); } live2.Clear();
+            var cam = Hub.Camera; if (!cam || index == null) return; var eye = cam.transform.position; Shader.SetGlobalVector(EyeId, eye); Hide(eye); if (offProps) return; GeometryUtility.CalculateFrustumPlanes(cam, planes); foreach (var k in live2) { k.m.Clear(); k.shade.Clear(); foreach (var l in k.tint) l?.Clear(); } live2.Clear();
             Vector3 n0 = planes[0].normal, n1 = planes[1].normal, n2 = planes[2].normal, n3 = planes[3].normal; float d0 = planes[0].distance, d1 = planes[1].distance, d2 = planes[2].distance, d3 = planes[3].distance;
             foreach (var t in live.Values) foreach (var (p, m, b) in t.props)
                 {
@@ -151,7 +155,7 @@ namespace HR.World
                     {
                         var c = new Vector3(m[i].m03, m[i].m13 + size * .4f, m[i].m23); float dist = Vector3.Distance(c, eye); if (dist > reach) continue; bool unseen = all || sky.Ready && dist > 12 && sky.Hidden(c.x, c.z, rad, m[i].m13 + size * top); if (unseen && dist > shadeFront) continue;
                         bool front = Vector3.Dot(n0, c) + d0 > -size && Vector3.Dot(n1, c) + d1 > -size && Vector3.Dot(n2, c) + d2 > -size && Vector3.Dot(n3, c) + d3 > -size; if (!front && dist > back) continue;
-                        int lod = tree ? dist < 20 ? 0 : dist < 70 ? 1 : 2 : Mathf.Clamp(Mathf.FloorToInt(Mathf.Log(Mathf.Max(1, dist / (parked ? 3.6f : p <= Prop.Weed ? 6 : 7)), 2) * (parked ? 1.75f : p <= Prop.Weed ? 1.3f : 1)), 0, p <= Prop.Weed ? 4 : Lods - 2); if (!front && lod < Lods - 1 && (!tree || lod == 0)) lod++; if (parked && lod > 3) lod |= 1; // few distinct levels keep the draw count low
+                        int lod = tree ? TreeLevel(Vector3.Distance(new Vector3(m[i].m03, m[i].m13, m[i].m23), eye)) : Mathf.Clamp(Mathf.FloorToInt(Mathf.Log(Mathf.Max(1, dist / (parked ? 3.6f : p <= Prop.Weed ? 6 : 7)), 2) * (parked ? 1.75f : p <= Prop.Weed ? 1.3f : 1)), 0, p <= Prop.Weed ? 4 : Lods - 2); if (!front && lod < Lods - 1 && !tree) lod++; if (parked && lod > 3) lod |= 1; // few distinct levels keep the draw count low
                         int hue = parked ? (int)((uint)(c.x * 13.7f + c.z * 7.3f + 1e6f) % Hues) : 0, key = ((int)p * Lods + lod) * 2 + (front ? 1 : 0); var k = buckets[key] ??= new Bucket { p = p, lod = lod, front = front }; if (k.m.Count == 0 && k.shade.Count == 0) { live2.Add(k); k.b = new Bounds(c, Vector3.zero); k.near = dist; } else { k.b.Encapsulate(c); if (dist < k.near) k.near = dist; } if (!unseen) k.m.Add(m[i]); if (dist < (front ? shadeFront : shadeBack)) k.shade.Add(m[i]); if (parked && !unseen) (k.tint[hue] ??= new List<Matrix4x4>(16)).Add(m[i]);
                     }
                 }
@@ -160,7 +164,7 @@ namespace HR.World
             {
                 if (noTrees && k.p <= Prop.Weed || noParked && Parked(k.p)) continue; bool tree = k.p <= Prop.Palm, tall = tree || k.p == Prop.Pole || k.p == Prop.Lamp || k.p >= Prop.Shelter && k.p != Prop.Pump && k.p != Prop.Hedge; k.b.Expand(Size(k.p) * 2.4f); int pi = (int)k.p, layer = tall ? 0 : 1;
                 // only the copies close enough to throw a visible shadow go into the shadow map, a step or two coarser
-                if (tree && far1[pi].Count > 0) { Draw(k, k.lod == 0 ? parts[pi] : k.lod == 1 ? far1[pi] : far2[pi], -k.lod, false, layer); if (k.shade.Count > 0) Draw(k, k.lod == 0 ? far1[pi] : far2[pi], 0, true, layer); }
+                if (tree && far1[pi].Count > 0) { Draw(k, Crown(pi, k.lod), -(k.lod + 1) / 2, false, layer); if (k.shade.Count > 0) Draw(k, k.lod < 2 ? far1[pi] : far2[pi], 0, true, layer); }
                 else { int lod = tree ? 0 : k.lod; Draw(k, parts[pi], lod, false, layer); if (k.shade.Count > 0) Draw(k, parts[pi], lod + (Parked(k.p) ? 2 : 1), true, layer); }
             }
         }
@@ -171,7 +175,7 @@ namespace HR.World
         {
             var cs = new System.Text.StringBuilder("HR TALLY draws " + calls / 200); for (int i = 0; i < callsBy.Length; i++) { if (callsBy[i] >= 200) cs.Append(' ').Append((Prop)i).Append(' ').Append(callsBy[i] / 200); callsBy[i] = 0; } calls = 0; Debug.Log(cs.ToString());
             var sum = new Dictionary<Prop, (long tris, int n, string lods)>(); long all = 0;
-            foreach (var k in live2) { long t = 0; bool tree = k.p <= Prop.Palm; int lod = tree ? 0 : k.lod; foreach (var q in tree && far1[(int)k.p].Count > 0 ? k.lod == 0 ? parts[(int)k.p] : k.lod == 1 ? far1[(int)k.p] : far2[(int)k.p] : parts[(int)k.p]) t += q.mesh.GetLod(q.sub, Mathf.Min(lod, q.mesh.lodCount - 1)).indexCount / 3; t *= k.m.Count; all += t; sum.TryGetValue(k.p, out var o); sum[k.p] = (o.tris + t, o.n + k.m.Count, o.lods + " " + k.lod + (k.front ? "f" : "b") + k.m.Count); }
+            foreach (var k in live2) { long t = 0; bool tree = k.p <= Prop.Palm; int lod = tree ? 0 : k.lod; foreach (var q in tree && far1[(int)k.p].Count > 0 ? Crown((int)k.p, k.lod) : parts[(int)k.p]) t += q.mesh.GetLod(q.sub, Mathf.Min(lod, q.mesh.lodCount - 1)).indexCount / 3; t *= k.m.Count; all += t; sum.TryGetValue(k.p, out var o); sum[k.p] = (o.tris + t, o.n + k.m.Count, o.lods + " " + k.lod + (k.front ? "f" : "b") + k.m.Count); }
             var l = new List<KeyValuePair<Prop, (long tris, int n, string lods)>>(sum); l.Sort((a, b) => b.Value.tris.CompareTo(a.Value.tris)); long near = 0, wide = 0, nearN = 0, wideN = 0; foreach (var t in live.Values) foreach (var mf in t.root.GetComponentsInChildren<MeshFilter>()) { long c = mf.sharedMesh.GetIndexCount(0) / 3; if (mf.transform.parent.name == "Detail") { near += c; nearN++; } else { wide += c; wideN++; } } Debug.Log($"HR TALLY tiles detail {near / 1000}k in {nearN}, wide {wide / 1000}k in {wideN}"); var w = new System.Text.StringBuilder("HR TALLY " + all / 1000 + "k\n"); foreach (var e in l) w.Append("HR TALLY ").Append(e.Key).Append(' ').Append(e.Value.tris / 1000).Append("k n").Append(e.Value.n).Append(" lods ").Append(parts[(int)e.Key].Count > 0 ? parts[(int)e.Key][0].mesh.lodCount : 0).Append(e.Value.lods).Append('\n'); Debug.Log(w.ToString());
         }
         void Draw(Bucket k, List<Part> set, int lod, bool shade, int layer)
@@ -186,7 +190,7 @@ namespace HR.World
         void Send(Bucket k, Part q, Material mat, List<Matrix4x4> m, int lod, ShadowCastingMode shadow, int layer)
         {
             calls++; callsBy[(int)k.p]++;
-            var rp = new RenderParams(mat) { worldBounds = k.b, forceMeshLod = Mathf.Min(lod < 0 ? q.mat.name == "bark" ? -2 * lod : 0 : lod, Mathf.Max(0, q.mesh.lodCount - 1)), shadowCastingMode = shadow, receiveShadows = true, layer = layer };
+            var rp = new RenderParams(mat) { worldBounds = k.b, forceMeshLod = Mathf.Min(lod < 0 ? q.mat.name.StartsWith("bark") ? -2 * lod : 0 : lod, Mathf.Max(0, q.mesh.lodCount - 1)), shadowCastingMode = shadow, receiveShadows = true, layer = layer };
             for (int a = 0; a < m.Count; a += 400) { int n = Mathf.Min(400, m.Count - a); if (q.local.isIdentity) Graphics.RenderMeshInstanced(rp, q.mesh, q.sub, m, n, a); else { for (int i = 0; i < n; i++) scratch[i] = m[a + i] * q.local; Graphics.RenderMeshInstanced(rp, q.mesh, q.sub, scratch, n); } }
         }
 

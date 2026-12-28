@@ -53,7 +53,7 @@ namespace HR.World
         /// Lean-to of poles, tin and tarpaulin. kind: 0 open yard, 1 open front with goods, 2 front covered by a sagging tarpaulin, 3 closed tin walls.
         void Shed(in Front f, float s0, float s1, float o1, float o0, float h, Color32 roof, Color32 wall, int kind, uint seed)
         {
-            var r = new Rng(seed + 77); var tin = d.Far(kind == 3 ? Mat.Iron : Mat.Paint); var cloth = d.Far(kind == 3 ? Mat.Iron : Mat.Paint); float back = h - .5f, W = s1 - s0;
+            if (OnRoad(f.P(s0, 0, o1)) || OnRoad(f.P((s0 + s1) * .5f, 0, o1)) || OnRoad(f.P(s1, 0, o1)) || OnRoad(f.P(s0, 0, o0)) || OnRoad(f.P((s0 + s1) * .5f, 0, (o0 + o1) * .5f)) || OnRoad(f.P(s1, 0, o0))) return; var r = new Rng(seed + 77); var tin = d.Far(kind == 3 ? Mat.Iron : Mat.Paint); var cloth = d.Far(kind == 3 ? Mat.Iron : Mat.Paint); float back = h - .5f, W = s1 - s0;
             void Both(MeshBuf m, Vector3 a, Vector3 b, Vector3 c, Vector3 e, Color32 q) { m.Panel(a, b, c, e, q); m.Panel(e, c, b, a, Shade(q, .8f)); }
             Vector3 A(float s, float y, float o, Front g) => g.P(s, y, o); int n = Mathf.Max(2, Mathf.RoundToInt(W / 3)); float sag = kind == 3 ? 0 : .16f;
             for (int i = 0; i < n; i++)
@@ -74,6 +74,9 @@ namespace HR.World
         }
 
         /// Green shade net tied to poles.
+        /// Whether a point of a front lies on a road or right at its edge.
+        bool OnRoad(Vector3 local) { var p = W3(local); return ix.RoadGap(new Vector2(p.x, p.z)) < .35f; }
+        bool Crosses(in Front f) { int n = Mathf.Max(2, Mathf.CeilToInt(f.W / 2)); for (int i = 0; i <= n; i++) if (OnRoad(f.P(f.W * i / n, 0, 0))) return true; return false; }
         void Netting(in Front f, float s0, float s1, float o, float h, Color32 c)
         {
             var r = new Rng(5); var m = d.Far(Mat.Paint); float ly = h, lo = 0; for (float s = s0; s < s1; s += 1.1f) { float y = h - r.Range(0, .32f), z = r.Range(-.16f, .16f), k = r.Range(.8f, 1.1f); Vector3 a = f.P(s, .05f, o + lo * .4f), b = f.P(s, ly, o + lo), e = f.P(s + 1.1f, y, o + z), g = f.P(s + 1.1f, .05f, o + z * .4f); var t = Shade(c, k); m.Panel(a, b, e, g, t); m.Panel(g, e, b, a, Shade(t, .75f)); d.solid.Panel(a, b, e, g, White); ly = y; lo = z; }

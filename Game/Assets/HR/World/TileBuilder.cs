@@ -5,8 +5,8 @@ using UnityEngine;
 
 namespace HR.World
 {
-    enum Mat { Road, Ground, Paver, Kerb, Concrete, Facade, Roof, Shutter, Metal, Paint, Sign, Water, Grass, Cable, Tank, Yard, Block, Iron, Place, Contact, Name0, Name1, Name2, Name3, Ads, Mark, Count }
-    enum Prop { Rain, Neem, Ficus, Gulmohar, Young, Palm, Shrub, Weed, Pole, Lamp, Scooter, Bike, CoveredCar, Cart, Crate, CrateB, Trash, Cement, Box, Bench, Tyre, Lpg, Bottle, UtilityBox, PowerBox, Bin, ScooterB, BikeB, BikeC, Auto, Hatch, HatchB, Sedan, Suv, HatchC, SedanB, SuvC, Van, Fruit, Snacks, Chair, Tanks, Aircon, Cow, Shelter, Vimana, Shrine, Dome, Minaret, Steeple, Pump, Mast, Hedge, Ball, Count }
+    enum Mat { Road, Ground, Paver, Kerb, Concrete, Facade, Roof, Shutter, Metal, Paint, Sign, Water, Grass, Cable, Tank, Yard, Block, Iron, Place, Contact, Name0, Name1, Name2, Name3, Ads, Mark, Mark2, Mark3, Stone, Count }
+    enum Prop { Rain, Neem, Ficus, Gulmohar, Young, Thorn, Euca, Open, Palm, Shrub, Weed, Pole, Lamp, Scooter, Bike, CoveredCar, Cart, Crate, CrateB, Trash, Cement, Box, Bench, Tyre, Lpg, Bottle, UtilityBox, PowerBox, Bin, ScooterB, BikeB, BikeC, Auto, Hatch, HatchB, Sedan, Suv, HatchC, SedanB, SuvC, Van, Fruit, Snacks, Chair, Tanks, Aircon, Cow, Shelter, Vimana, Shrine, Dome, Minaret, Steeple, Pump, Mast, Hedge, Ball, Count }
 
     sealed class TileData
     {
@@ -52,7 +52,7 @@ namespace HR.World
         {
             string key = WorldData.TileKey(tx, tz); var b = new TileBuilder(ix, key); float S = ix.w.tileSize; b.O = b.d.origin = new Vector3(tx * S, 0, tz * S);
             for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) { string k = WorldData.TileKey(tx + i, tz + j); foreach (var q in ix.Buildings(k)) b.Block(q); if (ix.edgesByTile.TryGetValue(k, out var near)) foreach (int e in near) foreach (var q in ix.Frontage(e)) b.Block(q); }
-            if (tx is -1 or 0 && tz is -1 or 0) { b.Garden(tx == 0 && tz == 0); b.VivaGarden(tx == -1 && tz == -1); if (tx == -1 && tz == 0) b.Dishes(new Vector3(-37, 14.6f, 6.4f)); if (tx == 0 && tz == 0) { b.PublicToilet(new Vector3(43, 0, 67.4f), new Vector3(.42f, 0, .907f)); b.AcademyGate(new Vector3(29.2f, 0, 92.2f), new Vector3(.42f, 0, .907f)); } } if (tx == 0 && tz == -1) b.Corner(); b.South(); b.Pylons(); b.Meadows(); b.Kvr();
+            if (tx is -1 or 0 && tz is -1 or 0) { b.Garden(tx == 0 && tz == 0); b.VivaGarden(tx == -1 && tz == -1); if (tx == -1 && tz == 0) b.Dishes(new Vector3(-37, 14.6f, 6.4f)); if (tx == 0 && tz == 0) { b.PublicToilet(new Vector3(43, 0, 67.4f), new Vector3(.42f, 0, .907f)); b.AcademyGate(new Vector3(29.2f, 0, 92.2f), new Vector3(.42f, 0, .907f)); } } if (tx == 0 && tz == -1) b.Corner(); b.South(); b.Pylons(); b.Meadows(); b.Kvr(); b.Alwal(); b.Loyola(); b.OldAlwal();
             b.Ground(S); foreach (var q in ix.w.points) if (q.kind == "bus_stop" && q.x > b.O.x - 60 && q.x < b.O.x + S + 60 && q.z > b.O.z - 60 && q.z < b.O.z + S + 60) b.Stop(q, ix.TileAt(q.x, q.z) == key);
             foreach (int q in ix.PlacesIn(b.O.x - 60, b.O.z - 60, b.O.x + S + 60, b.O.z + S + 60)) if (ix.w.places[q].sort == "fuel") b.Bunk(ix.w.places[q], ix.TileAt(ix.w.places[q].x, ix.w.places[q].z) == key);
             foreach (int q in ix.PlacesIn(b.O.x, b.O.z, b.O.x + S, b.O.z + S)) if (ix.w.places[q].sort != "fuel" && ix.Owner(q) == "") b.Loose(ix.w.places[q]);
@@ -61,10 +61,10 @@ namespace HR.World
             if (ix.edgesByTile.TryGetValue(key, out var el)) foreach (int e in el) b.Road(ix.w.edges[e]);
             if (ix.nodesByTile.TryGetValue(key, out var nl)) foreach (int n in nl) b.Junction(ix.w.nodes[n]);
             foreach (var q in ix.Buildings(key)) b.House(q); if (el != null) foreach (int e in el) foreach (var q in ix.Frontage(e)) { b.House(q); b.Forecourt(q); }
-            b.d.Cut(S); return b.d;
+            b.Untangle(S); b.d.Cut(S); return b.d;
         }
 
-        void Block(Building q) { if (Landmarks.ContainsKey(q.id)) Reserve(q); var p = Poly(q.pts); Vector2 lo = p[0], hi = p[0]; foreach (var v in p) { lo = Vector2.Min(lo, v); hi = Vector2.Max(hi, v); } Solid(p, Rect.MinMaxRect(lo.x - 2, lo.y - 2, hi.x + 2, hi.y + 2)); }
+        void Block(Building q) { if (Landmarks.ContainsKey(q.id)) Reserve(q); var p = Poly(q.pts); Vector2 lo = p[0], hi = p[0]; foreach (var v in p) { lo = Vector2.Min(lo, v); hi = Vector2.Max(hi, v); } if (!Shelters(q) && hi.x > O.x - 50 && lo.x < O.x + ix.w.tileSize + 50 && hi.y > O.z - 50 && lo.y < O.z + ix.w.tileSize + 50) houses.Add((p, Rect.MinMaxRect(lo.x, lo.y, hi.x, hi.y))); Solid(p, Rect.MinMaxRect(lo.x - 2, lo.y - 2, hi.x + 2, hi.y + 2)); }
         // buildings filed by 16 m squares, because Built is asked thousands of times for every tile
         readonly Dictionary<long, List<int>> solidCells = new Dictionary<long, List<int>>();
         void Solid(Vector2[] p, Rect box) { int k = solids.Count; solids.Add((p, box)); for (int i = Mathf.FloorToInt(box.xMin / 16); i <= Mathf.FloorToInt(box.xMax / 16); i++) for (int j = Mathf.FloorToInt(box.yMin / 16); j <= Mathf.FloorToInt(box.yMax / 16); j++) { long c = ((long)i << 32) ^ (uint)j; if (!solidCells.TryGetValue(c, out var l)) solidCells[c] = l = new List<int>(4); l.Add(k); } }
@@ -107,7 +107,7 @@ namespace HR.World
         void Tree(Vector3 p, float s) { float k = rng.Next(); d.Put(k < .015f ? Prop.Palm : k < .045f ? Prop.Gulmohar : k < .13f ? Prop.Young : k < .47f ? Prop.Rain : k < .80f ? Prop.Neem : Prop.Ficus, p, rng.Range(0, 360), s); d.posts.Add((p, .22f * s, 3)); }
         void Park(Prop v, Vector3 p, float yaw, float w, float l, bool solid)
         {
-            d.Put(v, p, yaw); var f = Quaternion.Euler(0, yaw, 0) * Vector3.forward; var r = new Vector3(f.z, 0, -f.x); var c = L(p) + Vector3.up * (p.y + .015f); Vector3 a = f * (l * .56f), b = r * (w * .62f); d.Near(Mat.Contact).Quad(c - a - b, c + a - b, c + a + b, c - a + b, Vector4.zero, new Vector4(0, 1), new Vector4(1, 1), new Vector4(1, 0), default, White);
+            d.Put(v, p, yaw); shades[p] = d.Near(Mat.Contact).v.Count; var f = Quaternion.Euler(0, yaw, 0) * Vector3.forward; var r = new Vector3(f.z, 0, -f.x); var c = L(p) + Vector3.up * (p.y + .015f); Vector3 a = f * (l * .56f), b = r * (w * .62f); d.Near(Mat.Contact).Quad(c - a - b, c + a - b, c + a + b, c - a + b, Vector4.zero, new Vector4(0, 1), new Vector4(1, 1), new Vector4(1, 0), default, White);
             if (solid) for (int i = -1; i <= 1; i++) d.posts.Add((p + f * i * (l * .5f - w * .5f), w * .5f, 1.5f));
         }
         static readonly Prop[] Twos = { Prop.Scooter, Prop.Scooter, Prop.ScooterB, Prop.Bike, Prop.Bike, Prop.BikeB, Prop.BikeC }, Cars = { Prop.Hatch, Prop.HatchB, Prop.Sedan, Prop.Suv, Prop.Hatch, Prop.CoveredCar };
@@ -216,6 +216,11 @@ namespace HR.World
 
         // ---------------------------------------------------------------- roads
 
+        /// Roads laid not long ago: dark even asphalt, few cracks, white lines along both edges.
+        /// 0 newly laid asphalt, 58 some years old and dusty, 255 old and patched.
+        static byte Age(RoadEdge e, Vector3 at) => (byte)(!Fresh(e) ? 255 : Dusty(e, at) ? 58 : 0);
+        static bool Dusty(RoadEdge e, Vector3 at) => e.name == "towards alwal" || e.name == "Alwal Road" && at.x > 1609;
+        static bool Fresh(RoadEdge e) => e.name is "Suchitra Road" or "Alwal Road" or "Siddipet Road" or "towards alwal" || e.name.Contains("Karimnagar");
         static float Lift(RoadEdge e) => e.speed >= 60 ? .035f : e.speed >= 45 ? .03f : e.speed >= 40 ? .025f : e.speed >= 25 ? .018f : .012f;
         bool Crossing(RoadEdge e, bool atA) { if (!e.Major || e.length < 24) return false; int id = atA ? e.a : e.b; if (Hub.Signalled(id, e.index)) return true; var n = ix.w.nodes[id]; int m = 0; foreach (int i in n.edges) if (ix.w.edges[i].speed >= 25) m++; return m >= 3 && Bend(n); }
         bool Bend(RoadNode n) { int major = 0; foreach (int i in n.edges) if (ix.w.edges[i].Major) major++; return major >= 3; }
@@ -224,7 +229,7 @@ namespace HR.World
         {
             if (e.length - e.trimA - e.trimB < .3f) return;
             var m = d.Far(Mat.Road); float y = Lift(e), hw = e.width * .5f, s0 = e.trimA, s1 = e.length - e.trimB, len = s1 - s0;
-            var x = new Vector4(e.oneway ? e.lanes : e.lanes * 2, e.oneway ? 1 : 0, Crossing(e, true) ? 1 : 0, Crossing(e, false) ? 1 : 0); RoadMath.Sample(e, e.length * .5f, out var mid0, out _); var col = new Color32((byte)(e.Major ? 255 : 0), 255, (byte)(e.cls == "trunk" && e.oneway && Divide(e, mid0) == Divider.Works ? 255 : 0), 255);
+            var x = new Vector4(e.oneway ? e.lanes : e.lanes * 2, e.oneway ? 1 : 0, Crossing(e, true) ? 1 : 0, Crossing(e, false) ? 1 : 0); RoadMath.Sample(e, e.length * .5f, out var mid0, out _); var col = new Color32((byte)(e.Major ? 255 : 0), 255, (byte)(e.cls == "trunk" && e.oneway && Divide(e, mid0) == Divider.Works ? 255 : 0), Age(e, mid0));
             var st = new List<float> { s0 }; for (int k = 1; k < e.line.Length - 1; k++) if (e.dist[k] > s0 + .2f && e.dist[k] < s1 - .2f) st.Add(e.dist[k]); st.Add(s1);
             int prev = -1;
             foreach (float s in st) { Frame(e, s, out var p, out var r); int i = m.Add(L(p - r * hw) + Vector3.up * y, Vector3.up, new Vector4(0, s - s0, e.width, len), x, col); m.Add(L(p + r * hw) + Vector3.up * y, Vector3.up, new Vector4(e.width, s - s0, e.width, len), x, col); if (prev >= 0) { m.t.Add(prev); m.t.Add(i); m.t.Add(i + 1); m.t.Add(prev); m.t.Add(i + 1); m.t.Add(prev + 1); } prev = i; }
@@ -243,7 +248,7 @@ namespace HR.World
         {
             float hw = e.width * .5f; bool major = e.Major, median = major && e.oneway && side > 0, trunk = e.cls == "trunk" && e.line[0].x < 2600; float step = 2; int n = Mathf.Max(1, Mathf.RoundToInt((e.length - e.trimA - e.trimB) / step)); step = (e.length - e.trimA - e.trimB) / n;
             Vector3 lp = default, lr = default; bool had = false, starts = true; float lastHalf = .5f, lastWide = 2, lastStrip = 1; float walk = median ? .55f : major ? e.speed >= 60 ? 2.2f : 1.7f : .15f, h = median ? .55f : .17f; float nextPole = 8 + rng.Next() * 10, nextTree = 4 + rng.Next() * 10, nextJunk = rng.Next() * 9, nextLamp = 14, nextBack = rng.Next() * 6; Vector3? wire = null; bool wallWas = false; int styleWas = -1; Vector3 wp = default, wr = default;
-            var plot = new Rng(Geo.Hash("p" + e.index + side)); float phase = plot.Next() * 20; uint tone = (uint)(plot.Next() * 1000); float wallOff = walk + (major ? plot.Range(3.0f, 4.6f) : plot.Range(.7f, 1.2f));
+            var plot = new Rng(Geo.Hash("p" + e.index + side)); float phase = plot.Next() * 20; uint tone = (uint)(plot.Next() * 1000); bool rough = !median && major && (Lothkunta(e, e.line[e.line.Length / 2]) || DirtSides(e, e.line[e.line.Length / 2])), over = major && Overbridge(e, e.line[e.line.Length / 2]), college = major && !median && College(e, e.line[e.line.Length / 2]); if (rough) walk = .35f; float wallOff = walk + (major ? plot.Range(3.0f, 4.6f) : plot.Range(.7f, 1.2f));
             var free = new float[n + 1]; if (!median) { for (int i = 0; i <= n; i++) { Frame(e, e.trimA + i * step, out var p, out var r); r *= side; for (float t = 1; t <= 9; t++) { var q = new Vector2(p.x + r.x * (hw + walk + t), p.z + r.z * (hw + walk + t)); if (ix.RoadGap(q, e.index) < .8f || Built(q, .1f)) break; free[i] = t; } } }
             var ease = (float[])free.Clone(); for (int i = 1; i <= n; i++) ease[i] = Mathf.Min(ease[i], ease[i - 1] + .7f); for (int i = n - 1; i >= 0; i--) ease[i] = Mathf.Min(ease[i], ease[i + 1] + .7f);
             for (int i = 0; i <= n; i++)
@@ -259,6 +264,10 @@ namespace HR.World
                         bool stripe = ((int)(s / 1.0f) & 1) == 0; var c = median ? (((int)(s / 2) & 1) == 0 ? C(204, 158, 40) : C(38, 38, 40)) : trunk ? C(158, 152, 142) : stripe ? C(196, 192, 182) : C(62, 62, 63); var up = Vector3.up * h; float top = .16f;
                         Vector3 a = L(lp), b = L(kerb), ra = lr * top, rb = r * top; var k = d.Far(Mat.Kerb);
                         if (median && kind == Divider.Bridge) { Parapet(a, b, false); had = ok; lp = kerb; lr = r; lastHalf = half; lastWide = wide; lastStrip = strip; goto placed; }
+                        if (rough || over) { Dust(a, b, lr, r, over ? .6f : lastWide + .1f, over ? .6f : wide + .1f, side, i, e.index, Lift(e)); if (over) CrashRail(lp + lr * .5f, kerb + r * .5f, r, i); had = ok; lp = kerb; lr = r; lastHalf = half; lastWide = wide; lastStrip = strip; goto placed; }
+                        if (college) { Dust(a, b, lr, r, 3.2f, 3.2f, side, i, e.index, Lift(e)); had = ok; lp = kerb; lr = r; lastHalf = half; lastWide = wide; lastStrip = strip; goto placed; }
+                        if (median && Painted(e, p) && strip < 3.2f) { if (dir.x > 0) { if (p.x < 113) Bollard(p + r * (hw + strip * .5f), (uint)i * 77 + 5); else BlockRow(a, b, lr, r, lastStrip, strip, i, e.index, Lift(e), p.x > 462 && p.x < 502, true); } Vector3 ka = lr * Mathf.Max(0, lastStrip * .5f - .22f), kb = r * Mathf.Max(0, strip * .5f - .22f); d.solid.Panel(a + ka, a + ka + Vector3.up, b + kb + Vector3.up, b + kb, White); d.solid.Panel(b + kb, b + kb + Vector3.up, a + ka + Vector3.up, a + ka, White); had = ok; lp = kerb; lr = r; lastHalf = half; lastWide = wide; lastStrip = strip; goto placed; }
+                        if (median && kind == Divider.Stone && strip < 3.2f) { if (dir.z > .02f) BlockRow(a, b, lr, r, lastStrip, strip, i, e.index, Lift(e), p.z < -532); Vector3 ka = lr * Mathf.Max(0, lastStrip * .5f - .22f), kb = r * Mathf.Max(0, strip * .5f - .22f); d.solid.Panel(a + ka, a + ka + Vector3.up, b + kb + Vector3.up, b + kb, White); d.solid.Panel(b + kb, b + kb + Vector3.up, a + ka + Vector3.up, a + ka, White); had = ok; lp = kerb; lr = r; lastHalf = half; lastWide = wide; lastStrip = strip; goto placed; }
                         if (works && strip > 1) { var sand = new Color32(255, 255, 255, 0); Vector3 y = Vector3.up * .028f, oa = lr * Mathf.Min(lastStrip * .5f, 5), ob = r * Mathf.Min(strip * .5f, 5); d.Far(Mat.Ground).Panel(b + y, b + ob + y, a + oa + y, a + y, sand); }
                         if (works) { uint hs = Geo.Hash("guard" + e.index + "." + i); if (!Guarded(p, dir.z > 0, i, hs)) { had = ok; lp = kerb; lr = r; lastHalf = half; lastWide = wide; lastStrip = strip; goto placed; } }
                         if (median && kind is (Divider.Works or Divider.Yellow or Divider.Old)) { // one row in the middle of a narrow gap, one along each side of a wide one
@@ -267,19 +276,28 @@ namespace HR.World
                         if (side > 0) { k.Panel(b, b + up, a + up, a, c); k.Panel(b + up, b + up + rb, a + up + ra, a + up, c); } else { k.Panel(a, a + up, b + up, b, c); k.Panel(a + up, a + up + ra, b + up + rb, b + up, c); }
                         { var f = d.Far(between && Peepals(p) ? Mat.Ground : trunk ? Mat.Yard : Mat.Paver); Vector3 ow = lr * (lastWide - top), oz = r * (wide - top), y = up - Vector3.up * .005f; if (side > 0) f.Panel(b + rb + y, b + rb + oz + y, a + ra + ow + y, a + ra + y, White); else f.Panel(a + ra + y, a + ra + ow + y, b + rb + oz + y, b + rb + y, White); }
                     }
-                    if (median && had && !ok) { if (kind is Divider.Planted or Divider.White) Cap(L(lp), lr, lastHalf, .86f, kind == Divider.White); else if (kind is Divider.Blocks or Divider.Stone or Divider.Kerb or Divider.Garden) Cap(L(lp), lr, lastHalf, Rise(kind), false, kind != Divider.Blocks); } if (!had) starts = true; had = ok; lastStrip = strip; lp = kerb; lr = r; lastHalf = half; lastWide = wide;
+                    if (median && (kind == Divider.Stone || Painted(e, p)) && strip < 3.2f) { } else if (median && had && !ok) { if (kind is Divider.Planted or Divider.White) Cap(L(lp), lr, lastHalf, .86f, kind == Divider.White); else if (kind is Divider.Blocks or Divider.Stone or Divider.Kerb or Divider.Garden) Cap(L(lp), lr, lastHalf, Rise(kind), false, kind != Divider.Blocks); } if (!had) starts = true; had = ok; lastStrip = strip; lp = kerb; lr = r; lastHalf = half; lastWide = wide;
                 }
                 placed:
                 float run = i * step; int id = e.index;
                 if (median) { Middle(e, i, n, s, p, r, dir, run, half, strip, kind, open && had, ref nextLamp, ref nextJunk, ref nextPole); continue; }
 
+                if (college) { wallWas = false; continue; }
+                if (over) { if (run > nextTree) { nextTree = run + rng.Range(4, 8); var q = p + r * (hw + rng.Range(4.5f, 9)); if (Free(q, 1.6f, 2, id, 3)) Tree(q, rng.Range(.8f, 1.4f)); } if (rng.Next() < .6f) d.Put(rng.Next() < .6f ? Prop.Weed : Prop.Shrub, p + r * (hw + rng.Range(1.2f, 4)), rng.Range(0, 360), rng.Range(.7f, 1.7f)); wallWas = false; continue; }
                 // how far the ground is free behind the footpath, and what covers it
                 float deep = free[i];
-                int block = (int)((s + phase) / 21); uint hb = Geo.Hash(tone + "." + block); int cover = (int)(hb % 7); float most = major ? 7 : 1.2f, sa = Mathf.Min(most, i > 0 ? ease[i - 1] : 0), sb = Mathf.Min(most, ease[i]);
+                int block = (int)((s + phase) / 21); uint hb = Geo.Hash(tone + "." + block); int cover = (int)(hb % 7); if (rough) cover = (hb >> 9) % 3 == 0 ? 2 : 9; float most = major ? 7 : 1.2f, sa = Mathf.Min(most, i > 0 ? ease[i - 1] : 0), sb = Mathf.Min(most, ease[i]);
                 if (i > 0 && Mathf.Max(sa, sb) > .9f && (major ? cover < 5 : cover < 2)) { Vector3 q0 = L(wp), q1 = L(p) + r * (hw + walk), oa = wr * sa, ob = r * sb, y = Vector3.up * .022f; var f = d.Far(cover == 1 || cover == 3 ? Mat.Paver : Mat.Yard); if (side > 0) f.Panel(q1 + y, q1 + ob + y, q0 + oa + y, q0 + y, White); else f.Panel(q0 + y, q0 + oa + y, q1 + ob + y, q1 + y, White); }
                 if (trunk && e.oneway && p.z > NalaFrom && p.z < NalaTo && open && had && i > 0) { Vector3 w0 = L(wp) + wr * .1f, w1 = L(p) + r * (hw + walk + .1f); if (!(dir.z > 0 && r.x < 0)) Parapet(w0, w1, true); else PosterWall(w0, w1, p.z < -140 && Geo.Hash("poster" + i) % 6 != 0); }
                 if (trunk && e.oneway && Wild(dir.z > 0, p.z)) { Thicket(p + r * (hw + walk), r, dir, id, run, ref nextBack); wallWas = false; wp = p + r * (hw + walk); wr = r; continue; }
                 // boundary wall where nothing is built
+                if (rough && Cantonment(e, p, r))
+                {   // the army's side: wall and trees, now and then a tree or a parked goods vehicle on the verge
+                    var q0 = p + r * (hw + 3.2f); bool can = ix.RoadGap(new Vector2(q0.x, q0.z), id) > .9f; if (can && wallWas && i > 0) CantonmentWall(e, wp + wr * (3.2f - walk), q0, p, r, dir, i, s, ref nextBack); if (i > 0) { Vector3 g0 = L(wp), g1 = L(p) + r * (hw + walk), y = Vector3.up * .021f; var sand = new Color32(255, 255, 255, 0); if (side > 0) d.Far(Mat.Ground).Panel(g1 + y, g1 + r * 3 + y, g0 + wr * 3 + y, g0 + y, sand); else d.Far(Mat.Ground).Panel(g0 + y, g0 + wr * 3 + y, g1 + r * 3 + y, g1 + y, sand); }
+                    wallWas = can; wp = p + r * (hw + walk); wr = r; if (run > nextPole && i < n) { var q = p + r * (hw + 1.1f); if (Free(q, .3f, .42f, id, .42f)) { nextPole = run + rng.Range(28, 36); d.Put(Prop.Pole, q, Yaw(dir), 1); d.posts.Add((q, .16f, 6)); var tip = q + Vector3.up * 7.6f; if (wire is Vector3 w0) Wires(w0, tip, dir); wire = tip; } }
+                    if (run > nextTree) { nextTree = run + rng.Range(26, 52); var q = p + r * (hw + 1.9f); if (Free(q, 1, 1, id, .5f)) { float k = rng.Range(1, 1.5f); d.Put(rng.Next() < .6f ? Prop.Rain : Prop.Neem, q, rng.Range(0, 360), k); d.posts.Add((q, .25f * k, 3)); d.Near(Mat.Paint).Drum(L(q) + Vector3.up * .5f, .3f * k, .7f, 10, C(214, 206, 192)); } }
+                    if (run > nextJunk) { nextJunk = run + rng.Range(18, 60); if (p.z > 196 && p.z < 280) nextJunk = run + 6.4f; var z = p + r * (hw + 1.5f); if (Free(z, 1, .9f, id, .5f) && Free(z + dir * 2, .9f, .8f, id, .5f) && Free(z - dir * 2, .9f, .8f, id, .5f)) { Park(rng.Next() < .6f ? Prop.Van : rng.Next() < .5f ? Prop.Suv : Prop.Auto, z, Yaw(dir) + rng.Range(-3, 3), 1.7f, 4, true); taken.Add(new Vector3(z.x, z.z, 2.4f)); } } continue;
+                }
                 bool sight = Sight(p); if (sight) nextTree = run + 3; bool bare = Bare(p + r * hw) || sight && trunk; if (bare) { nextTree = Mathf.Max(nextTree, run + 3); nextJunk = Mathf.Max(nextJunk, run + 3); }
                 bool wall = !bare && !Thorns(p, r) && !(trunk && dir.z > 0 && r.x < 0 && p.z > -395 && p.z < -205) && deep >= 9 && ix.RoadGap(new Vector2(p.x + r.x * (hw + wallOff), p.z + r.z * (hw + wallOff)), id) > 1.6f && ix.RoadGap(new Vector2(p.x + r.x * (hw + wallOff), p.z + r.z * (hw + wallOff))) > .45f; int style = quiet ? (hb / 7 % 4) switch { 0 => 1, 1 => 6, 2 => 4, _ => 8 } : (int)(hb / 7 % 9);
                 if (wall && wallWas && i > 0 && Clear(wp + wr * (wallOff - walk), p + r * (hw + wallOff), run < 6 || run > (n - 3) * step ? 1.25f : .4f)) Wall(e, s, step, r, wp + wr * (wallOff - walk), p + r * (hw + wallOff), style, style != styleWas, tone + (uint)block, side);
@@ -288,14 +306,14 @@ namespace HR.World
                 if (major && deep >= 4 && cover >= 5 && rng.Next() < .7f) d.Put(rng.Next() < .6f ? Prop.Weed : Prop.Shrub, p + r * (hw + walk + rng.Range(.6f, deep - .6f)) + dir * rng.Range(-1, 1), rng.Range(0, 360), rng.Range(.4f, 1.1f));
                 wallWas = wall; styleWas = style; wp = p + r * (hw + walk); wr = r;
 
-                if (side < 0 && e.speed >= 25 && run > nextPole && i < n)
+                if (side < 0 && e.speed >= 25 && run > nextPole && i < n && !OwnPoles(e, p))
                 {
-                    var q = p + r * (hw + (major ? .55f : .45f)); if (Free(q, .3f, major ? .42f : .25f, id, major ? .42f : .3f)) { nextPole = run + rng.Range(26, 34); d.Put(Prop.Pole, q, Yaw(dir), major ? 1 : .85f); d.posts.Add((q, .16f, 6)); var tip = q + Vector3.up * (major ? 7.6f : 6.5f); if (wire is Vector3 w0) Wires(w0, tip, dir); wire = tip; if (rng.Next() < .22f) d.Put(Prop.PowerBox, q + r * .32f + Vector3.up * 1.3f, Yaw(-r), 1); }
+                    var q = p + r * (hw + (major ? .55f : .45f)); if (Free(q, .3f, major ? .42f : .25f, id, major ? .42f : .3f)) { nextPole = run + rng.Range(26, 34); d.Put(Prop.Pole, q, Yaw(dir), major ? 1 : .85f); d.posts.Add((q, .16f, 6)); var tip = q + Vector3.up * (major ? 7.6f : 6.5f); if (wire is Vector3 w0) Wires(w0, tip, dir); wire = tip; Drops(tip, dir); if (rng.Next() < .22f) d.Put(Prop.PowerBox, q + r * .32f + Vector3.up * 1.3f, Yaw(-r), 1); }
                     else if (run > nextPole + 24) { nextPole = run + 10; wire = null; }
                 }
                 if (between || trunk && dir.z > 0 && p.z > NalaFrom - 2 && p.z < NalaTo + 34) nextJunk = run + 2; if (between && open) { if (run > nextTree) { var q = p + r * (hw + strip * .55f); if (strip > 2 && Peepals(p) && Free(q, 1, .5f, id, .5f)) { nextTree = run + rng.Range(6.5f, 10); d.Put(Prop.Neem, q, rng.Range(0, 360), rng.Range(1.15f, 1.5f)); d.posts.Add((q, .3f, 3)); if (rng.Next() < .6f) Heap(q + dir * rng.Range(1.6f, 3), rng.Range(.7f, 1.2f), rng.Range(.25f, .5f), 40); } else if (strip > 2 && Free(q, 1.3f, .55f, id, .5f)) { nextTree = run + rng.Range(5.5f, 9); Tree(q, rng.Range(.7f, 1.05f)); } else nextTree = run + 2; } }
                 else if (run > nextTree) { var q = p + r * (hw + (major ? walk + .3f : 1.1f) + rng.Next() * .8f); if (Free(q, 1.3f, .8f, id, .5f)) { nextTree = run + rng.Range(major ? 8 : 12, major ? 19 : 34); Tree(q, rng.Range(major ? .95f : .65f, major ? 1.4f : 1.1f)); } else nextTree = run + 3; }
-                if (quiet && nextTree > run + 12) nextTree = run + 12; if (run > nextJunk && !quiet)
+                if (rough && r.x < 0) nextTree = run + 3; if (quiet && nextTree > run + 12) nextTree = run + 12; if (run > nextJunk && !quiet)
                 {
                     nextJunk = run + rng.Range(major ? 1.6f : 4, major ? 5 : 11); float off = hw + walk + rng.Range(.35f, 1.1f); var q = p + r * off; if (!Free(q, .55f, .3f, id)) continue; float roll = rng.Next(), yaw = Yaw(dir);
                     if (roll < .30f)
@@ -351,6 +369,17 @@ namespace HR.World
             if (style == 7) for (int k = 0; k < 3; k++) { var o = Vector3.up * (h + .18f + k * .14f) + t * .5f; near.Box((A + B) * .5f + o, x, z, len, .008f, .008f, Dark); }
         }
 
+        /// Service lines from a pole to the houses on both sides, where there is one within reach.
+        void Drops(Vector3 tip, Vector3 dir)
+        {
+            var side = RoadMath.Right(dir); var g = new Vector3(tip.x, 0, tip.z); uint h = Geo.Hash("drop" + (int)tip.x + "." + (int)tip.z);
+            foreach (int s in new[] { -1, 1 }) for (int k = 0; k < 2; k++) { var to = (side * s + dir * (((h >> (k * 4 + s + 1)) % 9) * .16f - .6f)).normalized; for (float t = 2; t < 24; t += 1) { var p = g + to * t; if (!Built(new Vector2(p.x, p.z), .05f)) continue; Slack(tip - Vector3.up * (1.1f + .2f * k), p + Vector3.up * (3.4f + ((h >> (8 + k * 3)) % 4) * .5f), .02f + .012f * ((h >> 14) % 3)); break; } }
+        }
+        /// One thick black cable that hangs a little.
+        void Slack(Vector3 a, Vector3 b, float sag)
+        {
+            var m = d.Near(Mat.Cable); float len = Vector3.Distance(a, b); var f = b - a; f.y = 0; var sd = RoadMath.Right(f.normalized) * .013f; var up = Vector3.up * .013f; Vector3 last = L(a); for (int i = 1; i <= 6; i++) { float k = i / 6f; var p = L(Vector3.Lerp(a, b, k) - Vector3.up * (sag * len * 4 * k * (1 - k))); m.Panel(last - up, last + up, p + up, p - up, Black); m.Panel(last - sd, last + sd, p + sd, p - sd, Black); last = p; }
+        }
         void Wires(Vector3 a, Vector3 b, Vector3 dir)
         {
             var side = RoadMath.Right(dir); var m = d.Near(Mat.Cable); float len = Vector3.Distance(a, b);
@@ -371,20 +400,20 @@ namespace HR.World
 
         void Junction(RoadNode n)
         {
-            if (n.edges.Count < 2) return; var pts = new List<Vector2>(); float y = .012f; bool major = false;
+            if (n.edges.Count < 2) return; var pts = new List<Vector2>(); float y = .012f; bool major = false, fresh = true, dusty = false;
             foreach (int i in n.edges)
             {
-                var e = ix.w.edges[i]; bool atA = ix.w.nodes[e.a] == n; float t = atA ? e.trimA : e.length - e.trimB; Frame(e, t, out var p, out var r); var l = L(p); y = Mathf.Max(y, Lift(e)); major |= e.Major;
+                var e = ix.w.edges[i]; bool atA = ix.w.nodes[e.a] == n; float t = atA ? e.trimA : e.length - e.trimB; Frame(e, t, out var p, out var r); var l = L(p); y = Mathf.Max(y, Lift(e)); major |= e.Major; if (e.Major) { fresh &= Fresh(e); dusty |= Dusty(e, p); }
                 pts.Add(new Vector2(l.x + r.x * e.width * .5f, l.z + r.z * e.width * .5f)); pts.Add(new Vector2(l.x - r.x * e.width * .5f, l.z - r.z * e.width * .5f));
             }
-            var h = Geo.Hull(pts); if (h.Count > 2) d.Far(Mat.Road).Poly(h, y - .004f, new Color32((byte)(major ? 255 : 0), 0, 0, 255), new Vector4(1, 0, 0, 0));
+            var h = Geo.Hull(pts); if (h.Count > 2) d.Far(Mat.Road).Poly(h, y - .004f, new Color32((byte)(major ? 255 : 0), 0, 0, (byte)(major && fresh ? dusty ? 58 : 0 : 255)), new Vector4(1, 0, 0, 0));
         }
 
         // ---------------------------------------------------------------- buildings
 
         void House(Building b)
         {
-            if (Landmarks.TryGetValue(b.id, out var own)) { own.draw(this, b); return; }
+            if (b.id.StartsWith(RowId)) { RowHouse(b); return; } if (b.id.StartsWith(RoadId)) { RoadHouse(b); return; } if (Quarters(b)) { QuarterBlock(b); return; } if (Landmarks.TryGetValue(b.id, out var own)) { own.draw(this, b); return; }
             var p = Poly(b.pts); var r = new Rng(Geo.Hash(b.id)); float seed = r.Next(), H = b.height; int floors = Mathf.Max(1, b.levels), n = p.Length; bool ind = b.kind == "industrial"; var names = ix.Named(b); bool shop = b.kind == "commercial"; string faith = ""; Place grand = null; foreach (var q in names) { if (q.sort == "worship") { if (faith == "") faith = q.faith; if (q.cell >= 0) grand ??= q; } else if (q.sort != "school" && q.sort != "public") { shop = true; if (q.sort == "big" && q.cell >= 0 && b.area > 260 || q.sort == "health" && q.cell >= 0 && b.area > 420) grand ??= q; } else if (q.cell >= 0) grand ??= q; } if (faith != "") shop = false; bool bare = !ind && r.Next() < .38f; var paint = ind ? C(176, 180, 182) : r.Pick(Paints); var trim = Shade(paint, r.Next() < .5f ? .76f : 1.1f); if (r.Next() < .4f) trim = r.Pick(Paints); if (faith != "") { bare = false; (paint, trim) = faith == "hindu" ? (C(244, 214, 150), C(190, 62, 40)) : faith == "muslim" ? (C(238, 238, 228), C(56, 128, 84)) : (C(240, 236, 224), C(120, 150, 190)); }
             // what the walls are finished with: 255 paint, 0 bare brick between concrete frames, 60 glazed tiles, 120 stone strips, 180 raw cement
             float skin = r.Next(); byte clad = faith != "" || ind ? (byte)255 : shop ? skin < .16f ? (byte)60 : skin < .30f ? (byte)120 : (byte)255 : skin < .07f && floors > 1 ? (byte)0 : skin < .13f ? (byte)180 : skin < .24f ? (byte)120 : (byte)255; paint.a = clad; bool glass = shop && b.area > 180 && floors > 1 && r.Next() < .22f;
