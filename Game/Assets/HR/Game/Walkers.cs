@@ -20,7 +20,7 @@ namespace HR.Game
             public Vector3 pos, target, facing;
             public float speed, phase, wait, inset, crossAt, elapsed;
             public int sign;
-            public bool active, crossing, stands, walking, started, displayedWalk;
+            public bool active, crossing, returning, stands, walking, started, displayedWalk;
             public void Animate(bool moving)
             {
                 walking = moving;
@@ -248,6 +248,8 @@ namespace HR.Game
             if (Blocked(p.pos,across,Moving) || !Traffic.Main.SafeToCross(p.pos,across)) return;
             p.target = across;
             p.crossing = true;
+            p.returning = false;
+            p.wait = 0;
             crossing.Add(p);
         }
 
@@ -273,7 +275,19 @@ namespace HR.Game
             if (Blocked(p.pos,next,p.crossing ? Moving : Static|Moving))
             {
                 p.Animate(false);
-                if (!p.crossing && (p.wait+=dt)>1) TurnBack(p);
+                p.wait += dt;
+                if (!p.crossing && p.wait>1) TurnBack(p);
+                else if (p.crossing && !p.returning && p.wait>1)
+                {
+                    // The rider can enter a crossing after we have set off.
+                    // Retrace the checked route if the original kerb is clear.
+                    var back = Kerb(l,p.inset);
+                    if (!Blocked(p.pos,back,Moving))
+                    {
+                        p.target = back;
+                        p.returning = true;
+                    }
+                }
                 return;
             }
             p.wait = 0;
@@ -285,11 +299,12 @@ namespace HR.Game
             p.Animate(true);
             p.body.position = p.pos = next;
             if (!p.crossing || (p.target-next).sqrMagnitude>.0001f) return;
+            p.crossing = false;
+            crossing.Remove(p);
+            if (p.returning) { TurnBack(p); return; }
             p.lane.forward = !l.forward;
             p.lane.s = l.edge.length-l.s;
             p.crossAt = p.lane.Stop-2.7f;
-            p.crossing = false;
-            crossing.Remove(p);
             crossed++;
         }
 

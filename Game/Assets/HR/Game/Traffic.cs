@@ -429,6 +429,10 @@ namespace HR.Game
         public static bool Approaching(Vector3 from,Vector3 to,Vector3 pos,Vector3 dir,Vector3 half,float speed)
         {
             var span = to-from;
+            // Use at least the same clearance here as the live reservation.
+            // Otherwise a tail already in the reservation can trap both parties.
+            if (Touch(from+span*.5f-pos,dir,half,span.normalized,
+                new Vector3(.6f,0,span.magnitude*.5f+.6f),0)) return true;
             float t = Mathf.Clamp01(Vector3.Dot(pos-from,span)/Mathf.Max(.01f,span.sqrMagnitude));
             var rel = from+span*t-pos;
             float distance = Vector3.Dot(rel,dir);
@@ -812,9 +816,19 @@ namespace HR.Game
             else if (Mathf.Abs(lane+a.offset+shift)>limit) aim = a.p;
             // If the rider has entered the safety margin while we were stopped,
             // allow only a radial retreat with unchanged heading until clear.
-            bool retreat = other==null && a.turning && Touch(away,a.d,a.Half,heading,riderHalf,.08f);
+            bool retreat = other==null && Touch(away,a.d,a.Half,heading,riderHalf,.08f);
+            float retreatStep = 0;
+            if (retreat && !a.turning)
+            {
+                var radial = Vector3.ProjectOnPlane(away,Vector3.up).normalized*(dt*.65f);
+                shift = Vector3.Dot(radial,side);
+                retreatStep = Vector3.Dot(radial,a.d);
+                if (Mathf.Abs(lane+a.offset+shift)>limit || l.s+retreatStep<l.Start || l.s+retreatStep>=l.Stop) return false;
+                aim = a.p+radial;
+            }
             if (aim==a.p || !Clear(a,aim,a.d,.08f,retreat))
             {
+                retreatStep = 0;
                 if (a.wait<2) return false;
                 // One bumper may be free even though the other corner is pinned.
                 // Use the same clearance as ordinary driving, including in reverse.
@@ -838,6 +852,11 @@ namespace HR.Game
                 if (!found) return false;
             }
             if (a.turning) a.backed += Mathf.Max(0,Vector3.Dot(a.p-aim,a.d));
+            else if (retreatStep!=0)
+            {
+                a.path.s += retreatStep;
+                a.backed += Mathf.Max(0,-retreatStep);
+            }
             p = aim;
             d = a.d;
             offset = a.offset+shift;
@@ -989,7 +1008,8 @@ namespace HR.Game
             if (a.passing>0 && a.Small) target = Mathf.Min(target,5.5f);
             a.speed = a.reaction>0 ? 0 : Follow(old,target,gap,lead,dt,a.headway);
             a.stalled = old<.1f ? a.stalled+dt : 0;
-            a.wait = old<.5f && !red ? a.wait+dt : 0;
+            bool blockedByRider = a.reason==Stop.Rider && nose>9 && Hub.PlayerSpeed<.5f;
+            a.wait = old<.5f && (!red || blockedByRider) ? a.wait+dt : 0;
             if (a.wait>25 && OutOfView(-rel,heading) && (!Hub.Camera || Vector3.Dot(rel,Hub.Camera.transform.forward)>0))
             {
                 recycled++;
@@ -1059,11 +1079,11 @@ namespace HR.Game
                 {
                     a.speed = 0;
                     step = 0;
-                    if ((a.wait<1.5f && a.adjust<=0) || red) return;
+                    if ((a.wait<1.5f && a.adjust<=0) || red && !blockedByRider) return;
                     nudge = true;
                 }
             }
-            else if (!red && (a.wait>1.5f || a.adjust>0) && a.speed<.1f &&
+            else if ((!red || blockedByRider) && (a.wait>1.5f || a.adjust>0) && a.speed<.1f &&
                 (a.reason==Stop.Rider || a.reason==Stop.Exit && a.blocker==null || a.reason==Stop.Leader && (a.priority>0 ||
                 a.blocker.standing>2 && Vector3.Dot(a.d,a.blocker.d)<.8f))) nudge = true;
             if (nudge)
@@ -1183,7 +1203,7 @@ namespace HR.Game
         void Pass(Agent a,Vector3 right)
         {
             var l = a.path;
-            if (a.Small && a.stalled<4 && (Filter(a,right,1) || Filter(a,right,-1))) return;
+            if (a.Small && (Filter(a,right,1) || Filter(a,right,-1))) return;
             int lane = l.lane+1<l.edge.lanes ? l.lane+1 : l.lane-1;
             float shift = RoadMath.LaneOffset(l.edge,lane)-RoadMath.LaneOffset(l.edge,l.lane);
             if (a.stalled>4 && l.lane>0 && lane>l.lane && !Clear(a,a.p+right*shift,a.d,.5f))

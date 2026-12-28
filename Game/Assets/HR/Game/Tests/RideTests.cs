@@ -65,6 +65,8 @@ namespace HR.Game.Tests
             Assert.IsFalse(Near(-12,2));
             Assert.IsFalse(Near(4,10));
             Assert.IsTrue(Near(1,0));
+            Assert.IsTrue(Near(2.4f,0));
+            Assert.IsFalse(Near(2.8f,0));
         }
 
         [Test]
