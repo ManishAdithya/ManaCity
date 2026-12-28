@@ -20,6 +20,10 @@ namespace HR.Core
     [Serializable] public class Area { public string kind, name; public float[] pts; }
     [Serializable] public class MapPoint { public string kind, sub, name; public float x, z; }
 
+    /// A named public place. cell is its board in names_0..3.jpg, -1 when it has none.
+    [Serializable] public class Place { public string name, te, sort, faith, brand; public float x, z; public int cell; }
+    [Serializable] public class Rail { public int layer; public bool bridge, wired; public float[] pts; }
+
     [Serializable] public class Building
     {
         public string id, kind, name; public int levels, front; public float height, frontDist, area, x, z; public bool estimated, main; public float[] pts;
@@ -30,7 +34,7 @@ namespace HR.Core
     [Serializable] public class WorldData
     {
         public string attribution; public double originLat, originLon; public float tileSize; public string[] tiles;
-        public RoadNode[] nodes; public RoadEdge[] edges; public Area[] areas; public MapPoint[] points;
+        public RoadNode[] nodes; public RoadEdge[] edges; public Area[] areas; public MapPoint[] points; public Place[] places = new Place[0]; public Rail[] rails = new Rail[0];
 
         static string Root => Path.Combine(Application.streamingAssetsPath, "World");
 

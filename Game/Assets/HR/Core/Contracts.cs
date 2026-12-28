@@ -46,6 +46,14 @@ namespace HR.Core
         public static float Wetness = 0.55f;
     }
 
+    /// Cost of each system this frame in milliseconds, for -trace. Costs nothing when tracing is off.
+    public static class Cost
+    {
+        public static bool On; public static readonly Dictionary<string, double> Now = new Dictionary<string, double>(); public static string Note = "";
+        public static long Start() => On ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
+        public static void Stop(string what, long from) { if (!On) return; Now.TryGetValue(what, out double t); Now[what] = t + (System.Diagnostics.Stopwatch.GetTimestamp() - from) * 1000.0 / System.Diagnostics.Stopwatch.Frequency; }
+    }
+
     /// Collision layers (indices only; no names needed).
     public static class Layers { public const int Ground = 8, Static = 9, Traffic = 10, Player = 11, Pedestrian = 12; }
 
