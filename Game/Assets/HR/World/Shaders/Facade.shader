@@ -49,7 +49,15 @@ Shader "HR/Facade"
                 if (style > 4.5 && i.uv.z > .5)
                 {   // plain panes of a hand-built front, tinted by the wall colour
                     float ph = fh / max(1, round(fh / 1.6)); float2 pane = float2(floor(q.x / bw), floor(q.y / ph)), c = float2(frac(q.x / bw) * bw, frac(q.y / ph) * ph); float bar = saturate(1 - band(c.x, .03, bw - .03) * band(c.y, .03, ph - .03)); half3 g = i.col.rgb * i.col.rgb * lerp(.86, 1.06, h21(pane + seed * 31));
-                    a = lerp(g, g * .45 + .05, bar); sm = lerp(.93, .5, bar); ts = lerp(half3((h21(pane) - .5) * .016, (h21(pane + 3) - .5) * .016, 1), half3(0, 0, 1), bar); occ = 1;
+                    float lamp = 0; if (i.ws.y < 5.4 && H < 7)
+                    {   // at street level one looks into the shop: lamps, shelves full of goods, a darker floor, some shutters half down
+                        float3 V = normalize(_WorldSpaceCameraPos - i.ws), X = float3(-N.z, 0, N.x); float2 v = float2(dot(V, X), V.y) / max(.2, dot(V, N)), b = q - v * 1.7, w1 = q - v * .5; float shop = floor(q.x / max(3.2, bw * 2)), k = h21(float2(shop, seed * 40)), on = step(.18, k), far = saturate(1.5 - length(_WorldSpaceCameraPos - i.ws) / 45);
+                        float2 s = b / lerp(float2(.30, .40), float2(.55, .62), step(.6, k)), id = floor(s), f2 = frac(s); half3 goods = lerp(half3(.5, .45, .4), half3(h21(id + 3.7), h21(id + 7.1), h21(id + 13.3)), .62); float item = band(f2.x, .10, .90) * band(f2.y, .06, .55 + .3 * h21(id + 1)) * step(.22, h21(id + 21));
+                        half3 wall2 = lerp(half3(.34, .28, .21), half3(.30, .33, .35), step(.5, h21(float2(shop, 8)))); half3 in_ = lerp(wall2 * .8, lerp(wall2 * .45, goods * .75, item), lerp(.35, 1, far)); in_ *= lerp(.35, 1, smoothstep(.0, 1.1, b.y)); in_ = lerp(in_, half3(1.5, 1.32, 1.05), band(b.y, H - .55, H - .38) * step(.35, frac(b.x / 1.4)));
+                        float who = floor(w1.x / 1.7), px = (frac(w1.x / 1.7) - .5) * 1.7, body = step(.72, h21(float2(who, seed * 9 + 2))) * smoothstep(.23, .19, abs(px)) * step(w1.y, 1.35) + step(.72, h21(float2(who, seed * 9 + 2))) * step(length(float2(px, w1.y - 1.52)), .13); in_ = lerp(in_, half3(.05, .045, .05), saturate(body) * .85);
+                        g = lerp(g * .5, in_, on * .9); lamp = on * (1 - bar);
+                    }
+                    a = lerp(g, g * .45 + .05, bar); emit = a * lamp * .9; sm = lerp(.93, .5, bar); ts = lerp(half3((h21(pane) - .5) * .016, (h21(pane + 3) - .5) * .016, 1), half3(0, 0, 1), bar); occ = 1;
                 }
                 else if (style > 3.5 && i.uv.z > .5)
                 {   // glass showroom front: tinted panes in slim aluminium, a spandrel at each floor, blinds and lights behind some of them

@@ -60,7 +60,7 @@ namespace HR.World
         public Building[] Buildings(string key)
         {
             if (cache.TryGetValue(key, out var b)) return b;
-            b = paths.TryGetValue(key, out var p) ? WorldData.ParseTile(File.ReadAllText(p)) : new Building[0]; b = System.Array.FindAll(b, q => !Canopy(q) && !Gone.Contains(q.id)); foreach (var q in Added) if (key == TileAt(q.x, q.z)) { System.Array.Resize(ref b, b.Length + 1); b[^1] = q; }
+            b = paths.TryGetValue(key, out var p) ? WorldData.ParseTile(File.ReadAllText(p)) : new Building[0]; b = System.Array.FindAll(b, q => !Canopy(q) && !Gone.Contains(q.id) && !Covered(q)); foreach (var q in Added) if (key == TileAt(q.x, q.z)) { System.Array.Resize(ref b, b.Length + 1); b[^1] = q; }
             foreach (var q in b) if (Storeys.TryGetValue(q.id, out int up)) { q.levels = up; q.height = up * 3.1f + .8f; }
             foreach (var q in b) if (q.id == Excellencia) { q.pts = new[] { 872.2f, 1736, 898.2f, 1731, 902.7f, 1754.6f, 876.7f, 1759.6f }; q.x = 887.4f; q.z = 1745.3f; q.area = 636; q.front = 0; q.frontDist = 8.5f; q.levels = 7; q.height = 21.6f; q.main = true; } /* the map draws the plot, the photograph shows a forecourt */
             foreach (var q in b) if (q.id == BayWindow) { q.pts[0] = 1464.8f; q.pts[1] = 4173.4f; q.pts[8] = 1470.5f; q.pts[9] = 4193.8f; q.front = 4; q.frontDist = 12; q.levels = 4; q.height = 16; q.main = true; } /* set back for the paved yard in the photograph */
@@ -68,8 +68,11 @@ namespace HR.World
         }
         /// Buildings the map does not have, placed from street photographs. Trends: Suchitra Circle, north of J.B. Plaza, facing the old highway arm.
         /// Alanati: corner of High Tension Road, with Pizza Hut and McDonald's on the highway side.
-        public const string Trends = "hand:trends", Alanati = "hand:alanati", Anvika = "hand:anvika", Narayana = "hand:narayana", Resonance = "hand:resonance", Daredia = "hand:daredia", Shubham = "hand:shubham", Ratna = "hand:ratna", Serenity = "hand:serenity", UrbanCasa = "hand:urbancasa", Kims = "hand:kims", Jasper = "hand:jasper", Royaloak = "hand:royaloak", Solis = "hand:solis", Showrooms = "hand:showrooms", Lounge = "hand:lounge", Frame = "hand:frame", Vijetha = "hand:vijetha", Roma = "hand:roma", Tower = "hand:tower", BayWindow = "357337778", Excellencia = "784502078", Axis = "355921518";
-        static readonly Building[] Added = { new Building { id = Trends, kind = "commercial", name = "Trends", levels = 5, height = 19, estimated = true, front = 0, frontDist = 13, main = true, area = 448, x = -17.05f, z = 36.5f, pts = new[] { -15.6f, 20.46f, -3.92f, 45.91f, -18.46f, 52.58f, -30.14f, 27.13f } },
+        public const string Trends = "hand:trends", Alanati = "hand:alanati", Anvika = "hand:anvika", Narayana = "hand:narayana", Resonance = "hand:resonance", Daredia = "hand:daredia", Shubham = "hand:shubham", Ratna = "hand:ratna", Serenity = "hand:serenity", UrbanCasa = "hand:urbancasa", Kims = "hand:kims", Jasper = "hand:jasper", Royaloak = "hand:royaloak", Solis = "hand:solis", Showrooms = "hand:showrooms", Lounge = "hand:lounge", Frame = "hand:frame", Vijetha = "hand:vijetha", Roma = "hand:roma", Tower = "hand:tower", Ashoka = "hand:ashoka", Brothers = "hand:brothers", Kisan = "hand:kisan", BayWindow = "357337778", Excellencia = "784502078", Axis = "355921518";
+        static readonly Building[] Added = { new Building { id = Trends, kind = "commercial", name = "Trends", levels = 5, height = 19, estimated = true, front = 0, frontDist = 13, main = true, area = 448, x = -18.4f, z = 33.6f, pts = new[] { -16.93f, 17.55f, -5.25f, 43f, -19.79f, 49.67f, -31.47f, 24.22f } },
+            new Building { id = Ashoka, kind = "commercial", name = "Shops at Sri Ram Garden", levels = 5, height = 19.8f, front = 0, frontDist = 8, main = true, area = 1240, x = 41.3f, z = 140, pts = new[] { 35, 107, 58.6f, 174, 47.3f, 178, 27.65f, 122.4f, -1.5f, 132.7f, -5.5f, 121.3f } },
+            new Building { id = Brothers, kind = "commercial", name = "R.S. Brothers", levels = 5, height = 16.4f, front = 0, frontDist = 13, main = true, area = 330, x = -10.2f, z = 56, pts = new[] { -4.6f, 44.4f, 2.3f, 59.4f, -15.9f, 67.8f, -22.8f, 52.8f } },
+            new Building { id = Kisan, kind = "commercial", name = "Kisan Fashion Mall", levels = 5, height = 20.6f, front = 0, frontDist = 7, main = true, area = 1360, x = 145, z = 475.4f, pts = new[] { 158.2f, 453, 166.3f, 491, 132.1f, 498.3f, 124, 460.3f } },
             new Building { id = Alanati, kind = "commercial", name = "Alanati", levels = 5, height = 21, estimated = true, front = 0, frontDist = 15, main = true, area = 1232, x = 467.5f, z = 1776.1f, pts = new[] { 449.5f, 1795, 442.8f, 1767.8f, 485.5f, 1757.2f, 492.2f, 1784.4f } },
             new Building { id = Anvika, kind = "commercial", name = "Cafe Anvika", levels = 4, height = 14, estimated = true, front = 0, frontDist = 6.5f, main = true, area = 480, x = -119.6f, z = 1465.2f, pts = new[] { -136.4f, 1462.6f, -108.05f, 1452.8f, -102.8f, 1467.9f, -131.2f, 1477.7f } },
             new Building { id = Narayana, kind = "commercial", name = "KSR SNR Heights", levels = 6, height = 20.4f, estimated = true, front = 0, frontDist = 8, main = true, area = 580, x = 985.8f, z = 1670.4f, pts = new[] { 1002, 1677.2f, 973.6f, 1683.2f, 969.5f, 1663.6f, 997.9f, 1657.6f } },
@@ -89,10 +92,16 @@ namespace HR.World
             new Building { id = Vijetha, kind = "commercial", name = "Vijetha", levels = 5, height = 16.5f, estimated = true, front = 0, frontDist = 7, main = true, area = 203, x = 785.0f, z = 3620.6f, pts = new[] { 774.7f, 3620.3f, 788.8f, 3610.9f, 795.4f, 3620.9f, 781.3f, 3630.3f } },
             new Building { id = Roma, kind = "commercial", name = "Roma Hospital", levels = 5, height = 18f, estimated = true, front = 0, frontDist = 7, main = true, area = 167, x = 799.0f, z = 3612.3f, pts = new[] { 790.1f, 3610.1f, 801.5f, 3602.4f, 806.5f, 3614.8f, 797.8f, 3621.7f } },
             new Building { id = Tower, kind = "commercial", name = "Flats on Daredia Road", levels = 10, height = 33f, estimated = true, front = 0, frontDist = 9, main = true, area = 456, x = 623.8f, z = 3652.5f, pts = new[] { 619.15f, 3667.12f, 610.65f, 3644.68f, 628.42f, 3637.95f, 636.91f, 3660.39f } } };
+        /// An outline from another source on the spot of a hand-placed building.
+        static bool Covered(Building q)
+        {
+            if (q.id[0] != 'm' && q.id[0] != 'h' || q.id.StartsWith("hand")) return false; var p = Corners(q); foreach (var a in Added) { if (Mathf.Abs(a.x - q.x) + Mathf.Abs(a.z - q.z) > 70) continue; var o = Corners(a); if (Geo.Inside(new Vector2(q.x, q.z), o) || Geo.Inside(new Vector2(a.x, a.z), p)) return true; foreach (var v in p) if (Geo.Inside(Vector2.Lerp(v, new Vector2(q.x, q.z), .25f), o)) return true; foreach (var v in o) if (Geo.Inside(Vector2.Lerp(v, new Vector2(a.x, a.z), .25f), p)) return true; } return false;
+        }
+        static Vector2[] Corners(Building b) { var r = new Vector2[b.pts.Length / 2]; for (int i = 0; i < r.Length; i++) r[i] = new Vector2(b.pts[i * 2], b.pts[i * 2 + 1]); return r; }
         /// Footprints replaced by a hand-placed one.
-        static readonly HashSet<string> Gone = new HashSet<string> { "356225318", "356224909", "359277085", "359277169", "359277147", "359277033", "359277146", "359277096", "359277162", "355721553", "355721444" };
+        static readonly HashSet<string> Gone = new HashSet<string> { "356225318", "356224909", "359277085", "359277169", "359277147", "359277033", "359277146", "359277096", "359277162", "355721553", "355721444", "265417966", "m-294_1317" };
         /// Storeys seen in photographs where the map gives none.
-        static readonly Dictionary<string, int> Storeys = new Dictionary<string, int> { ["355936796"] = 10, ["356224919"] = 6, ["784502072"] = 6 };
+        static readonly Dictionary<string, int> Storeys = new Dictionary<string, int> { ["355936796"] = 10, ["356224919"] = 6, ["784502072"] = 6, ["357596820"] = 5 };
         /// Mapped places whose boards a hand-built front already carries.
         static readonly (float x, float z)[] Shown = { (15.3f, 9.3f), (4, -18), (63, -33), (-48, -49), (-43, .5f), (594.8f, 2105), (1157.3f, 3531.5f), (1158.9f, 3509.3f), (1169.8f, 3594.2f), (1184.5f, 3585.1f), (1468.2f, 4220.3f), (1413.6f, 4311.9f), (1461.5f, 4129.1f), (1358.7f, 4168), (1121, 4590.6f), (1118.5f, 4592.9f), (1659.4f, 4914.8f), (-121.1f, 1423.2f), (411.4f, 1941.5f), (455.7f, 1794.7f), (453.6f, 1786.3f), (479.3f, 1781.9f), (-20.2f, -13.7f) };
         /// A small footprint mapped right where a petrol bunk is: its canopy, which TileBuilder.Bunk draws, not a house.
@@ -110,7 +119,7 @@ namespace HR.World
 
         readonly List<(Vector2[] p, Rect r)> closed = new List<(Vector2[], Rect)>(); readonly ConcurrentDictionary<int, Building[]> rows = new ConcurrentDictionary<int, Building[]>();
 
-        /// Shop plots assumed along main roads where OpenStreetMap has no building yet. Marked estimated, never placed on
+        /// Low stall rows assumed along main roads where no building is known. Everything taller comes from the map, open footprints or measured heights. Marked estimated, never placed on
         /// restricted land, water or parks, and derived from map data alone so neighbouring tiles agree on them.
         public Building[] Frontage(int id)
         {
@@ -120,10 +129,10 @@ namespace HR.World
                     if (side > 0 && e.oneway) continue; var rng = new Rng(Geo.Hash("f" + id + side)); float s = e.trimA + 5, end = e.length - e.trimB - 5, depth = rng.Range(2.2f, 3.4f); Vector2[] last = null;
                     for (int n = 0; n < 400; n++)
                     {
-                        float wd = rng.Range(6.5f, 13), dp = rng.Range(9, 14), gap = rng.Next() < .14f ? rng.Range(3, 9) : rng.Range(0, .4f), roll = rng.Next(), set = depth + rng.Range(0, .5f); int lv = roll < .18f ? 1 : roll < .48f ? 2 : roll < .76f ? 3 : roll < .92f ? 4 : 5; if (s + wd > end) break;
+                        float wd = rng.Range(6.5f, 13), dp = rng.Range(9, 14), gap = rng.Next() < .14f ? rng.Range(3, 9) : rng.Range(0, .4f), roll = rng.Next(), set = depth + rng.Range(0, .5f); int lv = 1; bool skip = rng.Next() < .55f; if (s + wd > end) break;
                         RoadMath.Sample(e, s + wd * .5f, out var p, out var d); s += wd + gap; var r3 = RoadMath.Right(d) * side; var r = new Vector2(r3.x, r3.z); var f = new Vector2(r.y, -r.x); var o = new Vector2(p.x, p.z) + r * (e.width * .5f + 2.2f + set);
                         Vector2[] q = null; Vector2 c = default; bool fits = false;
-                        for (int t = 0; t < 3 && !fits; t++)
+                        if (skip || e.cls == "trunk" && e.oneway && TileBuilder.Wild(d.z > 0, p.z)) continue; for (int t = 2; t < 3 && !fits; t++)
                         {   // a full plot if there is room, else a shallow shop, else a one-storey stall row in front of what stands behind
                             if (t == 1) { if (dp <= 7) continue; dp = 6.4f; lv = Mathf.Min(lv, 2); } else if (t == 2) { dp = 3.8f; lv = 1; } q = new[] { o - f * wd * .5f, o + f * wd * .5f, o + f * wd * .5f + r * dp, o - f * wd * .5f + r * dp }; c = o + r * dp * .5f; fits = !(last != null && (Geo.Inside(q[0], last) || Geo.Inside(q[1], last) || Geo.Inside(q[2], last) || Geo.Inside(q[3], last))) && Vacant(e, q, c);
                         }
@@ -135,7 +144,7 @@ namespace HR.World
         }
 
         /// Fronts of hand-built landmarks, where no invented shops may stand: x, z, radius.
-        static readonly (float, float, float)[] Kept = { (134, 380, 50), (-9, 34, 27), (-14, 12, 14), (62, -34, 14), (-670, 350, 14), (467, 1776, 34), (-120, 1462, 22), (-122, 1434, 16), (430, 1932, 20), (886, 1734, 24), (988, 1680, 25), (590, 2106, 20), (602, 2134, 15), (949, 1687, 21), (593, 3663, 31), (712, 3677, 21), (624, 3696, 18), (1192, 3582, 17), (1207, 3620, 18), (1162, 3506, 15), (1172, 3528, 14), (1244, 3476, 26), (1218, 3428, 20), (1470, 4212, 22), (1480, 4183, 24), (1460, 4147, 18), (1454, 4127, 12), (1414, 4309, 17), (1410, 4262, 18), (1416, 4285, 14), (342, 985, 19), (342, 1009, 14), (345, 948, 24), (232, 1030, 30), (251, 972, 17), (249, 1012, 13), (250, 1030, 15), (252, 1050, 15), (1121, 4606, 15), (1640, 4920, 15), (1654, 4957, 17), (782, 3614, 15), (796, 3606, 14), (788, 3586, 15), (614, 3656, 16), (586, 3645, 18), (600, 3678, 16), (-42, -46, 16) };
+        static readonly (float, float, float)[] Kept = { (134, 380, 50), (-9, 34, 27), (-14, 12, 14), (62, -34, 14), (-670, 350, 14), (467, 1776, 34), (-120, 1462, 22), (-122, 1434, 16), (430, 1932, 20), (886, 1734, 24), (988, 1680, 25), (590, 2106, 20), (602, 2134, 15), (949, 1687, 21), (593, 3663, 31), (712, 3677, 21), (624, 3696, 18), (1192, 3582, 17), (1207, 3620, 18), (1162, 3506, 15), (1172, 3528, 14), (1244, 3476, 26), (1218, 3428, 20), (1470, 4212, 22), (1480, 4183, 24), (1460, 4147, 18), (1454, 4127, 12), (1414, 4309, 17), (1410, 4262, 18), (1416, 4285, 14), (342, 985, 19), (342, 1009, 14), (345, 948, 24), (232, 1030, 30), (251, 972, 17), (249, 1012, 13), (250, 1030, 15), (252, 1050, 15), (1121, 4606, 15), (1640, 4920, 15), (1654, 4957, 17), (782, 3614, 15), (796, 3606, 14), (788, 3586, 15), (614, 3656, 16), (586, 3645, 18), (600, 3678, 16), (-42, -46, 20), (-26, -66, 22), (-52, -76, 24), (0, 52, 16), (43, 70, 12), (30, 98, 9), (166, 472, 24), (178, 532, 22), (195, 574, 24), (201, 641, 14), (205, 668, 18), (216, 706, 23), (80, 30, 18) };
         bool Vacant(RoadEdge e, Vector2[] q, Vector2 c)
         {
             foreach (var (x, z, r) in Kept) if ((c.x - x) * (c.x - x) + (c.y - z) * (c.y - z) < r * r) return false;

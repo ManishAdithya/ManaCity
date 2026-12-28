@@ -1,0 +1,3 @@
+// Prints how far points are from the nearest carriageway edge. Usage: node tools/clear.mjs x,z …
+import fs from 'node:fs'; const w = JSON.parse(fs.readFileSync('Game/Assets/StreamingAssets/World/world.json'));
+for (const a of process.argv.slice(2)) { const [x, z] = a.split(',').map(Number); let best = 99, who = ''; for (const [i, e] of w.edges.entries()) { const p = e.pts; for (let k = 2; k < p.length; k += 2) { const dx = p[k] - p[k - 2], dz = p[k + 1] - p[k - 1], t = Math.max(0, Math.min(1, ((x - p[k - 2]) * dx + (z - p[k - 1]) * dz) / (dx * dx + dz * dz || 1))), d = Math.hypot(x - p[k - 2] - dx * t, z - p[k - 1] - dz * t) - e.width / 2; if (d < best) { best = d; who = `${i} ${e.cls} ${e.name || ''}`; } } } console.log(a, best.toFixed(1), who); }

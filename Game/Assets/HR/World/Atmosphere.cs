@@ -13,7 +13,7 @@ namespace HR.World
 
         public void Begin(WorldData w)
         {
-            var lib = Library.Get; if (!lib) return; sun = new GameObject("Sun").AddComponent<UnityEngine.Light>(); sun.type = LightType.Directional; sun.transform.rotation = Quaternion.LookRotation(lib.sunDirection); sun.color = new Color(1f, .74f, .49f); sun.intensity = 4.4f; sun.shadows = LightShadows.Soft; sun.shadowStrength = .92f; RenderSettings.sun = sun; sun.shadowBias = .6f; sun.shadowNormalBias = .5f;
+            var lib = Library.Get; if (!lib) return; sun = new GameObject("Sun").AddComponent<UnityEngine.Light>(); sun.type = LightType.Directional; sun.transform.rotation = Quaternion.LookRotation(lib.sunDirection); sun.color = new Color(1f, .79f, .57f); sun.intensity = 4.4f; sun.shadows = LightShadows.Soft; sun.shadowStrength = .92f; RenderSettings.sun = sun; sun.shadowBias = .6f; sun.shadowNormalBias = .5f;
             RenderSettings.skybox = lib.sky; RenderSettings.ambientMode = AmbientMode.Trilight; RenderSettings.ambientSkyColor = new Color(.58f, .66f, .82f) * 1.75f; RenderSettings.ambientEquatorColor = new Color(.86f, .76f, .70f); RenderSettings.ambientGroundColor = new Color(.42f, .33f, .26f);
             RenderSettings.defaultReflectionMode = DefaultReflectionMode.Custom; RenderSettings.customReflectionTexture = lib.reflection; RenderSettings.reflectionIntensity = .9f; RenderSettings.fog = false; // HR/Haze does this in one pass
             volume = new GameObject("Post").AddComponent<Volume>(); volume.isGlobal = true; var p = volume.profile = ScriptableObject.CreateInstance<VolumeProfile>();

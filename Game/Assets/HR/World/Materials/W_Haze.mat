@@ -25,7 +25,7 @@ Material:
     m_TexEnvs: []
     m_Ints: []
     m_Floats:
-    - _Density: 0.0015
+    - _Density: 0.0009
     - _Height: 70
     - _Shaft: 0.8
     m_Colors:
