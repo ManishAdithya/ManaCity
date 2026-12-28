@@ -265,6 +265,22 @@ namespace HR.Game
             a.body.gameObject.SetActive(false);
         }
 
+        // Meter arrivals upstream of a queue. A stationary rider shouldn't
+        // eventually pull the entire neighbourhood fleet onto two approaches.
+        bool BackedUp(Vector3 pos,Vector3 dir,int lanes)
+        {
+            int room = lanes*5;
+            Vector3 right = RoadMath.Right(dir);
+            foreach (var b in fleet)
+            {
+                if (!b.active || b.speed>1 || Vector3.Dot(b.d,dir)<.85f) continue;
+                Vector3 rel = b.p-pos;
+                float ahead = Vector3.Dot(rel,dir);
+                if (ahead>0 && ahead<185 && Mathf.Abs(Vector3.Dot(rel,right))<10 && --room<=0) return true;
+            }
+            return false;
+        }
+
         void Spawn(Agent a,bool initial)
         {
             for (int trial=0; trial<12 && roads.Count>0; trial++)
@@ -299,6 +315,7 @@ namespace HR.Game
                     (!initial && range<145*145 && Vector3.Dot(p-rider,heading)>0)) continue;
                 if (initial && trial<4 && range>105*105) continue;
                 if (l.Stop-l.s<a.Half.z+1 || l.s-l.Start<a.Half.z) continue;
+                if (!initial && BackedUp(p,d,e.lanes)) continue;
                 Around(p);
                 if (!Clear(a,p,d,a.Small ? .85f : 1.35f)) continue;
                 a.path = l;
@@ -767,7 +784,12 @@ namespace HR.Game
                 {
                     // Keep the rider outside the swept footprint, including when
                     // swinging the tail of a long vehicle out of the turn.
-                    aim = a.p+away.normalized*(dt*.8f);
+                    var escape = away.normalized;
+                    // Once clear of contact, work around a parked rider's side
+                    // instead of reversing and trying the same blocked arc.
+                    if (longitudinal<0 && !Touch(away,a.d,a.Half,heading,riderHalf,.08f))
+                        escape = (escape+side*sign*1.5f).normalized;
+                    aim = a.p+escape*(dt*.8f);
                     shift = Vector3.Dot(aim-a.p,side);
                 }
                 else if (Mathf.Abs(a.offset+shift)>2.3f) aim = a.p;
@@ -991,7 +1013,7 @@ namespace HR.Game
             // Bound the lateral jump at a sharp OSM polyline kink.
             p = Vector3.MoveTowards(a.p,p,step+Mathf.Min(step*.3f,dt*2));
             d = Vector3.RotateTowards(a.d,d,dt*2.4f,0);
-            bool nudge = false;
+            bool nudge = false, refit = false;
             if (!Clear(a,p,d,.08f))
             {
                 a.reason = Stop.Footprint;
@@ -1003,6 +1025,7 @@ namespace HR.Game
                     && Vector3.Dot(a.d,d)>.99f && Clear(a,straight,a.d,.08f))
                 {
                     p = straight;
+                    refit = a.turning;
                     d = a.d;
                     offset = a.offset;
                     a.filter = offset;
@@ -1045,13 +1068,13 @@ namespace HR.Game
             }
             if (a.turning)
             {
-                if (nudge)
+                if (nudge || refit)
                 {
                     a.p = p;
                     a.offset = offset;
                     Curve(a);
                 }
-                a.u += step/a.arc;
+                if (!refit) a.u += step/a.arc;
                 if (a.u>=1)
                 {
                     a.path = a.next;
