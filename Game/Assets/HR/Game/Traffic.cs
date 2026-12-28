@@ -90,6 +90,7 @@ namespace HR.Game
             public float priority, adjust, arrivalOffset, queued, backed;
             public bool committed;
             public Lane after;
+            public bool[] routes;
             public bool cycle, reporting;
             public Stop reason;
             public float standing, delay;
@@ -122,6 +123,7 @@ namespace HR.Game
                     list.Add(new Vector3(point.x,0,point.z));
                 }
             if (Hub.Off("traffic")) fleet = System.Array.Empty<Agent>();
+            var routes = new Dictionary<(float,float,bool),bool[]>();
             for (int i=0; i<fleet.Length; i++)
             {
                 int type = (i%20) switch { 0 => 6, 1 => 7, 2 => 5, 3 => 4, <6 => 3, <11 => 0, <16 => 1, _ => 2 };
@@ -130,6 +132,9 @@ namespace HR.Game
                 obj.SetActive(false);
                 var a = fleet[i] = new Agent { id=i, type=type, model=new Vehicle(obj.transform,type,false),
                     pace=.5f+(float)random.NextDouble()*.24f };
+                var key = (a.Half.x*2,a.Half.z*2,type>=6);
+                if (!routes.TryGetValue(key,out a.routes))
+                    routes[key] = a.routes = Routes(w,key.Item1,key.Item2,key.Item3);
                 a.sway = ((float)random.NextDouble()*2-1)*(a.Small ? .75f : .18f);
                 a.body = obj.AddComponent<Rigidbody>();
                 a.body.isKinematic = true;
@@ -225,7 +230,7 @@ namespace HR.Game
             for (int trial=0; trial<12 && roads.Count>0; trial++)
             {
                 var e = corridor.Count>0 && random.Next(100)<70 ? corridor[random.Next(corridor.Count)] : roads[random.Next(roads.Count)];
-                if (!Fits(e,a) || (a.type>=6 && e.length<14)) continue;
+                if (a.type>=6 && (!e.Major || e.length<14)) continue;
                 var l = new Lane { edge=e, forward=e.oneway || random.Next(2)==0, lane=random.Next(e.lanes) };
                 if (!HasWayOut(l,a)) continue;
                 l.s = Mathf.Lerp(l.Start,l.Stop,(float)random.NextDouble());
@@ -259,22 +264,48 @@ namespace HR.Game
             }
         }
 
-        static bool Fits(RoadEdge e,Agent a) => e.length>.1f && (a.type<6 || e.Major)
-            && e.width*(e.oneway ? 1 : .5f)>=a.Half.x*2+.18f;
+        public static bool CanTurnBack(RoadEdge road,float length) => !road.oneway && road.width>=length+.6f
+            && road.length-road.trimA-road.trimB>=length*2+5;
 
-        // A narrow dead end is only a viable route for vehicles that can turn back.
-        public static bool CanTurnBack(RoadEdge road,float length) => !road.oneway && road.width>=length+.6f;
-        static bool HasWayOut(Lane l,Agent a)
+        // Prune dead ends backwards, once per body size. One-hop lookahead can
+        // strand a car several streets into a chain of progressively narrower roads.
+        public static bool[] Routes(WorldData w,float width,float length,bool majorOnly)
         {
-            if (CanTurnBack(l.edge,a.Half.z*2)) return true;
-            var w = Streets.Map.world;
-            foreach (int id in w.nodes[l.Exit].edges)
+            var usable = new bool[2*w.edges.Length];
+            var lost = new Queue<int>();
+            foreach (var e in w.edges)
             {
-                var e = w.edges[id];
-                if (e!=l.edge && (!e.oneway || e.a==l.Exit) && Fits(e,a)) return true;
+                if (e.length<.1f || majorOnly && !e.Major || e.width*(e.oneway ? 1 : .5f)<width+.18f) continue;
+                usable[2*e.index] = true;
+                usable[2*e.index+1] = !e.oneway;
             }
-            return false;
+            void Check(int node)
+            {
+                var edges = w.nodes[node].edges;
+                foreach (int id in edges)
+                {
+                    var e = w.edges[id];
+                    int incoming = 2*id+(e.a==node ? 1 : 0);
+                    if (!usable[incoming]) continue;
+                    bool exit = false;
+                    foreach (int next in edges)
+                    {
+                        if (next==id && !CanTurnBack(e,length)) continue;
+                        if (!usable[2*next+(w.edges[next].a==node ? 0 : 1)]) continue;
+                        exit = true;
+                        break;
+                    }
+                    if (exit) continue;
+                    usable[incoming] = false;
+                    lost.Enqueue(e.a==node ? e.b : e.a);
+                }
+            }
+            for (int i=0; i<w.nodes.Length; i++) Check(i);
+            while (lost.Count>0) Check(lost.Dequeue());
+            return usable;
         }
+
+        static bool HasWayOut(Lane l,Agent a) => a.routes[2*l.edge.index+(l.forward ? 0 : 1)];
 
         Lane Choose(Agent a,Lane l,RoadEdge avoid=null)
         {
@@ -286,7 +317,7 @@ namespace HR.Game
             {
                 var e = Streets.Map.world.edges[index];
                 bool forward = e.a==l.Exit;
-                if (e==l.edge || e==avoid || (!forward && e.oneway) || !Fits(e,a)) continue;
+                if (e==l.edge || e==avoid || (!forward && e.oneway)) continue;
                 var candidate = new Lane { edge=e, forward=forward, lane=Mathf.Min(l.lane,e.lanes-1) };
                 if (!HasWayOut(candidate,a)) continue;
                 float score = Vector3.Dot(dir,RoadMath.DirectionFrom(e,forward)) + (float)random.NextDouble()*.95f
@@ -606,10 +637,33 @@ namespace HR.Game
                     aim = a.p+away.normalized*(dt*.8f);
                     shift = Vector3.Dot(aim-a.p,side);
                 }
-                else if (Mathf.Abs(a.offset+shift)>2.3f) return false;
+                else if (Mathf.Abs(a.offset+shift)>2.3f) aim = a.p;
             }
-            else if (Mathf.Abs(lane+a.offset+shift)>limit) return false;
-            if (!Clear(a,aim,a.d,.08f)) return false;
+            else if (Mathf.Abs(lane+a.offset+shift)>limit) aim = a.p;
+            if (aim==a.p || !Clear(a,aim,a.d,.08f))
+            {
+                if (a.wait<2) return false;
+                // One bumper may be free even though the other corner is pinned.
+                // Use the same clearance as ordinary driving, including in reverse.
+                float along = Vector3.Dot(away,a.d)>0 ? 1 : -1;
+                bool found = false;
+                for (int i=0; i<4; i++)
+                {
+                    float forward = (i==0 ? along : i==1 ? -along : 0)*dt*.55f;
+                    shift = (i==2 ? sign : i==3 ? -sign : 0)*dt*.65f;
+                    if (forward<0 && a.backed>=1.2f) continue;
+                    if (!a.turning && (forward>0 || a.path.s+forward<a.path.Start ||
+                        Mathf.Abs(lane+a.offset+shift)>limit)) continue;
+                    if (a.turning && (Mathf.Abs(a.offset+shift)>2.3f ||
+                        forward>0 && Vector3.Dot(a.end-a.p,a.d)<.1f)) continue;
+                    aim = a.p+a.d*forward+side*shift;
+                    if (!Clear(a,aim,a.d,.08f)) continue;
+                    if (!a.turning) { a.path.s += forward; a.backed -= forward; }
+                    found = true;
+                    break;
+                }
+                if (!found) return false;
+            }
             if (a.turning) a.backed += Mathf.Max(0,Vector3.Dot(a.p-aim,a.d));
             p = aim;
             d = a.d;
@@ -755,7 +809,14 @@ namespace HR.Game
                 if (a.adjust<=0 && ((!red && remain<3) || a.speed>5 || a.filter==a.offset && a.speed>2)) a.filter = a.sway;
                 if (a.pickup>=0 && a.pickup-l.s<18)
                     a.filter = Mathf.Min(0,-l.edge.width*.5f-RoadMath.LaneOffset(l.edge,0)+a.Half.x+.18f);
-                offset = Mathf.MoveTowards(offset,a.filter,dt*1.45f);
+                float targetOffset = a.filter;
+                if (!l.edge.oneway)
+                {
+                    float middle = -RoadMath.LaneOffset(l.edge,l.lane);
+                    float margin = a.Half.x+.09f;
+                    targetOffset = Mathf.Clamp(targetOffset,middle-l.edge.width*.5f+margin,middle-margin);
+                }
+                offset = Mathf.MoveTowards(offset,targetOffset,dt*1.45f);
                 p += RoadMath.Right(d)*offset;
             }
             if (d.sqrMagnitude<.5f) d = a.d;
@@ -908,7 +969,7 @@ namespace HR.Game
             // Carry the offset across instead of steering broadside into a neighbour.
             a.arrivalOffset = 0;
             float along = Vector3.Dot(a.end-a.p,dir);
-            if (along<2 && Vector3.Dot(a.d,dir)>.9f && a.next.edge!=a.path.edge)
+            if (along<2 && Vector3.Dot(a.d,dir)>.65f && a.next.edge!=a.path.edge)
             {
                 var across = RoadMath.Right(dir);
                 a.arrivalOffset = Vector3.Dot(a.p-a.end,across);

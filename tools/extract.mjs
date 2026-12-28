@@ -83,6 +83,10 @@ const gap = (i, j) => Math.hypot(nodes[i].x - nodes[j].x, nodes[i].z - nodes[j].
 {
   let g = reach(); const sinks = [], springs = [];
   for (let i = 0; i < nodes.length; i++) { if (g.inn[i].length && !g.out[i].length) sinks.push(i); if (g.out[i].length && !g.inn[i].length) springs.push(i); }
+  // the northern highway ends at the border on one side only: its other half runs on alone for a kilometre, so it now starts opposite the end
+  for (const i of sinks) { const into = edges.find((e) => e.b === i); if (into.cls !== 'trunk' || springs.some((j) => gap(i, j) < 75)) continue; let best = null;
+    for (const e of edges) if (e.cls === 'trunk' && e.oneway && springs.includes(e.a)) for (let k = 1; k < e._p.length; k++) { const [u, v] = [e._p[k - 1], e._p[k]], dx = v[0] - u[0], dz = v[1] - u[1], t = Math.max(0, Math.min(1, ((nodes[i].x - u[0]) * dx + (nodes[i].z - u[1]) * dz) / (dx * dx + dz * dz || 1e-9))), q = [u[0] + dx * t, u[1] + dz * t], d = Math.hypot(q[0] - nodes[i].x, q[1] - nodes[i].z); if (d < 40 && (!best || d < best.d)) best = { d, e, k, q }; }
+    if (!best) continue; const { e, k, q } = best; e._p = [q, ...e._p.slice(k)]; e.pts = e._p.flat().map(r2); e.length = r1(e._p.slice(1).reduce((n, v, j) => n + Math.hypot(v[0] - e._p[j][0], v[1] - e._p[j][1]), 0)); Object.assign(nodes[e.a], { x: r2(q[0]), z: r2(q[1]) }); joined.shortened = (joined.shortened || 0) + 1; }
   for (const i of sinks) { let b = -1; for (const j of springs) if (gap(i, j) < 75 && (b < 0 || gap(i, j) < gap(i, b))) b = j; if (b >= 0) { const e = edges.find((q) => q.b === i); link(i, b, ROAD[e.cls][3] >= 40 ? 'tertiary' : 'residential'); joined.turns++; } }
   for (let round = 0; round < 12; round++) { // the rest of the one-way traps are small lanes or lone halves of a pair: open them both ways
     g = reach(); let n = 0; for (const e of edges) if (e.oneway && g.F[e.a] !== g.F[e.b] | g.B[e.a] !== g.B[e.b]) { e.oneway = false; n++; } joined.twoWay += n; if (!n) break;
@@ -229,6 +233,16 @@ for (const e of els.values()) {
 }
 for (const o of outlines) for (const [ei, a, b] of around(o.p)) { const e = edges[ei], d = apart(o.p, a, b).d; e._room = Math.min(e._room ?? 1e9, d); }
 for (const e of edges) { const room = 2 * (e._room - MARGIN(e)); if (room < e.width) e.width = r1(Math.max(FLOOR(e), room)); delete e._room; }
+// a lane is at least 2.6 m wide: two buses must be able to stand side by side, whatever the lane tag says
+{ let n = 0; for (const e of edges) { const most = Math.max(1, Math.floor((e.oneway ? e.width : e.width / 2) / 2.6 + 0.05)); if (e.lanes > most) { e.lanes = most; n++; } } console.log('roads with fewer, wider lanes', n); }
+// An extra lane that lasts only a few metres, because the houses on both sides of it left less room, forces buses to swing out and straight back in. Such stretches take the width of their neighbours.
+{ const ends = new Map(); edges.forEach((e) => { for (const n of new Set([e.a, e.b])) { if (!ends.has(n)) ends.set(n, []); ends.get(n).push(e); } }); let n = 0;
+  const out = (e, at) => { const p = e.a === at ? e._p : [...e._p].reverse(), l = Math.hypot(p[1][0] - p[0][0], p[1][1] - p[0][1]) || 1e-9; return [(p[1][0] - p[0][0]) / l, (p[1][1] - p[0][1]) / l]; };
+  const onward = (e, at) => { const u = out(e, at); let best = null, s = -0.85; for (const o of ends.get(at)) { if (o === e || o.cls !== e.cls || o.oneway !== e.oneway || (e.oneway && (e.b === at) !== (o.a === at))) continue; const v = out(o, at), d = u[0] * v[0] + u[1] * v[1]; if (d < s) { s = d; best = o; } } return best; };
+  for (const e of edges) { if (e.lanes < 2 || e.length > 60) continue; const run = [e]; let len = e.length; const rim = [];
+    for (const start of [e.a, e.b]) { let cur = e, at = start; for (let k = 0; k < 12 && len < 60; k++) { const o = onward(cur, at); if (!o || run.includes(o)) { rim.push(null); break; } if (o.lanes !== e.lanes) { rim.push(o); break; } run.push(o); len += o.length; at = o.a === at ? o.b : o.a; cur = o; } }
+    if (len >= 60 || rim.length < 2 || !rim[0] || !rim[1] || rim[0].lanes >= e.lanes || rim[1].lanes >= e.lanes) continue; const lanes = Math.max(rim[0].lanes, rim[1].lanes), width = Math.max(rim[0].width, rim[1].width); for (const o of run) { o.lanes = lanes; o.width = Math.min(o.width, width); n++; } }
+  console.log('short extra lanes smoothed', n); }
 const settle = () => { homes.clear(); for (const o of outlines) if (o.p) { const [x0, z0, x1, z1] = boxOf(o.p); for (let i = Math.floor(x0 / HOUSE); i <= Math.floor(x1 / HOUSE); i++) for (let j = Math.floor(z0 / HOUSE); j <= Math.floor(z1 / HOUSE); j++) { const k = i + ',' + j; if (!homes.has(k)) homes.set(k, []); homes.get(k).push(o); } } };
 settle(); for (const o of outlines) fit(o); settle();
 // Sharp corners: vehicles cut across them, so a house corner that reaches into a turn is shaved off. Same lane and turn shapes as the game (RoadMath, Audit).

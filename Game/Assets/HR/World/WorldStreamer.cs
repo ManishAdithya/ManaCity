@@ -29,7 +29,7 @@ namespace HR.World
         struct Part { public bool paint; public Mesh mesh; public Material mat; public int sub; public Matrix4x4 local; }
 
         CityIndex index; Library lib; readonly Dictionary<long, Tile> live = new Dictionary<long, Tile>(); readonly HashSet<long> pending = new HashSet<long>(), known = new HashSet<long>(); static long Id(int x, int z) => ((long)x << 32) ^ (uint)z; readonly ConcurrentQueue<(int x, int z, TileData d, Exception e)> done = new ConcurrentQueue<(int, int, TileData, Exception)>();
-        readonly List<Part>[] parts = new List<Part>[(int)Prop.Count], far1 = new List<Part>[(int)Prop.Count], far2 = new List<Part>[(int)Prop.Count]; static readonly float[] Reach = { 380, 380, 380, 380, 260, 330, 85, 45, 230, 260, 120, 120, 150, 90, 70, 70, 80, 70, 60, 80, 70, 60, 50, 90, 80, 80, 120, 120, 120, 150, 170, 170, 170, 170, 190, 130, 130, 75, 260, 75, 130, 220, 330, 300, 380, 380, 380, 130, 230 };
+        readonly List<Part>[] parts = new List<Part>[(int)Prop.Count], far1 = new List<Part>[(int)Prop.Count], far2 = new List<Part>[(int)Prop.Count]; static readonly float[] Reach = { 380, 380, 380, 380, 260, 330, 85, 45, 230, 260, 120, 120, 150, 90, 70, 70, 80, 70, 60, 80, 70, 60, 50, 90, 80, 80, 120, 120, 120, 150, 170, 170, 170, 170, 190, 130, 130, 75, 260, 75, 130, 220, 330, 300, 380, 380, 380, 130, 230, 170 };
         static bool Parked(Prop p) => p == Prop.Scooter || p == Prop.Bike || p >= Prop.ScooterB && p <= Prop.Van;
         int radius = 3; float detail = 150, reachScale = 1; SemaphoreSlim gate; Transform boards; float S;
         Material[] paints; readonly bool offProps = Hub.Off("props");
@@ -123,7 +123,7 @@ namespace HR.World
         /// Every object picks its own detail level. What the rider sees and what only the mirrors or shadows need are drawn separately, so each camera can skip the other half.
         sealed class Bucket { public Prop p; public int lod; public bool front; public readonly List<Matrix4x4> m = new List<Matrix4x4>(64), shade = new List<Matrix4x4>(16); public readonly List<Matrix4x4>[] tint = new List<Matrix4x4>[Hues]; public Bounds b; public float near; }
         const int Lods = 9, Hues = 4; readonly Bucket[] buckets = new Bucket[(int)Prop.Count * Lods * 2]; readonly List<Bucket> live2 = new List<Bucket>(); readonly Plane[] planes = new Plane[6]; readonly Matrix4x4[] scratch = new Matrix4x4[400];
-        static float Size(Prop p) => p <= Prop.Palm ? 9 : p == Prop.Pole || p == Prop.Lamp ? 5 : p == Prop.Shelter ? 4 : p > Prop.Shelter ? p == Prop.Pump ? 2.4f : 8 : 2.4f;
+        static float Size(Prop p) => p <= Prop.Palm ? 9 : p == Prop.Pole || p == Prop.Lamp ? 5 : p == Prop.Shelter ? 4 : p > Prop.Shelter ? p == Prop.Pump || p == Prop.Hedge ? 2.4f : 8 : 2.4f;
         void LateUpdate() { long t1 = Cost.Start(); DrawProps(); Cost.Stop("props", t1); }
         readonly Skyline sky = new Skyline(); readonly bool noHiding = Hub.Off("hiding"); const float ShadowReach = 105, DetailShadow = 48;
         /// Works out what the buildings hide, then switches whole parts of tiles off. Parts that are out of sight but close still throw their shadows.
@@ -144,7 +144,7 @@ namespace HR.World
             Vector3 n0 = planes[0].normal, n1 = planes[1].normal, n2 = planes[2].normal, n3 = planes[3].normal; float d0 = planes[0].distance, d1 = planes[1].distance, d2 = planes[2].distance, d3 = planes[3].distance;
             foreach (var t in live.Values) foreach (var (p, m, b) in t.props)
                 {
-                    float reach = Reach[(int)p] * reachScale; if (b.SqrDistance(eye) > reach * reach) continue; float size = Size(p); bool tree = p <= Prop.Palm, parked = Parked(p) || p == Prop.Fruit || p == Prop.Snacks || p == Prop.Cow; float back = tree ? 95 : 48; bool tall = tree || p == Prop.Pole || p == Prop.Lamp || p >= Prop.Shelter && p != Prop.Pump; bool all = Hidden(b); float rad = size * (tree ? .62f : .75f), top = tree ? 1.25f : 1; float shadeFront = tree ? 100 : tall ? 60 : parked ? 32 : 16, shadeBack = tree ? 55 : tall ? 50 : 7;
+                    float reach = Reach[(int)p] * reachScale; if (b.SqrDistance(eye) > reach * reach) continue; float size = Size(p); bool tree = p <= Prop.Palm, parked = Parked(p) || p == Prop.Fruit || p == Prop.Snacks || p == Prop.Cow; float back = tree ? 95 : 48; bool tall = tree || p == Prop.Pole || p == Prop.Lamp || p >= Prop.Shelter && p != Prop.Pump && p != Prop.Hedge; bool all = Hidden(b); float rad = size * (tree ? .62f : .75f), top = tree ? 1.25f : 1; float shadeFront = tree ? 100 : tall ? 60 : parked ? 32 : 16, shadeBack = tree ? 55 : tall ? 50 : 7;
                     for (int i = 0; i < m.Length; i++)
                     {
                         var c = new Vector3(m[i].m03, m[i].m13 + size * .4f, m[i].m23); float dist = Vector3.Distance(c, eye); if (dist > reach) continue; bool unseen = all || sky.Ready && dist > 12 && sky.Hidden(c.x, c.z, rad, m[i].m13 + size * top); if (unseen && dist > shadeFront) continue;
@@ -156,7 +156,7 @@ namespace HR.World
             if (countProps && Time.frameCount % 200 == 0) Tally();
             foreach (var k in live2)
             {
-                if (noTrees && k.p <= Prop.Weed || noParked && Parked(k.p)) continue; bool tree = k.p <= Prop.Palm, tall = tree || k.p == Prop.Pole || k.p == Prop.Lamp || k.p >= Prop.Shelter && k.p != Prop.Pump; k.b.Expand(Size(k.p) * 2.4f); int pi = (int)k.p, layer = tall ? 0 : 1;
+                if (noTrees && k.p <= Prop.Weed || noParked && Parked(k.p)) continue; bool tree = k.p <= Prop.Palm, tall = tree || k.p == Prop.Pole || k.p == Prop.Lamp || k.p >= Prop.Shelter && k.p != Prop.Pump && k.p != Prop.Hedge; k.b.Expand(Size(k.p) * 2.4f); int pi = (int)k.p, layer = tall ? 0 : 1;
                 // only the copies close enough to throw a visible shadow go into the shadow map, a step or two coarser
                 if (tree && far1[pi].Count > 0) { Draw(k, k.lod == 0 ? parts[pi] : k.lod == 1 ? far1[pi] : far2[pi], -k.lod, false, layer); if (k.shade.Count > 0) Draw(k, k.lod == 0 ? far1[pi] : far2[pi], 0, true, layer); }
                 else { int lod = tree ? 0 : k.lod; Draw(k, parts[pi], lod, false, layer); if (k.shade.Count > 0) Draw(k, parts[pi], lod + (Parked(k.p) ? 2 : 1), true, layer); }

@@ -88,6 +88,7 @@ MonoBehaviour:
   - {fileID: 919132149155446097, guid: e0f74db8acb8c144594bce4855221964, type: 3}
   - {fileID: 919132149155446097, guid: eb46aa2b7aa90104f83fb7365991cdd1, type: 3}
   - {fileID: 919132149155446097, guid: b3f890a2ecdc8e4448b26417a3ce1d31, type: 3}
+  - {fileID: 919132149155446097, guid: 2b95f8a8f5a1a49428774be8f6d8ee18, type: 3}
   far1:
   - {fileID: 919132149155446097, guid: ebae58a81b97eb34bbeaaf5d26ad7821, type: 3}
   - {fileID: 919132149155446097, guid: e2cc5d6511bd5d144966f46136008761, type: 3}

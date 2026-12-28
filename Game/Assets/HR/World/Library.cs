@@ -9,7 +9,7 @@ namespace HR.World
         /// Same order as the Mat and Prop lists in TileBuilder.
         public static readonly string[] MaterialNames = { "Road", "Ground", "Paver", "Kerb", "Concrete", "Facade", "Roof", "Shutter", "Metal", "Paint", "Sign", "Water", "Grass", "Cable", "Tank", "Yard", "Block", "Iron", "Place", "Contact", "Name0", "Name1", "Name2", "Name3", "Ads" };
         public static readonly string[] PropNames = { "tree_rain", "tree_neem", "tree_ficus", "tree_gulmohar", "tree_young", "palm", "shrub", "weed", "pole", "lamp", "parked_scooter", "parked_motorcycle", "coveredcar", "cart", "crate", "crateb", "trash", "cement", "box", "bench", "tyre", "lpg", "bottle", "utilitybox", "powerbox", "bin",
-            "parked_scooter_b", "parked_motorcycle_b", "parked_motorcycle_c", "parked_auto", "parked_hatchback", "parked_hatchback_b", "parked_sedan", "parked_suv_b", "parked_truck_b", "thela_fruit", "thela_food", "chair", "watertank", "aircon", "cow", "shelter", "vimana", "shrine", "dome", "minaret", "steeple", "pump", "mast" };
+            "parked_scooter_b", "parked_motorcycle_b", "parked_motorcycle_c", "parked_auto", "parked_hatchback", "parked_hatchback_b", "parked_sedan", "parked_suv_b", "parked_truck_b", "thela_fruit", "thela_food", "chair", "watertank", "aircon", "cow", "shelter", "vimana", "shrine", "dome", "minaret", "steeple", "pump", "mast", "hedge" };
         public GameObject signal, signalArm;
         static Library one; public static Library Get => one ? one : one = Resources.Load<Library>("World/Library");
     }

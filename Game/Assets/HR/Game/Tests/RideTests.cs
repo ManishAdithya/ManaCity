@@ -58,11 +58,35 @@ namespace HR.Game.Tests
         [Test]
         public void OnlyTurnBackOnWideTwoWayRoads()
         {
-            var road = new RoadEdge { width=6 };
+            var road = new RoadEdge { width=6, length=50 };
             Assert.IsTrue(Traffic.CanTurnBack(road,3.8f));
             Assert.IsFalse(Traffic.CanTurnBack(road,10.5f));
             road.oneway = true;
             Assert.IsFalse(Traffic.CanTurnBack(road,1.8f));
+        }
+
+        [Test]
+        public void PruneNarrowDeadEndBackToTheLastUsableTurnaround()
+        {
+            var w = new WorldData {
+                nodes=new[] { new RoadNode(),new RoadNode(),new RoadNode(),new RoadNode() },
+                edges=new[] { new RoadEdge { a=0,b=1,width=6,length=50 },
+                    new RoadEdge { a=1,b=2,width=4.1f,length=80 },
+                    new RoadEdge { a=2,b=3,width=4.2f,length=15 } }
+            };
+            for (int i=0; i<3; i++)
+            {
+                w.edges[i].index = i;
+                w.nodes[i].edges.Add(i);
+                w.nodes[i+1].edges.Add(i);
+            }
+            var car = Traffic.Routes(w,1.78f,4.5f,false);
+            Assert.IsTrue(car[0]);
+            Assert.IsFalse(car[2]);
+            Assert.IsFalse(car[4]);
+            Assert.IsTrue(car[5]);
+            Assert.IsTrue(Traffic.Routes(w,.7f,2,false)[2]);
+            Assert.IsFalse(Traffic.CanTurnBack(new RoadEdge { width=5.5f,length=8.5f },2.7f));
         }
 
         [Test]

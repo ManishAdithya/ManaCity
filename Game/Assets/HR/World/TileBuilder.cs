@@ -6,7 +6,7 @@ using UnityEngine;
 namespace HR.World
 {
     enum Mat { Road, Ground, Paver, Kerb, Concrete, Facade, Roof, Shutter, Metal, Paint, Sign, Water, Grass, Cable, Tank, Yard, Block, Iron, Place, Contact, Name0, Name1, Name2, Name3, Ads, Count }
-    enum Prop { Rain, Neem, Ficus, Gulmohar, Young, Palm, Shrub, Weed, Pole, Lamp, Scooter, Bike, CoveredCar, Cart, Crate, CrateB, Trash, Cement, Box, Bench, Tyre, Lpg, Bottle, UtilityBox, PowerBox, Bin, ScooterB, BikeB, BikeC, Auto, Hatch, HatchB, Sedan, Suv, Van, Fruit, Snacks, Chair, Tanks, Aircon, Cow, Shelter, Vimana, Shrine, Dome, Minaret, Steeple, Pump, Mast, Count }
+    enum Prop { Rain, Neem, Ficus, Gulmohar, Young, Palm, Shrub, Weed, Pole, Lamp, Scooter, Bike, CoveredCar, Cart, Crate, CrateB, Trash, Cement, Box, Bench, Tyre, Lpg, Bottle, UtilityBox, PowerBox, Bin, ScooterB, BikeB, BikeC, Auto, Hatch, HatchB, Sedan, Suv, Van, Fruit, Snacks, Chair, Tanks, Aircon, Cow, Shelter, Vimana, Shrine, Dome, Minaret, Steeple, Pump, Mast, Hedge, Count }
 
     sealed class TileData
     {
@@ -33,7 +33,7 @@ namespace HR.World
     }
 
     /// Turns one 256 m tile of map data into geometry. Runs on worker threads.
-    sealed class TileBuilder
+    sealed partial class TileBuilder
     {
         readonly CityIndex ix; readonly TileData d; readonly List<(Vector2[] poly, Rect box)> solids = new List<(Vector2[], Rect)>(); Rng rng; Vector3 O;
         static readonly Color32 White = new Color32(255, 255, 255, 255), Grey = new Color32(170, 168, 164, 255), Dark = new Color32(70, 70, 72, 255), Black = new Color32(24, 24, 26, 255);
@@ -143,18 +143,18 @@ namespace HR.World
         /// A mapped place with no building beside it: a small temple, or a name board on two posts at the roadside.
         void Loose(Place q)
         {
-            var at = new Vector2(q.x, q.z); var e = ix.Street(at, 0, 60, out var on, out var side); if (e == null) return; var r = Geo.V3(side); var dir = new Vector3(r.z, 0, -r.x); // seen from the road, dir runs to the left
+            var at = new Vector2(q.x, q.z); var e = ix.Street(at, 0, 60, out var on, out var side); if (e == null) return; var r = Geo.V3(side); var dir = new Vector3(r.z, 0, -r.x); // seen from the road, dir runs to the right
             if (q.faith == "hindu") for (int t = 0; t < 9; t++)
                 {
                     var c = Geo.V3(on) + r * (e.width * .5f + 5.2f) + dir * ((t % 2 == 0 ? 1 : -1) * (t + 1) / 2 * 4); bool ok = true; foreach (var (x, z) in new[] { (0f, 0f), (-2.2f, -2.8f), (2.2f, -2.8f), (-2.2f, 3f), (2.2f, 3f) }) ok &= Free(c + dir * x + r * z, .8f, .7f); if (!ok) continue;
                     d.Put(Prop.Shrine, c, Yaw(r)); taken.Add(new Vector3(c.x, c.z, 4.4f)); Vector3 A = L(c - dir * 2.3f - r * 3.2f), B = L(c + dir * 2.3f - r * 3.2f), C2 = L(c + dir * 2.3f + r * 3.2f), D2 = L(c - dir * 2.3f + r * 3.2f), up = Vector3.up * 3; d.solid.Panel(A, A + up, B + up, B, White); d.solid.Panel(B, B + up, C2 + up, C2, White); d.solid.Panel(C2, C2 + up, D2 + up, D2, White); d.solid.Panel(D2, D2 + up, A + up, A, White);
-                    if (q.cell >= 0) Named(L(c) - r * 3.12f + Vector3.up * 3.18f, -dir, 3.4f, q.cell); return;
+                    if (q.cell >= 0) Named(L(c) - r * 3.12f + Vector3.up * 3.18f, dir, 3.4f, q.cell); return;
                 }
             if (q.cell < 0) return;
             for (int t = 0; t < 9; t++)
             {
                 var c = Geo.V3(on) + r * (e.width * .5f + (e.Major ? 2.6f : 1.1f)) + dir * ((t % 2 == 0 ? 1 : -1) * (t + 1) / 2 * 3); if (!Free(c, 1.7f, .8f, e.index) || !Free(c + dir * 1.5f, .3f, .5f, e.index) || !Free(c - dir * 1.5f, .3f, .5f, e.index)) continue; taken.Add(new Vector3(c.x, c.z, 1.8f)); var o = L(c) + Vector3.up * 2.05f;
-                foreach (int k in new[] { -1, 1 }) { d.Near(Mat.Metal).Box(L(c) + dir * k * 1.35f, dir, r, .07f, 2.9f, .07f, Dark); d.posts.Add((c + dir * k * 1.35f, .06f, 2.8f)); } Named(o - r * .06f, -dir, 3.1f, q.cell, false); d.Near(Mat.Metal).Box(o - Vector3.up * .03f, dir, r, 3.2f, .84f, .08f, Dark, true); return;
+                foreach (int k in new[] { -1, 1 }) { d.Near(Mat.Metal).Box(L(c) + dir * k * 1.35f, dir, r, .07f, 2.9f, .07f, Dark); d.posts.Add((c + dir * k * 1.35f, .06f, 2.8f)); } Named(o - r * .06f, dir, 3.1f, q.cell, false); d.Near(Mat.Metal).Box(o - Vector3.up * .03f, dir, r, 3.2f, .84f, .08f, Dark, true); return;
             }
         }
 
@@ -173,7 +173,7 @@ namespace HR.World
                 con.Box(x + Vector3.up * 4.75f, dir, r, W, .16f, D, C(236, 236, 232), true); pt.Box(x + Vector3.up * 4.62f, dir, r, W + .06f, .52f, D + .06f, ca); pt.Box(x + Vector3.up * 5.14f, dir, r, W + .06f, .26f, D + .06f, cb); con.Box(x + Vector3.up * 5.40f, dir, r, W + .1f, .05f, D + .1f, Grey);
                 foreach (int i in new[] { -1, 1 }) foreach (int j in new[] { -1, 1 }) { var p = c + dir * i * W * .34f + r * j * D * .27f; con.Box(L(p), dir, r, .42f, 4.7f, .42f, C(232, 232, 228)); pt.Box(L(p), dir, r, .45f, 1.0f, .45f, ca); d.posts.Add((p, .3f, 4)); }
                 for (int i = -1; i <= 1; i++) { var p = c + dir * i * 4.4f; d.Put(Prop.Pump, p, Yaw(r)); foreach (float j in new[] { -1.2f, 0, 1.2f }) d.posts.Add((p + r * j, .62f, 1.8f)); for (int j = -1; j <= 1; j++) d.Near(Mat.Paint).Box(x + dir * i * 4.4f + r * j * 2.3f + Vector3.up * 4.60f, dir, r, 1.2f, .03f, .3f, White, true); }
-                if (q.cell >= 0) Named(x - r * (D * .5f + .16f) + Vector3.up * 4.55f, -dir, 5.2f, q.cell); var post = c - r * (D * .5f + 1.4f) + dir * (W * .5f + .2f); if (ix.RoadGap(new Vector2(post.x, post.z)) > 1) { pt.Box(L(post), dir, r, 1.15f, 4.4f, .28f, ca); pt.Box(L(post) + Vector3.up * 2.9f, dir, r, 1.2f, .9f, .32f, cb); for (int k = 0; k < 3; k++) d.Near(Mat.Paint).Box(L(post) + Vector3.up * (1.0f + k * .55f), dir, r, .9f, .4f, .33f, C(20, 22, 24)); d.posts.Add((post, .6f, 4)); }
+                if (q.cell >= 0) Named(x - r * (D * .5f + .16f) + Vector3.up * 4.55f, dir, 5.2f, q.cell); var post = c - r * (D * .5f + 1.4f) + dir * (W * .5f + .2f); if (ix.RoadGap(new Vector2(post.x, post.z)) > 1) { pt.Box(L(post), dir, r, 1.15f, 4.4f, .28f, ca); pt.Box(L(post) + Vector3.up * 2.9f, dir, r, 1.2f, .9f, .32f, cb); for (int k = 0; k < 3; k++) d.Near(Mat.Paint).Box(L(post) + Vector3.up * (1.0f + k * .55f), dir, r, .9f, .4f, .33f, C(20, 22, 24)); d.posts.Add((post, .6f, 4)); }
                 return;
             }
         }
@@ -229,13 +229,14 @@ namespace HR.World
         void Edge(RoadEdge e, int side)
         {
             float hw = e.width * .5f; bool major = e.Major, median = major && e.oneway && side > 0; float step = 2; int n = Mathf.Max(1, Mathf.RoundToInt((e.length - e.trimA - e.trimB) / step)); step = (e.length - e.trimA - e.trimB) / n;
-            Vector3 lp = default, lr = default; bool had = false; float walk = median ? .55f : major ? e.speed >= 60 ? 2.2f : 1.7f : .15f, h = median ? .55f : .17f; float nextPole = 8 + rng.Next() * 10, nextTree = 4 + rng.Next() * 10, nextJunk = rng.Next() * 9, nextLamp = 14, nextBack = rng.Next() * 6; Vector3? wire = null; bool wallWas = false; int styleWas = -1; Vector3 wp = default, wr = default;
+            Vector3 lp = default, lr = default; bool had = false, starts = true; float lastHalf = .5f, lastWide = 2; float walk = median ? .55f : major ? e.speed >= 60 ? 2.2f : 1.7f : .15f, h = median ? .55f : .17f; float nextPole = 8 + rng.Next() * 10, nextTree = 4 + rng.Next() * 10, nextJunk = rng.Next() * 9, nextLamp = 14, nextBack = rng.Next() * 6; Vector3? wire = null; bool wallWas = false; int styleWas = -1; Vector3 wp = default, wr = default;
             var plot = new Rng(Geo.Hash("p" + e.index + side)); float phase = plot.Next() * 20; uint tone = (uint)(plot.Next() * 1000); float wallOff = walk + (major ? plot.Range(3.0f, 4.6f) : plot.Range(.7f, 1.2f));
             var free = new float[n + 1]; if (!median) { for (int i = 0; i <= n; i++) { Frame(e, e.trimA + i * step, out var p, out var r); r *= side; for (float t = 1; t <= 9; t++) { var q = new Vector2(p.x + r.x * (hw + walk + t), p.z + r.z * (hw + walk + t)); if (ix.RoadGap(q, e.index) < .8f || Built(q, .1f)) break; free[i] = t; } } }
             var ease = (float[])free.Clone(); for (int i = 1; i <= n; i++) ease[i] = Mathf.Min(ease[i], ease[i - 1] + .7f); for (int i = n - 1; i >= 0; i--) ease[i] = Mathf.Min(ease[i], ease[i + 1] + .7f);
             for (int i = 0; i <= n; i++)
             {
                 float s = e.trimA + i * step; Frame(e, s, out var p, out var r); r *= side; var kerb = p + r * (hw + .02f); RoadMath.Sample(e, s, out _, out var dir);
+                float strip = major ? Strip(p, r, hw, e.index) : 14, half = Half(strip); bool works = median && Works(e, p), between = !median && strip > 1.6f && strip < 7.5f; float wide = between ? strip - .22f : walk;
                 bool open = ix.RoadGap(new Vector2(kerb.x + r.x * .4f, kerb.z + r.z * .4f), e.index) > .15f;
                 if (major)
                 {
@@ -244,14 +245,16 @@ namespace HR.World
                     {
                         bool stripe = ((int)(s / 1.0f) & 1) == 0; var c = median ? (((int)(s / 2) & 1) == 0 ? C(204, 158, 40) : C(38, 38, 40)) : stripe ? C(196, 192, 182) : C(62, 62, 63); var up = Vector3.up * h; float top = .16f;
                         Vector3 a = L(lp), b = L(kerb), ra = lr * top, rb = r * top; var k = d.Far(Mat.Kerb);
+                        if (median && works) { Barrier(a, b, r, Geo.Hash("jersey" + e.index + "." + i)); d.solid.Panel(a, a + Vector3.up, b + Vector3.up, b, White); d.solid.Panel(b, b + Vector3.up, a + Vector3.up, a, White); had = ok; lp = kerb; lr = r; lastHalf = half; lastWide = wide; goto placed; }
+                        if (median) { Planter(a, b, lr, r, lastHalf, half, starts, i == n); starts = false; d.solid.Panel(a, a + Vector3.up, b + Vector3.up, b, White); d.solid.Panel(b, b + Vector3.up, a + Vector3.up, a, White); had = ok; lp = kerb; lr = r; lastHalf = half; lastWide = wide; goto placed; }
                         if (side > 0) { k.Panel(b, b + up, a + up, a, c); k.Panel(b + up, b + up + rb, a + up + ra, a + up, c); } else { k.Panel(a, a + up, b + up, b, c); k.Panel(a + up, a + up + ra, b + up + rb, b + up, c); }
-                        if (median) { k.Panel(a + ra, a + ra + up, b + rb + up, b + rb, c); d.solid.Panel(a, a + Vector3.up, b + Vector3.up, b, White); d.solid.Panel(b, b + Vector3.up, a + Vector3.up, a, White); }
-                        else { var f = d.Far(Mat.Paver); Vector3 ow = lr * (walk - top), oz = r * (walk - top), y = up - Vector3.up * .005f; if (side > 0) f.Panel(b + rb + y, b + rb + oz + y, a + ra + ow + y, a + ra + y, White); else f.Panel(a + ra + y, a + ra + ow + y, b + rb + oz + y, b + rb + y, White); }
+                        { var f = d.Far(Mat.Paver); Vector3 ow = lr * (lastWide - top), oz = r * (wide - top), y = up - Vector3.up * .005f; if (side > 0) f.Panel(b + rb + y, b + rb + oz + y, a + ra + ow + y, a + ra + y, White); else f.Panel(a + ra + y, a + ra + ow + y, b + rb + oz + y, b + rb + y, White); }
                     }
-                    had = ok; lp = kerb; lr = r;
+                    if (median && !works && had && !ok) Cap(L(lp), lr, lastHalf, .86f); if (!had) starts = true; had = ok; lp = kerb; lr = r; lastHalf = half; lastWide = wide;
                 }
+                placed:
                 float run = i * step; int id = e.index;
-                if (median) { if (run > nextLamp && open) { nextLamp += 28; var q = p + r * (hw + .12f); d.Put(Prop.Lamp, q + Vector3.up * h, Yaw(-r), 1); } if (run > nextJunk && open && had) { nextJunk = run + rng.Range(.8f, 2.6f); d.Put(Prop.Shrub, p + r * (hw + .5f) + Vector3.up * .28f, rng.Range(0, 360), rng.Range(.35f, .65f)); } continue; }
+                if (median) { Middle(e, i, n, s, p, r, dir, run, half, strip, works, open && had, ref nextLamp, ref nextJunk, ref nextPole); continue; }
 
                 // how far the ground is free behind the footpath, and what covers it
                 float deep = free[i];
@@ -270,7 +273,8 @@ namespace HR.World
                     var q = p + r * (hw + (major ? .55f : .45f)); if (Free(q, .3f, major ? .42f : .25f, id, major ? .42f : .3f)) { nextPole = run + rng.Range(26, 34); d.Put(Prop.Pole, q, Yaw(dir), major ? 1 : .85f); d.posts.Add((q, .16f, 6)); var tip = q + Vector3.up * (major ? 7.6f : 6.5f); if (wire is Vector3 w0) Wires(w0, tip, dir); wire = tip; if (rng.Next() < .22f) d.Put(Prop.PowerBox, q + r * .32f + Vector3.up * 1.3f, Yaw(-r), 1); }
                     else if (run > nextPole + 24) { nextPole = run + 10; wire = null; }
                 }
-                if (run > nextTree) { var q = p + r * (hw + (major ? walk + .3f : 1.1f) + rng.Next() * .8f); if (Free(q, 1.3f, .8f, id, .5f)) { nextTree = run + rng.Range(major ? 8 : 12, major ? 19 : 34); Tree(q, rng.Range(major ? .95f : .65f, major ? 1.4f : 1.1f)); } else nextTree = run + 3; }
+                if (between) nextJunk = run + 2; if (between && open) { if (run > nextTree) { var q = p + r * (hw + strip * .55f); if (strip > 2 && Free(q, 1.3f, .55f, id, .5f)) { nextTree = run + rng.Range(5.5f, 9); Tree(q, rng.Range(.7f, 1.05f)); } else nextTree = run + 2; } }
+                else if (run > nextTree) { var q = p + r * (hw + (major ? walk + .3f : 1.1f) + rng.Next() * .8f); if (Free(q, 1.3f, .8f, id, .5f)) { nextTree = run + rng.Range(major ? 8 : 12, major ? 19 : 34); Tree(q, rng.Range(major ? .95f : .65f, major ? 1.4f : 1.1f)); } else nextTree = run + 3; }
                 if (run > nextJunk)
                 {
                     nextJunk = run + rng.Range(major ? 1.6f : 4, major ? 5 : 11); float off = hw + walk + rng.Range(.35f, 1.1f); var q = p + r * off; if (!Free(q, .55f, .3f, id)) continue; float roll = rng.Next(), yaw = Yaw(dir);
