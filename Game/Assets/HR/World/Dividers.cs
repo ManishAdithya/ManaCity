@@ -10,27 +10,27 @@ namespace HR.World
     {
         static readonly Color32 Ochre = C(196, 146, 44), Tar = C(40, 43, 45);
 
-        enum Divider { Planted, White, Works, Bridge, Ramp, Yellow, Old, Blocks, Stone, Kerb, Garden }
+        enum Divider { Planted, White, Works, Bridge, Ramp, Yellow, Old, Blocks, Stone, Kerb, Garden, Hedge }
 
         /// Which divider a road has. Taken from what stands there: the highway is a building site from Suchitra to Doolapally Road and again in Kompally, everything else is finished.
         static Divider Divide(RoadEdge e, Vector3 p)
         {
             float home = p.x * p.x + p.z * p.z; bool near = home < 330 * 330;
-            if (e.cls == "trunk") { if (p.x > 2600) return Divider.Planted; if (p.z < WorksFrom) return Divider.Kerb; if (p.z > NalaFrom && p.z < NalaTo) return Divider.Bridge; if (p.z < RampFrom) return Divider.Works; if (p.z < RampTo) return Divider.Ramp; return p.z < 3250 ? Divider.Planted : p.z < 4080 ? Divider.Kerb : p.z < 5650 ? Divider.Works : Divider.Planted; }
+            if (e.cls == "trunk") { if (p.x > 2600) return Divider.Planted; if (p.z < WorksFrom) return Divider.Kerb; if (p.z > NalaFrom && p.z < NalaTo) return Divider.Bridge; if (p.z > 1360 && p.z < 2085) return Divider.Hedge; if (p.z < RampFrom) return Divider.Works; if (p.z < RampTo) return Divider.Ramp; return p.z < 4080 ? Divider.Hedge : p.z < 5480 ? Divider.Works : Divider.Hedge; }
             if (e.name == "HT Road") return Divider.Garden; if (e.name.StartsWith("Quth")) return near ? Divider.Old : Divider.Planted; if (e.name == "Suchitra Road") return near && p.x < 84 ? Divider.Yellow : Divider.Blocks; if (near) return p.x > 0 ? Divider.Yellow : Divider.Old;
             if (e.name == "Siddipet Road" || e.name.Contains("Karimnagar")) return Divider.Stone; if (e.name == "Doolapally Road") return Divider.White; return Divider.Planted;
         }
-        /// The Suchitra flyover comes down on a walled ramp between RampFrom and RampTo. The Kompally one starts north of Raam Honda, where the launching girder stands on its end, and passes Doolapally Road.
-        const float DeckFrom = 2150, DeckEnd = 2430, RampFrom = 2430, RampTo = 2627, SpanFrom = 4346, SpanTo = 4940, Beam = 8.05f;
+        /// The Suchitra flyover comes down on a walled ramp between RampFrom and RampTo. Of the Kompally one the deck is up from just before Doolapally Road (street picture of 2026) to the furniture shops; further south its cross-heads still lie on the median as in June 2024, and the launching girder stands on the southern end.
+        const float DeckFrom = 2150, DeckEnd = 2430, RampFrom = 2430, RampTo = 2627, SpanFrom = 4446, SpanTo = 5214, Beam = 8.05f;
         /// Where piers stand. The deck is on them only between DeckFrom and DeckEnd and between SpanFrom and SpanTo.
-        static bool Raised(Vector3 p) => p.z > WorksFrom + 20 && p.z < NalaFrom - 4 || p.z > 18 && p.z < 335 || p.z > Peepal && p.z < 1350 || p.z > DeckFrom && p.z < DeckEnd || p.z > SpanFrom - 40 && p.z < 5640;
-        static bool Headless(float z) => z > 0 && z < 90 || z > Peepal && z < 700 || z > SpanTo;
+        static bool Raised(Vector3 p) => p.z > WorksFrom + 20 && p.z < NalaFrom - 4 || p.z > 18 && p.z < 335 || p.z > Peepal && p.z < 1350 || p.z > DeckFrom && p.z < DeckEnd || p.z > 4425 && p.z < 5222;
+        static bool Headless(float z) => z > 0 && z < 90 || z > Peepal && z < 700;
         /// Suchitra, from street photos of 2024 and 2026: piers stand 37.5 m apart and count down to P-02 beside the TNR mall. The nala bridge is south of the junction, old peepal trees stand on the strip north of the mall.
         const float WorksFrom = -1560, NalaFrom = -205, NalaTo = -126, Peepal = 440, Bay = 37.5f, Last = 365;
-        static int PierAt(float z) => z < 3000 ? Mathf.FloorToInt((Last - z) / Bay) : Mathf.FloorToInt(z / 27);
-        static bool AtPier(float z, float room) { float t = z < 3000 ? Mathf.Repeat(Last - z, Bay) : Mathf.Repeat(z, 27), b = z < 3000 ? Bay : 27; return Mathf.Min(t, b - t) < room; }
+        static int PierAt(float z) => z < 3000 ? Mathf.FloorToInt((Last - z) / Bay) : Mathf.FloorToInt(z / 33);
+        static bool AtPier(float z, float room) { float t = z < 3000 ? Mathf.Repeat(Last - z, Bay) : Mathf.Repeat(z, 33), b = z < 3000 ? Bay : 33; return Mathf.Min(t, b - t) < room; }
         /// Stretches of the highway with trees and scrub instead of shops: left or right of it (northbound traffic keeps to the west half).
-        public static bool Wild(bool west, float z) => west ? z > -1540 && z < -545 || z > -240 && z < -207 : z > -1540 && z < -62 || z > 215 && z < 300 || z > 470 && z < 900;
+        public static bool Wild(bool west, float z) => west ? z > -1540 && z < -545 || z > -240 && z < -207 || z > 5655 && z < 6450 : z > -1540 && z < -62 || z > 215 && z < 300 || z > 470 && z < 900 || z > 5700 && z < 6440;
         static float Rise(Divider k) => k == Divider.Garden ? .46f : k == Divider.Stone ? .4f : k == Divider.Blocks ? .34f : .24f;
         bool Quiet(Vector3 p) { foreach (var q in ix.w.quiet) if (q.Has(p)) return true; return false; }
 
@@ -47,7 +47,7 @@ namespace HR.World
             float hw = e.width * .5f; bool north = dir.z > 0;
             if (kind == Divider.Works)
             {   // both halves of the road see the same piers, so only one of them builds
-                if (north && Raised(p) && i > 0) { Frame(e, s - run / Mathf.Max(1, i), out var was, out _); int k = PierAt(p.z); if (k != PierAt(was.z) && strip > 2.4f && strip < 13.9f) Pier(p + r * (hw + strip * .5f), dir, r, strip, p.z > 3000 ? k - 88 : Mathf.Abs(Mathf.Max(k, PierAt(was.z))), Headless(p.z), p.z > 3000); }
+                if (north && Raised(p) && i > 0) { Frame(e, s - run / Mathf.Max(1, i), out var was, out _); int k = PierAt(p.z); if (k != PierAt(was.z) && strip > 2.4f && strip < 13.9f) Pier(p + r * (hw + strip * .5f), dir, r, strip, p.z > 3000 ? k - 97 : Mathf.Abs(Mathf.Max(k, PierAt(was.z))), Headless(p.z), p.z > 3000); }
                 if (!on || strip < 1.6f) return; if (p.z > 440 && p.z < Peepal && p.x < 2600)
                 {   // the old road's peepal trees, on a ridge of broken stone
                     if (north && run > nextPlant) { nextPlant = run + rng.Range(6, 9.5f); var q = p + r * (hw + strip * rng.Range(.42f, .58f)); d.Put(Prop.Ficus, q, rng.Range(0, 360), rng.Range(1, 1.45f)); d.posts.Add((q, .3f, 3)); for (int j = 0; j < 3; j++) d.Put(j == 0 ? Prop.Cement : Prop.Weed, q + dir * rng.Range(-3, 3) + r * rng.Range(-1.6f, 1.6f), rng.Range(0, 360), rng.Range(.6f, 1.1f)); if (rng.Next() < .7f) Heap(q + dir * rng.Range(2, 4), rng.Range(1.1f, 1.9f), rng.Range(.35f, .7f), 40); } return;
@@ -60,7 +60,7 @@ namespace HR.World
                 nextPlant = Mathf.Max(nextPlant, run - 2.2f); for (; run > nextPlant; nextPlant += rng.Range(1.05f, 1.35f)) if (rng.Next() > .04f) d.Put(Prop.Hedge, p - dir * (run - nextPlant) + r * (hw + Mathf.Clamp(half * .55f, .4f, 1)) + Vector3.up * (Rise(kind) - .1f), Yaw(dir) + 90 + (rng.Next() < .5f ? 180 : 0) + rng.Range(-6, 6), rng.Range(1.05f, 1.35f));
                 if ((dir.z > .02f || Mathf.Abs(dir.z) <= .02f && dir.x > 0) && strip > 1 && run > nextNotice) { nextNotice = run + rng.Range(5.5f, 7.5f); d.Put(Prop.Ball, p + r * (hw + strip * .5f) + Vector3.up * (Rise(kind) - .06f), rng.Range(0, 360), rng.Range(.85f, 1.2f)); } return;
             }
-            if (!on || kind == Divider.Ramp) return; bool first = dir.z > .02f || Mathf.Abs(dir.z) <= .02f && dir.x > 0, slim = strip < 1.7f || kind == Divider.Stone && strip < 3.2f; bool low = kind is Divider.Blocks or Divider.Stone or Divider.Kerb, loose = kind is Divider.Yellow or Divider.Old;
+            if (!on || kind == Divider.Ramp) return; bool first = dir.z > .02f || Mathf.Abs(dir.z) <= .02f && dir.x > 0, slim = strip < 1.7f || kind == Divider.Stone && strip < 3.2f; if (kind == Divider.Hedge) { Hedgerow(e, s, p, r, dir, run, strip, run / Mathf.Max(1, i), ref nextLamp, ref nextPlant, ref nextNotice); return; } bool low = kind is Divider.Blocks or Divider.Stone or Divider.Kerb, loose = kind is Divider.Yellow or Divider.Old;
             // a narrow divider has one post in the middle with an arm to each side
             if (run > nextLamp) { while (nextLamp < run) nextLamp += 28; float foot = low ? Rise(kind) - .04f : loose ? 0 : .8f; if (!slim && !Painted(e, p)) d.Put(Prop.Lamp, p + r * (hw + (loose ? .75f : .34f)) + Vector3.up * foot, Yaw(-r), 1); else if (Painted(e, p)) { if (first) TwinLamp(p + r * (hw + strip * .5f), r, dir); } else if (first && strip > .3f) { var q = p + r * (hw + strip * .5f) + Vector3.up * foot; d.Put(Prop.Lamp, q, Yaw(-r), 1); d.Put(Prop.Lamp, q, Yaw(r), 1); if (low && kind != Divider.Stone) d.Far(Mat.Concrete).Box(L(q) - Vector3.up * .1f, r, dir, .5f, .45f, .5f, Grey); } }
             if (loose) return; if (low) { if (strip > 2 && run > nextPlant) { nextPlant = run + rng.Range(2.5f, 8); d.Put(rng.Next() < .7f ? Prop.Weed : Prop.Shrub, p + r * (hw + Mathf.Min(strip * .5f, 1.6f)) + Vector3.up * (Rise(kind) - .08f), rng.Range(0, 360), rng.Range(.5f, 1)); } return; }
@@ -88,7 +88,7 @@ namespace HR.World
             if (solid) m.Box((a + b) * .5f + Vector3.up * .22f, f, s, len, .7f, .16f, Shade(c, .92f)); else for (float t = .32f; t < len - .1f; t += .28f) m.Box(a + f * t + Vector3.up * .22f, f, s, .11f, .7f, .13f, c); var up = Vector3.up * 1.1f; d.solid.Panel(a, a + up, b + up, b, White); d.solid.Panel(b, b + up, a + up, a, White);
         }
         /// Whether a loose barrier stands on this two-metre step: in closed rows where traffic is guided, one here and there along open sand.
-        static bool Guarded(Vector3 p, bool north, int i, uint h) => p.z > Peepal || p.z > -126 && p.z < 105 || p.z > 285 || !north && h % 23 > 2 || north && h % 4 == 0;
+        static bool Guarded(Vector3 p, bool north, int i, uint h) => p.z > 3000 ? p.z > 4845 && p.z < 5052 || h % 5 < 2 : p.z > Peepal || p.z > -126 && p.z < 105 || p.z > 285 || !north && h % 23 > 2 || north && h % 4 == 0;
 
         /// One stretch of planted wall. a and b are the feet of the wall, ra and rb point across it, ha and hb are the widths up to the middle.
         void Planter(Vector3 a, Vector3 b, Vector3 ra, Vector3 rb, float ha, float hb, bool first, bool last, bool white = false)
@@ -104,15 +104,15 @@ namespace HR.World
         /// Low dividers: painted kerb blocks, cut stone, or a plain kerb filled with earth.
         void Low(Vector3 a, Vector3 b, Vector3 ra, Vector3 rb, float ha, float hb, bool first, bool last, Divider kind, int i)
         {
-            float H = Rise(kind), lip = Mathf.Min(kind is Divider.Kerb or Divider.Garden ? .2f : .3f, Mathf.Min(ha, hb)); var k = d.Far(Mat.Kerb); var run = b - a; if (run.sqrMagnitude < .01f) return;
+            float H = Rise(kind), lip = Mathf.Min(kind is Divider.Kerb or Divider.Garden or Divider.Hedge ? .2f : .3f, Mathf.Min(ha, hb)); var k = d.Far(Mat.Kerb); var run = b - a; if (run.sqrMagnitude < .01f) return;
             for (int j = 0; j < 2; j++)
             {
-                float gap = kind is Divider.Kerb or Divider.Garden ? 0 : .015f, t0 = j * .5f + gap, t1 = (j + 1) * .5f - gap; float age = Mathf.Lerp(.84f, 1.06f, (Geo.Hash("k" + i + "." + j + kind) & 255) / 255f), h = H * (kind == Divider.Stone ? Mathf.Lerp(.86f, 1.08f, (Geo.Hash("h" + i + "." + j) & 255) / 255f) : 1);
-                var c = Shade(kind == Divider.Garden ? (j == 0 ? C(168, 156, 134) : C(152, 142, 124)) : kind == Divider.Kerb ? C(150, 146, 138) : kind == Divider.Blocks ? (j == 0 ? Ochre : Tar) : j == 0 ? C(176, 172, 162) : C(74, 74, 74), age); Vector3 P(float t, float w, float y) => a + run * t + Vector3.Lerp(ra, rb, t) * w + Vector3.up * y;
-                float bevel = kind == Divider.Kerb ? .02f : .07f; k.Panel(P(t1, 0, 0), P(t1, bevel, h), P(t0, bevel, h), P(t0, 0, 0), c); k.Panel(P(t1, bevel, h), P(t1, lip, h), P(t0, lip, h), P(t0, bevel, h), c);
+                float gap = kind is Divider.Kerb or Divider.Garden or Divider.Hedge ? 0 : .015f, t0 = j * .5f + gap, t1 = (j + 1) * .5f - gap; float age = Mathf.Lerp(.84f, 1.06f, (Geo.Hash("k" + i + "." + j + kind) & 255) / 255f), h = H * (kind == Divider.Stone ? Mathf.Lerp(.86f, 1.08f, (Geo.Hash("h" + i + "." + j) & 255) / 255f) : 1);
+                var c = kind == Divider.Hedge ? Shade(j == 0 ? C(202, 199, 188) : C(56, 56, 55), age) : Shade(kind == Divider.Garden ? (j == 0 ? C(168, 156, 134) : C(152, 142, 124)) : kind == Divider.Kerb ? C(150, 146, 138) : kind == Divider.Blocks ? (j == 0 ? Ochre : Tar) : j == 0 ? C(176, 172, 162) : C(74, 74, 74), age); Vector3 P(float t, float w, float y) => a + run * t + Vector3.Lerp(ra, rb, t) * w + Vector3.up * y;
+                float bevel = kind is Divider.Kerb or Divider.Hedge ? .03f : .07f; k.Panel(P(t1, 0, 0), P(t1, bevel, h), P(t0, bevel, h), P(t0, 0, 0), c); k.Panel(P(t1, bevel, h), P(t1, lip, h), P(t0, lip, h), P(t0, bevel, h), c);
                 k.Panel(P(t0, lip, 0), P(t0, lip, h), P(t1, lip, h), P(t1, lip, 0), c); if (gap > 0) { k.Panel(P(t0, lip, 0), P(t0, lip, h), P(t0, bevel, h), P(t0, 0, 0), Shade(c, .7f)); k.Panel(P(t1, 0, 0), P(t1, bevel, h), P(t1, lip, h), P(t1, lip, 0), Shade(c, .7f)); }
             }
-            if (Mathf.Max(ha, hb) > lip + .02f) { var y = Vector3.up * (H - .05f); d.Far(kind is Divider.Kerb or Divider.Garden || Mathf.Max(ha, hb) > 1 ? Mat.Ground : Mat.Concrete).Panel(b + rb * lip + y, b + rb * hb + y, a + ra * ha + y, a + ra * lip + y, White); }
+            if (Mathf.Max(ha, hb) > lip + .02f) { var y = Vector3.up * (H - .05f); d.Far(kind is Divider.Kerb or Divider.Garden or Divider.Hedge || Mathf.Max(ha, hb) > 1 ? Mat.Ground : Mat.Concrete).Panel(b + rb * lip + y, b + rb * hb + y, a + ra * ha + y, a + ra * lip + y, White); }
             if (first) Cap(a, ra, ha, H, false, kind != Divider.Blocks); if (last) Cap(b, rb, hb, H, false, kind != Divider.Blocks);
         }
         void Cap(Vector3 a, Vector3 r, float w, float h, bool white = false, bool plain = false) { var k = d.Far(Mat.Kerb); var up = Vector3.up * h; var b = a + r * w; var c = white ? Lime : plain ? C(150, 146, 138) : Ochre; k.Panel(a, a + up, b + up, b, c); k.Panel(b, b + up, a + up, a, c); }
@@ -124,12 +124,12 @@ namespace HR.World
             var k = d.Far(Mat.Kerb); float tilt = q.Range(-.02f, .02f), age = q.Range(.8f, 1.05f);
             // old ones are plastered with torn bills
             if (old && q.Next() < .75f) { var n = -x; var sd = new Vector3(-n.z, 0, n.x); int m = 1 + q.Int(3); for (int j = 0; j < m; j++) Ad(Mat.Ads, c + n * .135f + sd * ((j - (m - 1) * .5f) * .56f + q.Range(-.05f, .05f)) + Vector3.up * q.Range(.36f, .44f), sd, q.Range(.34f, .52f), q.Int(24), false); } Vector3 P(float along, float across, float y) => c + f * along + x * (across + tilt * y) + Vector3.up * y;
-            for (int j = 0; j < 2; j++)
+            bool north = b.z + O.z > 1200 && !old; int parts = north ? 3 : 2; for (int j = 0; j < parts; j++)
             {
-                float t0 = (j - 1) * len * .5f, t1 = j * len * .5f; var col = Shade(old ? C(188, 181, 165) : j == 0 ? Ochre : Tar, age); var foot = old ? Shade(j == 0 ? C(158, 134, 82) : C(92, 90, 86), age) : col;
+                float t0 = (j - 1) * len * .5f, t1 = j * len * .5f; if (north) { t0 = len * (j == 0 ? -.5f : j == 1 ? -.17f : .17f); t1 = len * (j == 0 ? -.17f : j == 1 ? .17f : .5f); } var col = Shade(old ? C(188, 181, 165) : north ? j == 1 ? C(52, 54, 56) : C(226, 168, 36) : j == 0 ? Ochre : Tar, age); var foot = old ? Shade(j == 0 ? C(158, 134, 82) : C(92, 90, 86), age) : col;
                 k.Panel(P(t1, -.27f, 0), P(t1, -.12f, .36f), P(t0, -.12f, .36f), P(t0, -.27f, 0), foot); k.Panel(P(t1, -.12f, .36f), P(t1, -.08f, .82f), P(t0, -.08f, .82f), P(t0, -.12f, .36f), col); k.Panel(P(t1, -.08f, .82f), P(t1, .08f, .82f), P(t0, .08f, .82f), P(t0, -.08f, .82f), col);
                 k.Panel(P(t0, .27f, 0), P(t0, .12f, .36f), P(t1, .12f, .36f), P(t1, .27f, 0), foot); k.Panel(P(t0, .12f, .36f), P(t0, .08f, .82f), P(t1, .08f, .82f), P(t1, .12f, .36f), col);
-                float e = j == 0 ? t0 : t1; float g = j == 0 ? 1 : -1; k.Panel(P(e, -.27f * -g, 0), P(e, -.12f * -g, .36f), P(e, .12f * -g, .36f), P(e, .27f * -g, 0), col); k.Panel(P(e, -.12f * -g, .36f), P(e, -.08f * -g, .82f), P(e, .08f * -g, .82f), P(e, .12f * -g, .36f), col);
+                if (north && j == 1) continue; float e = j == 0 ? t0 : t1; float g = j == 0 ? 1 : -1; k.Panel(P(e, -.27f * -g, 0), P(e, -.12f * -g, .36f), P(e, .12f * -g, .36f), P(e, .27f * -g, 0), col); k.Panel(P(e, -.12f * -g, .36f), P(e, -.08f * -g, .82f), P(e, .08f * -g, .82f), P(e, .12f * -g, .36f), col);
             }
         }
 
@@ -190,12 +190,12 @@ namespace HR.World
         /// A bridge pier with its cross-head. Some are still waiting for theirs, with the bars sticking out.
         void Pier(Vector3 at, Vector3 dir, Vector3 r, float room, int number, bool headless, bool second)
         {
-            var q = new Rng(Geo.Hash("pier" + number)); float W = Mathf.Min(2.9f, room - 1.3f), D = 2, H = headless ? 5.1f : 6.3f; if (W < 1.1f) return; var x = L(at); var con = d.Far(Mat.Paint); var grey = C(200, 197, 188);
+            var q = new Rng(Geo.Hash("pier" + number)); float W = Mathf.Min(2.9f, room - 1.3f), D = 2, H = headless ? 5.1f : 6.3f; if (W < 1.1f) return; var x = L(at); var con = d.Far(Mat.Paint); var grey = second ? C(216, 214, 206) : C(200, 197, 188);
             con.Box(x, r, dir, W + .3f, .35f, D + .3f, Grey); con.Box(x, r, dir, W - .4f, H, D, grey); con.Box(x, r, dir, W, H - .01f, D - .4f, grey);
             Vector3 A = at - r * W * .5f - dir * D * .5f, B = at + r * W * .5f - dir * D * .5f, E = at + r * W * .5f + dir * D * .5f, F = at - r * W * .5f + dir * D * .5f; void Wall2(Vector3 u, Vector3 v) { u = L(u); v = L(v); var up = Vector3.up * 4; d.solid.Panel(u, u + up, v + up, v, White); d.solid.Panel(v, v + up, u + up, u, White); } Wall2(A, B); Wall2(B, E); Wall2(E, F); Wall2(F, A);
             if (!headless)
             {
-                float w1 = W * .5f + .1f, w2 = 4.7f, y0 = H - .02f, y1 = H + 1.15f, y2 = H + 1.75f, z = 1.15f; Vector3 P(float a, float y, float b) => x + r * a + Vector3.up * y + dir * b;
+                float w1 = W * .5f + .1f, w2 = second ? 5.9f : 4.7f, y0 = H - .02f, y1 = H + 1.15f, y2 = H + 1.75f, z = 1.15f; Vector3 P(float a, float y, float b) => x + r * a + Vector3.up * y + dir * b;
                 void Face(Vector3 a, Vector3 b, Vector3 c, Vector3 e, Vector3 n) { if (Vector3.Dot(Vector3.Cross(b - a, e - a), n) < 0) con.Panel(e, c, b, a, grey); else con.Panel(a, b, c, e, grey); }
                 foreach (int s in new[] { -1, 1 }) { Face(P(-w1, y0, z * s), P(-w2, y1, z * s), P(w2, y1, z * s), P(w1, y0, z * s), dir * s); Face(P(-w2, y1, z * s), P(-w2, y2, z * s), P(w2, y2, z * s), P(w2, y1, z * s), dir * s); Face(P(w1 * s, y0, -z), P(w2 * s, y1, -z), P(w2 * s, y1, z), P(w1 * s, y0, z), r * s + Vector3.down); Face(P(w2 * s, y1, -z), P(w2 * s, y2, -z), P(w2 * s, y2, z), P(w2 * s, y1, z), r * s); }
                 Face(P(-w2, y2, -z), P(-w2, y2, z), P(w2, y2, z), P(w2, y2, -z), Vector3.up); Face(P(-w1, y0, -z), P(-w1, y0, z), P(w1, y0, z), P(w1, y0, -z), Vector3.down);
@@ -205,7 +205,7 @@ namespace HR.World
             {
                 var n = dir * s; var side = new Vector3(-n.z, 0, n.x); float w = Mathf.Min(W - .5f, 1.7f); if (q.Next() < .75f) Ad(Mat.Ads, x + n * (D * .5f + .02f) + Vector3.up * q.Range(1.1f, 1.5f), side, w, q.Int(24), false);
                 var o = x + n * (D * .5f + .015f) + Vector3.up * 4.6f; var pt = d.Near(Mat.Paint); float h = .46f, pw = 1.16f; pt.Panel(o - side * pw * .5f, o - side * pw * .5f + Vector3.up * h, o + side * pw * .5f + Vector3.up * h, o + side * pw * .5f, C(232, 178, 30));
-                var text = second ? "F" + number.ToString("000") : "P-" + number.ToString("00"); for (int i = 0; i < 4; i++) Digit(pt, o + n * .01f + side * (-.42f + i * .28f) + Vector3.up * .08f, side, text[i]);
+                var text = "P-" + number.ToString("00"); for (int i = 0; i < 4; i++) Digit(pt, o + n * .01f + side * (-.42f + i * .28f) + Vector3.up * .08f, side, text[i]);
             }
         }
         /// Stencilled numbers from seven bars.

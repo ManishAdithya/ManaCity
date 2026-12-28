@@ -316,7 +316,7 @@ namespace HR.World
 
         // ---------------------------------------------------------------- stalls, arches, walls and the statue
 
-        static bool OwnPoles(RoadEdge e, Vector3 p) => e.name == "Alwal Road" && p.x > 1476 && p.x < 2880;
+        static bool OwnPoles(RoadEdge e, Vector3 p) => e.name == "Alwal Road" && p.x > 1476 && p.x < 2880 || e.cls == "trunk" && Kompally(e, p);
         /// Both pole rows of the road with their cables, coils and the lines that cross to the shops, as thick as in the photographs.
         void PoleRows()
         {
