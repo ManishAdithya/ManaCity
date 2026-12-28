@@ -84,7 +84,7 @@ namespace HR.World
         readonly List<Vector3> taken = new List<Vector3>(); // x, z, radius already used by something large
         /// Room for something of this size: clear of buildings, of other roads, and (own) of the road it belongs to, which can come back at a bend.
         bool Free(Vector3 p, float building, float road, int ignore = -1, float own = .3f) { var q = new Vector2(p.x, p.z); foreach (var t in taken) if ((t.x - q.x) * (t.x - q.x) + (t.y - q.y) * (t.y - q.y) < t.z * t.z) return false; return ix.RoadGap(q, ignore) > road && (ignore < 0 || ix.RoadGap(q) > own) && !Built(q, building); }
-        bool Clear(Vector3 a, Vector3 b, float room) {  if (ix.Corner((a.x + b.x) * .5f, (a.z + b.z) * .5f)) room = Mathf.Max(room, 1.25f); for (int i = 0; i <= 4; i++) { var q = Vector3.Lerp(a, b, i * .25f); if (ix.RoadGap(new Vector2(q.x, q.z)) < room) return false; } return true; }
+        bool Clear(Vector3 a, Vector3 b, float room) {  if (ix.Corner((a.x + b.x) * .5f, (a.z + b.z) * .5f)) room = Mathf.Max(room, 1.25f); int n = Mathf.Max(4, Mathf.CeilToInt(Vector3.Distance(a, b) / 1.5f)); for (int i = 0; i <= n; i++) { var q = Vector3.Lerp(a, b, (float)i / n); if (ix.RoadGap(new Vector2(q.x, q.z)) < room) return false; } return true; }
         static float Yaw(Vector3 dir) => Mathf.Atan2(dir.x, dir.z) * Mathf.Rad2Deg;
 
         void Ground(float S)

@@ -137,8 +137,42 @@ def steer(root, player):
     st += [both(tube('alloy', [(.255, .700, .992), (.30, .712, .990), (.36, .692, .984), (.43, .664, .975)], [.007, .0062, .0055, .0065], sub=5, flat=.7)), both(ball('alloy', (.433, .663, .975), (.009, .009, .008), seg=12)), box('lamp_amber', (.016, .010, .012), (-.225, .610, 1.002), .003), box('red', (.014, .010, .012), (.225, .610, 1.002), .003), box('black', (.055, .02, .034), (-.235, .620, .990), .006), box('black', (.055, .02, .034), (.235, .620, .990), .006)]
     return node('Steer', st, (0, .665, .985), root)
 
-def _auto(name, player=False, low='auto_yellow', top='auto_yellow', canvas='auto_canvas'):
+def tray(p, low):
+    """Goods version: the passenger half is cut away behind the driver and a caged tray with a load takes its place."""
+    CUT = -.24; keep = []
+    for ob in flat(p):
+        ys = [v.co.y for v in ob.data.vertices]
+        if max(ys) < CUT + .02:
+            bpy.data.objects.remove(ob, do_unlink=True); continue
+        if min(ys) < CUT:
+            bm = bmesh.new(); bm.from_mesh(ob.data); bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=(0, CUT, 0), plane_no=(0, 1, 0), clear_inner=True); bm.to_mesh(ob.data); bm.free()
+        keep.append(ob)
+    p = keep; B = -1.62
+    p += [box(low, (1.20, .03, 1.14), (0, CUT, .90), .012), box('glass', (.62, .012, .26), (0, CUT - .018, 1.22), .02), box(low, (1.0, .03, .16), (0, CUT, 1.53), .03), tube('black', [(a * 1.004, CUT, c) for a, b, c in hoop(0, .640, 1.41, 1.685)], .012, sub=2, seg=8)]
+    p += [both(box('black', (.07, 1.40, .10), (.33, -.90, .42), .01)), box('black', (1.0, .08, .08), (0, RW[1], .30), .01), box('steel', (1.36, B * -1 - .27, .03), (0, (B - .27) / 2, .565), .004)]
+    # pressed steel sides with ribs, tailboard with its chains
+    for s in (1, -1): p += [box(low, (.03, 1.35, .33), (s * .675, (B - .27) / 2, .74), .006)] + [box(low, (.05, .04, .33), (s * .682, -.32 - .215 * k, .74), .006) for k in range(7)] + [tube('steel', [(s * .67, -.29, .92), (s * .67, B, .92)], .016, sub=1)]
+    p += [box(low, (1.36, .03, .33), (0, B, .74), .006), box(low, (1.36, .03, .33), (0, -.29, .74), .006)] + [box(low, (.04, .045, .33), (x, B - .006, .74), .006) for x in (-.6, -.3, 0, .3, .6)]
+    # cage of rods
+    for z in (1.12, 1.34, 1.56): p.append(tube('steel', [(-.665, -.30, z), (-.665, B + .02, z), (.665, B + .02, z), (.665, -.30, z), (-.665, -.30, z)], .011, sub=1, seg=8))
+    p += [both(tube('steel', [(.665, y, .90), (.665, y, 1.56)], .011, sub=1, seg=8)) for y in (-.31, -.64, -.97, -1.30, B + .02)] + [tube('steel', [(x, B + .02, .90), (x, B + .02, 1.56)], .009, sub=1, seg=8) for x in (-.33, 0, .33)]
+    # sacks and crates
+    rn = np.random.RandomState(8)
+    for j in range(2):
+        for k in range(3):
+            for i in range(2 if j else 3):
+                q = ball('canvas' if (i + j + k) % 4 == 3 else 'paint2', (-.42 + .42 * i + (.2 if j else 0) + rn.uniform(-.02, .02), -.52 - .40 * k, .70 + .20 * j), (.215, .215, .125), rot=(0, rn.uniform(-6, 6), rn.uniform(-12, 12)), seg=16, sq=.62); p.append(q)
+    p += [box('dash', (.44, .32, .26), (.36, -1.38, 1.03), .01), box('auto_green', (.40, .30, .24), (-.34, -1.36, 1.02), .01)]
+    # lamps, plate and bumper under the tray, mud flaps
+    p += [both([box('black', (.13, .03, .09), (.52, B - .01, .50), .008), box('lamp_red', (.055, .02, .06), (.55, B - .024, .50), .004), box('lamp_amber', (.05, .02, .06), (.49, B - .024, .50), .004)]), both(box('rubber', (.17, .008, .24), (.52, -1.20, .30), .003)), tube('steel', [(-.62, B + .04, .50), (-.62, B - .02, .37), (.62, B - .02, .37), (.62, B + .04, .50)], .018, sub=3)]
+    pl = box('plate', (.34, .008, .17), (0, B - .02, .47), .003); l = pl.data.uv_layers.new(name='UVMap').data
+    for q in pl.data.loops: v = pl.data.vertices[q.vertex_index].co; l[q.index].uv = (.5 + v.x / .34, .5 + (v.z - .47) / .17)
+    for s in (1, -1): p.append(solid(loft('black', [[(s * x, RW[1] + .255 * math.cos(math.radians(a)), .2 + .255 * math.sin(math.radians(a))) for a in range(12, 169, 13)] for x in (.42, .62)], closed=False, sub=0), .008))
+    return p + [pl]
+
+def _auto(name, player=False, low='auto_yellow', top='auto_yellow', canvas='auto_canvas', goods=False):
     p = body(low, top, canvas, player) + dash(player); s_ = []
+    if goods: p = tray(p, low)
     for s in (1, -1): s_ += [tube('black', [(s * .600, .985, 1.00), (s * .665, 1.02, 1.02), (s * .705, 1.03, 1.08), (s * .712, 1.022, 1.15)], .0075, sub=4), loft('black', [[(s * .712 + math.copysign(abs(math.cos(a)) ** .8, math.cos(a)) * w, y, 1.200 + math.copysign(abs(math.sin(a)) ** .8, math.sin(a)) * h) for a in [2 * math.pi * k / 20 for k in range(20)]] for y, w, h in ((1.046, .02, .03), (1.040, .045, .066), (1.022, .060, .088), (1.006, .061, .089), (1.006, .055, .083), (1.012, .054, .082))], sub=1)]
     parts = boxuv(p + s_)
     if not player: import licensed; parts = [licensed.thin_each(node('body', parts), 46000)]
@@ -159,12 +193,13 @@ def _auto(name, player=False, low='auto_yellow', top='auto_yellow', canvas='auto
         d['player_auto'] = {'elbow': [.36, .22, 1.02], 'pitch': 22, 'squeeze': .14, **{n: dict(at=[s * .362, .6009, .9783], axis=[ax.x, s * ax.y, s * ax.z], r=.0178, lever=[s * .30, .712, .990, s * .425, .666, .976], pivot=[s * .245, .690, .992]) for n, s in (('R', 1), ('L', -1))}}; json.dump(d, open(pth, 'w'), indent=1)
     put_wheel('Wheel_F', FW, root, r=.2, w=.10, style='steel')
     for s, t in ((-1, 'L'), (1, 'R')): put_wheel('Wheel_R' + t, (s * RW[0], RW[1], RW[2]), root, r=.2, w=.10, style='steel', side=s)
-    empty('Eye', (0, .17, 1.285), root); empty('Seat_Driver', (0, .08, .735), root); empty('Seat_Rear1', (-.30, -.78, .765), root); empty('Seat_Rear2', (.30, -.78, .765), root); empty('Light_Head', (0, 1.33, .68), root); empty('Light_Brake', (0, -1.27, .65), root)
+    empty('Eye', (0, .17, 1.285), root); empty('Seat_Driver', (0, .08, .735), root); goods or [empty('Seat_Rear1', (-.30, -.78, .765), root), empty('Seat_Rear2', (.30, -.78, .765), root)]; empty('Light_Head', (0, 1.33, .68), root); empty('Light_Brake', (0, -1.64 if goods else -1.27, .5 if goods else .65), root)
     for n, s in (('L', -1), ('R', 1)): empty('Grip_' + n, (s * .362, .601, .978), root); empty('Peg_' + n, (s * .17, .60, .365), root)
     return root
 
 def make_auto(): return _auto('auto')
 def make_auto_cng(): return _auto('auto_cng', low='auto_green', top='auto_yellow')
 def make_auto_black(): return _auto('auto_black', canvas='canvas')
+def make_auto_goods(): return _auto('auto_goods', low='auto_green', top='auto_green', canvas='canvas', goods=True)
 def make_player_auto(): return _auto('player_auto', True)
 player_auto = make_player_auto

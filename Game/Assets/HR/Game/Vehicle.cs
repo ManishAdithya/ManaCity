@@ -23,7 +23,7 @@ namespace HR.Game
             new(2.5f,3.2f,10.5f), new(2.45f,3.1f,7.5f) };
         /// Bodies per traffic type; repeats make a body more common. A size is given where it differs from the type's own.
         static readonly (string id, Vector3 size)[][] bodies = {
-            new (string, Vector3)[] { ("auto_black",default), ("auto",default), ("auto_black",default), ("auto_cng",default), ("auto_black",default) },
+            new (string, Vector3)[] { ("auto_black",default), ("auto",default), ("auto_black",default), ("auto_cng",default), ("auto_goods",new(1.42f,1.8f,3.3f)), ("auto_black",default) },
             new (string, Vector3)[] { ("scooter",default), ("scooter",default), ("scooter_b",default), ("scooter",default) },
             new (string, Vector3)[] { ("motorcycle",default), ("motorcycle_b",default), ("motorcycle",default), ("motorcycle_c",default), ("motorcycle_b",default) },
             new (string, Vector3)[] { ("hatchback_c",new(1.78f,1.48f,3.97f)), ("hatchback",new(1.6f,1.7f,3.55f)), ("hatchback_c",new(1.78f,1.48f,3.97f)), ("hatchback_b",new(1.5f,1.85f,3.4f)) },

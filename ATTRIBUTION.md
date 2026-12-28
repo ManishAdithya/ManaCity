@@ -1,5 +1,8 @@
 # Attribution
 - Map data © OpenStreetMap contributors, available under the Open Database License 1.0 (https://www.openstreetmap.org/copyright). `Game/Assets/StreamingAssets/World` is a derived database under the same licence.
+- Building outlines that OpenStreetMap lacks come from Microsoft Global ML Building Footprints (https://github.com/microsoft/GlobalMLBuildingFootprints), Open Data Commons Open Database License 1.0.
+- Building heights around Suchitra come from Google Open Buildings 2.5D Temporal, 2023 (https://sites.research.google/gr/open-buildings/temporal/), Creative Commons Attribution 4.0 International. They were averaged per building and rounded to whole storeys.
+- Street photographs by KartaView contributors (https://kartaview.org), Creative Commons Attribution-ShareAlike 4.0 International, were looked at to model Suchitra. None of them is in the game or in this repository.
 - Materials, skies, and street props from Poly Haven (https://polyhaven.com), CC0. Exact asset ids are listed in `tools/fetch-assets.mjs`.
 - People from the Microsoft Rocketbox Avatar Library (https://github.com/microsoft/Microsoft-Rocketbox), MIT License, Copyright (c) Microsoft Corporation. Re-posed, re-toned and decimated by `art/blender/people.py`.
 - The auto-rickshaws, city bus, truck, bus shelter, traffic signals, carts and all code are original to this project. Trees are built here from photographed Poly Haven twigs.

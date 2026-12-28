@@ -272,7 +272,7 @@ namespace HR.Game
         // eventually pull the entire neighbourhood fleet onto two approaches.
         bool BackedUp(Vector3 pos,Vector3 dir,int lanes)
         {
-            int room = lanes*5;
+            int room = lanes*3+1; // about what one green lets through
             Vector3 right = RoadMath.Right(dir);
             foreach (var b in fleet)
             {
