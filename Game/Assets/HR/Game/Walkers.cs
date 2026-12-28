@@ -242,7 +242,9 @@ namespace HR.Game
             if (Hub.Signalled(l.Exit,l.edge.index) && Hub.SignalState(l.Exit,l.edge.index)!=HR.Core.Light.Red) return;
             l.Pose(out _,out var d);
             var across = p.pos+RoadMath.Right(d)*(l.edge.width+2*p.inset);
-            if (Blocked(p.pos,across,Static)) { TurnBack(p); return; }
+            // Include the descent from the pavement to road level in the sweep.
+            if (Blocked(p.pos,across,Static) || Blocked(new Vector3(p.pos.x,0,p.pos.z),
+                new Vector3(across.x,0,across.z),Static)) { TurnBack(p); return; }
             if (Blocked(p.pos,across,Moving) || !Traffic.Main.SafeToCross(p.pos,across)) return;
             p.target = across;
             p.crossing = true;
@@ -259,14 +261,16 @@ namespace HR.Game
                 l.s = Mathf.MoveTowards(l.s,p.crossAt,step);
                 p.target = Kerb(l,p.inset);
             }
-            var next = Vector3.MoveTowards(p.pos,p.target,step);
+            var aim = p.target;
+            if (p.crossing) aim.y = p.pos.y;
+            var next = Vector3.MoveTowards(p.pos,aim,step);
             if (p.crossing && l.edge.Major)
             {
-                float left = Vector3.Distance(next,p.target);
+                float left = Vector3.Distance(next,aim);
                 float edge = Mathf.Min(left,l.edge.width+2*p.inset-left);
                 next.y = .165f*Mathf.Clamp01((p.inset+.15f-edge)*3);
             }
-            if (Blocked(p.pos,next,Static|Moving))
+            if (Blocked(p.pos,next,p.crossing ? Moving : Static|Moving))
             {
                 p.Animate(false);
                 if (!p.crossing && (p.wait+=dt)>1) TurnBack(p);
@@ -293,9 +297,14 @@ namespace HR.Game
         {
             for (int i=0; i<crossing.Count; i++)
             {
-                var delta = crossing[i].pos-pos;
-                if (delta.sqrMagnitude<49 && Mathf.Abs(Vector3.Dot(delta,dir))<half.z+Radius &&
-                    Mathf.Abs(Vector3.Dot(delta,RoadMath.Right(dir)))<half.x+Radius) return true;
+                var p = crossing[i];
+                if ((p.pos-pos).sqrMagnitude>24*24) continue;
+                // Guard the remaining path also against turning vehicles and
+                // lane changes, which a longitudinal following gap cannot see.
+                var span = p.target-p.pos;
+                span.y = 0;
+                if (Traffic.Touch(p.pos+span*.5f-pos,dir,half,span.normalized,
+                    new Vector3(.46f,0,span.magnitude*.5f+.46f),0)) return true;
             }
             return false;
         }
