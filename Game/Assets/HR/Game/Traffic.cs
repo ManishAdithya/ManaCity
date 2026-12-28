@@ -551,6 +551,8 @@ namespace HR.Game
                 longest = Mathf.Max(longest,a.delay);
                 if (a.delay>=30 && a.delay-dt<30) over30++;
                 if (a.delay>=60 && a.delay-dt<60) over60++;
+                if (trace && a.delay>=30 && a.delay-dt<30)
+                    Debug.Log($"HR STAND id={a.id} rider={rider} heading={heading} wait={a.wait:F2} backed={a.backed:F2} offset={a.offset:F3} adjust={a.adjust:F2} committed={a.committed}");
                 if (trace && a.standing>=1 && (a.standing-dt<1 || (int)(a.standing/5)>(int)((a.standing-dt)/5)))
                     Debug.Log($"HR WAIT t={ticks*dt:F1} id={a.id} type={a.type} for={a.standing:F1} nonred={a.delay:F1} {a.reason} by={a.blocker?.id} root={root.reason} edge={a.path.edge.index}:{a.path.lane} remain={a.path.Stop-a.path.s:F1} turn={a.turning} next={a.next.edge?.index}:{a.next.lane} at={a.p} d={a.d} offset={a.offset:F1} end={a.end} rider={Vector3.Distance(a.p,rider):F1}");
             }
@@ -815,7 +817,7 @@ namespace HR.Game
             }
             else if (Mathf.Abs(lane+a.offset+shift)>limit) aim = a.p;
             // If the rider has entered the safety margin while we were stopped,
-            // allow only a radial retreat with unchanged heading until clear.
+            // keep heading fixed and increase separation until clear.
             bool retreat = other==null && Touch(away,a.d,a.Half,heading,riderHalf,.08f);
             float retreatStep = 0;
             if (retreat && !a.turning)
@@ -823,8 +825,15 @@ namespace HR.Game
                 var radial = Vector3.ProjectOnPlane(away,Vector3.up).normalized*(dt*.65f);
                 shift = Vector3.Dot(radial,side);
                 retreatStep = Vector3.Dot(radial,a.d);
-                if (Mathf.Abs(lane+a.offset+shift)>limit || l.s+retreatStep<l.Start || l.s+retreatStep>=l.Stop) return false;
-                aim = a.p+radial;
+                // At a kerb a radial retreat may leave the road. Roll back along
+                // the street instead, without forcing the scooter through the kerb.
+                if (Mathf.Abs(lane+a.offset+shift)>limit)
+                {
+                    shift = 0;
+                    retreatStep = Mathf.Sign(retreatStep)*dt*.55f;
+                }
+                if (l.s+retreatStep<l.Start || l.s+retreatStep>=l.Stop) return false;
+                aim = a.p+side*shift+a.d*retreatStep;
             }
             if (aim==a.p || !Clear(a,aim,a.d,.08f,retreat))
             {
@@ -1048,7 +1057,15 @@ namespace HR.Game
                         Hub.PlayerSpeed>old+1 && Vector3.Dot(heading,a.d)>.8f)
                         targetOffset -= Mathf.Sign(lateral)*.45f;
                 }
-                targetOffset = RoadOffset(l,a.Half.x,targetOffset);
+                // Keep an emergency detour on a narrow street until the rear
+                // clears the rider. Snapping back to the left half wedges it again.
+                if (a.adjust<=0 || l.edge.oneway) targetOffset = RoadOffset(l,a.Half.x,targetOffset);
+                else
+                {
+                    float lane = RoadMath.LaneOffset(l.edge,l.lane);
+                    float limit = l.edge.width*.5f-a.Half.x-.08f;
+                    targetOffset = Mathf.Clamp(lane+targetOffset,-limit,limit)-lane;
+                }
                 // A stationary driver cannot translate sideways to change lanes.
                 float sweep = Mathf.Min(dt*1.45f,step*(a.Small ? .42f : .24f));
                 offset = Mathf.MoveTowards(offset,targetOffset,sweep);
@@ -1138,6 +1155,7 @@ namespace HR.Game
             {
                 if (!red && nose<=step && !Hub.Signalled(a.path.Exit,a.path.edge.index)) a.committed = true;
                 a.path.s += step;
+                a.backed = Mathf.Max(0,a.backed-step);
                 a.offset = offset;
             }
             var movement = p-a.p;
