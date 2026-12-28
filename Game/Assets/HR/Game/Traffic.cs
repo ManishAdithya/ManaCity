@@ -587,7 +587,7 @@ namespace HR.Game
                 if (trace && a.delay>=30 && a.delay-dt<30)
                     Debug.Log($"HR STAND id={a.id} rider={rider} heading={heading} wait={a.wait:F2} backed={a.backed:F2} offset={a.offset:F3} adjust={a.adjust:F2} committed={a.committed}");
                 if (trace && a.standing>=1 && (a.standing-dt<1 || (int)(a.standing/5)>(int)((a.standing-dt)/5)))
-                    Debug.Log($"HR WAIT t={ticks*dt:F1} id={a.id} type={a.type} for={a.standing:F1} nonred={a.delay:F1} {a.reason} by={a.blocker?.id} root={root.reason} edge={a.path.edge.index}:{a.path.lane} remain={a.path.Stop-a.path.s:F1} turn={a.turning} next={a.next.edge?.index}:{a.next.lane} at={a.p} d={a.d} offset={a.offset:F1} end={a.end} rider={Vector3.Distance(a.p,rider):F1}");
+                    Debug.Log($"HR WAIT t={ticks*dt:F1} id={a.id} type={a.type} for={a.standing:F1} nonred={a.delay:F1} {a.reason} by={a.blocker?.id} root={root.reason} edge={a.path.edge.index}:{a.path.lane} remain={a.path.Stop-a.path.s:F1} turn={a.turning} next={a.next.edge?.index}:{a.next.lane} at={a.p} d={a.d} offset={a.offset:F1} end={a.end} rider={Vector3.Distance(a.p,rider):F1}{(a.blocker!=null && a.blocker.standing<1 ? " HELD BY "+About(a.blocker) : "")}");
             }
             if (ticks<Mathf.RoundToInt(duration/dt)) return;
             string lines = crossings==0 ? "no coverage" : violations==0 ? "PASS" : "FAIL";
@@ -600,6 +600,8 @@ namespace HR.Game
             Time.timeScale = 1;
             if (Application.isBatchMode) Application.Quit();
         }
+
+        static string About(Agent b) => $"id={b.id} type={b.type} wait={b.wait:F1} speed={b.speed:F2} {b.reason} by={b.blocker?.id} remain={b.path.Stop-b.path.s:F1} turn={b.turning} at={b.p} d={b.d} offset={b.offset:F2} filter={b.filter:F2} adjust={b.adjust:F1} priority={b.priority:F1} backed={b.backed:F2}";
 
         void ScanCycles()
         {
@@ -774,8 +776,40 @@ namespace HR.Game
         {
             obstacle = null;
             if (!BypassesRider(a,a.next) || !Room(a,a.next)) return false;
-            if (!a.turning && a.queued<20 && ComingOut(a,a.next)) return false;
+            if (!a.turning && a.queued<20 && (ComingOut(a,a.next) || !Sweep(a,a.next))) return false;
             return a.after.edge==null || Room(a,a.after);
+        }
+
+        // Never start a turn into the side of somebody who is stuck across it:
+        // the two would then stand nose to nose with no way out for either.
+        bool Sweep(Agent a,Lane exit)
+        {
+            if (a.turning) return true;
+            var line = a.path;
+            line.s = line.Stop;
+            line.Pose(out var start,out var incoming);
+            start += RoadMath.Right(incoming)*a.offset;
+            exit.s = exit.Start;
+            exit.Pose(out var end,out var outgoing);
+            float arc = Vector3.Distance(start,end)*1.1f;
+            var b1 = start+incoming*(arc*.36f);
+            var b2 = end-outgoing*(arc*.36f);
+            for (int i=1; i<4; i++)
+            {
+                float t = i*.25f, v = 1-t;
+                var p = v*v*v*start+3*v*v*t*b1+3*v*t*t*b2+t*t*t*end;
+                var d = (v*v*(b1-start)+2*v*t*(b2-b1)+t*t*(end-b2)).normalized;
+                if (d.sqrMagnitude<.5f) continue;
+                for (int k=0; k<count; k++)
+                {
+                    var b = neighbours[k];
+                    if (b==a || !b.active || b.wait<1 || Vector3.Dot(b.d,d)>.3f) continue;
+                    if (!Touch(p-b.p,d,a.Half,b.d,b.Half,.1f)) continue;
+                    obstacle = b;
+                    return false;
+                }
+            }
+            return true;
         }
 
         public static bool FitsPast(float width,float half,float otherHalf) => width>=(half+otherHalf)*2+1.4f;
@@ -803,7 +837,7 @@ namespace HR.Game
             if (!a.turning && circle[a.path.edge.index] && circle[lane.edge.index])
             {
                 var road = Choose(a,a.path,lane.edge);
-                if (road.edge!=null && BypassesRider(a,road) && Room(a,road))
+                if (road.edge!=null && BypassesRider(a,road) && Room(a,road) && Sweep(a,road))
                 {
                     PlanExit(a,road);
                     return;
@@ -812,7 +846,7 @@ namespace HR.Game
             for (int i=1; i<lane.edge.lanes; i++)
             {
                 lane.lane = (lane.lane+1)%lane.edge.lanes;
-                if (!BypassesRider(a,lane) || !Room(a,lane)) continue;
+                if (!BypassesRider(a,lane) || !Room(a,lane) || !Sweep(a,lane)) continue;
                 lane.Pose(out var p,out _);
                 if (a.turning && Vector3.Dot(p-a.p,a.d)<.6f) continue;
                 PlanExit(a,lane);
@@ -821,7 +855,7 @@ namespace HR.Game
             }
             if (circle[a.path.edge.index] && !circle[a.next.edge.index]) return;
             var alternative = Choose(a,a.path,a.next.edge);
-            if (alternative.edge==null || !BypassesRider(a,alternative) || !Room(a,alternative)) return;
+            if (alternative.edge==null || !BypassesRider(a,alternative) || !Room(a,alternative) || !Sweep(a,alternative)) return;
             alternative.Pose(out var end,out _);
             if (a.turning && Vector3.Dot(end-a.p,a.d)<1) return;
             PlanExit(a,alternative);

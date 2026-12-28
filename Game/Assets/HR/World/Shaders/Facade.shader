@@ -29,11 +29,11 @@ Shader "HR/Facade"
                 float2 q = i.uv.xy; float2 uv = q * _Tile + i.uv1.x * 7; half3 a = SAMPLE_TEXTURE2D(_Albedo, sampler_Albedo, uv).rgb; half3 m = SAMPLE_TEXTURE2D(_Mask, sampler_Albedo, uv).rgb; half3 ts = UnpackNormalScale(SAMPLE_TEXTURE2D(_Normal, sampler_Albedo, uv), _Bump); float3 N = normalize(i.n);
                 float seed = i.uv1.x, style = i.uv1.y, H = i.uv1.w, fh = H / max(1, i.uv.w), bw = i.uv1.z / max(1, i.uv.z); float n1 = fbm(q * .35 + seed * 31), n2 = vnoise(q * float2(3.1, .16) + seed * 13), n3 = fbm(q * 2.2 + seed);
                 a = lerp(a, 1, .45) * i.col.rgb; float2 cell = float2(floor(q.x / bw), floor(q.y / fh)); float2 l = float2(frac(q.x / bw) * bw, frac(q.y / fh) * fh); float r = h21(cell + seed * 57), r2 = h21(cell * 1.7 + seed * 91);
-                if (H > 20) { float k = fmod(floor(cell.x / 2) + floor(seed * 9), 3); a = lerp(a, a * half3(.80, .52, .40), step(k, .5)); a = lerp(a, a * 1.12, step(1.5, k)); }
+                if (H > 20) { float k = fmod(floor(cell.x / 2) + floor(seed * 9), 3); a = lerp(a, a * half3(.80, .62, .52), step(k, .5)); a = lerp(a, a * 1.12, step(1.5, k)); }
                 if (style > .5) a *= lerp(1, half3(.72, .66, .6), band(l.y, 0, .28) * step(1.5, style)); // floor band
                 a *= lerp(1, .5, smoothstep(.42, .85, n2) * saturate((q.y / H - .35) * 1.3) * .8 + smoothstep(H - .1, H - 1.4, q.y) * 0); a *= lerp(.5, 1, saturate(q.y * .7 + n3 - .1)); a *= lerp(.82, 1.08, n1);
                 // patches where the paint has gone, rain streaks under the parapet, a stone plinth on some fronts
-                float worn = smoothstep(.58, .74, fbm(q * .55 + seed * 77) + smoothstep(1.6, 0, q.y) * .14 + smoothstep(H - 1.2, H, q.y) * .08) * step(.35, frac(seed * 5.3)); half3 w2 = SAMPLE_TEXTURE2D(_Second, sampler_Albedo, q * .33).rgb; a = lerp(a, w2 * lerp(half3(.95, .92, .88), i.col.rgb, .6) * .9, worn * .5);
+                float worn = smoothstep(.60, .78, fbm(q * .55 + seed * 77) + smoothstep(1.6, 0, q.y) * .14 + smoothstep(H - 1.2, H, q.y) * .08) * step(.35, frac(seed * 5.3)); half3 w2 = SAMPLE_TEXTURE2D(_Second, sampler_Albedo, q * .33).rgb; a = lerp(a, w2 * lerp(half3(.95, .92, .88), i.col.rgb, .6) * .9, worn * .5);
                 // finish of the wall (colour alpha): bare brick in a concrete frame, glazed tiles, stone strips, raw cement
                 float tileGloss = 0; int kind = (int)(i.col.a * 255 + .5);
                 if (kind < 250 && H > 0)
