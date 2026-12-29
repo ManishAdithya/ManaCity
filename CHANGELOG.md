@@ -40,6 +40,7 @@ The final version. No clock, no points, no task: choose a place and ride. The gr
 ### Fixed
 - The rider's hands stay on the grips when the bars turn, the wrists and elbows follow, and the fingers reach for the levers. The arms had been imported without their joints.
 - The mirror glass ends inside its frame, and its picture is sharper.
+- No roadside tree hides a statue any more, and the cinematic camera rises over autos and buses instead of passing through them.
 - Walls of flyovers and underpasses stand the right way round and close at every corner.
 - Four mapped roads that ran into the ramps of flyovers were moved aside by a few metres (`tools/nudge.mjs`).
 

@@ -41,6 +41,7 @@ namespace HR.Game
             UpdateView();
         }
 
+        float over;
         internal void PreparePhoto() => UpdateView();
         void LateUpdate() => UpdateView();
         void UpdateView()
@@ -66,6 +67,10 @@ namespace HR.Game
                 Vector3 target = t.TransformPoint(1.8f,2.3f,-5.8f);
                 Vector3 flatEye = t.TransformPoint(art.InverseTransformPoint(eye));
                 if (Physics.Linecast(flatEye,target,out var hit,1<<Layers.Static)) target = hit.point+hit.normal*.2f;
+                // a bus or an auto beside the rider: the camera rises over its roof
+                bool crowded = Physics.CheckBox(target+Vector3.down*.6f,new Vector3(1.6f,1.4f,4.5f),t.rotation,1<<Layers.Traffic);
+                over = Mathf.MoveTowards(over,crowded ? 1 : 0,dt*(crowded ? 1.1f : .45f));
+                target += Vector3.up*(1.9f*over*over*(3-2*over));
                 target = Relief.Lift(target);
                 transform.SetPositionAndRotation(target,Quaternion.LookRotation(eye+art.forward*4-target));
             }

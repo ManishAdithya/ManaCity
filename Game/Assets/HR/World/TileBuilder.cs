@@ -113,7 +113,9 @@ namespace HR.World
             for (int i = 0; i < count; i++) { var t = new Vector3(rng.Range(lo.x, hi.x), 0, rng.Range(lo.y, hi.y)); if (Geo.Inside(new Vector2(t.x, t.z), p) && Free(t, 2, 2)) Tree(t, rng.Range(.8f, 1.2f)); }
         }
 
-        void Tree(Vector3 p, float s) { float k = rng.Next(); d.Put(k < .015f ? Prop.Palm : k < .045f ? Prop.Gulmohar : k < .13f ? Prop.Young : k < .47f ? Prop.Rain : k < .80f ? Prop.Neem : Prop.Ficus, p, rng.Range(0, 360), s); d.posts.Add((p, .22f * s, 3)); }
+        /// A roadside tree. None grows within a few metres of a statue, where it would hide it.
+        void Tree(Vector3 p, float s) { float k = rng.Next(), yaw = rng.Range(0, 360); foreach (var v in Statues) if ((v.x - p.x) * (v.x - p.x) + (v.y - p.z) * (v.y - p.z) < 121) return; d.Put(k < .015f ? Prop.Palm : k < .045f ? Prop.Gulmohar : k < .13f ? Prop.Young : k < .47f ? Prop.Rain : k < .80f ? Prop.Neem : Prop.Ficus, p, yaw, s); d.posts.Add((p, .22f * s, 3)); }
+        static readonly Vector2[] Statues = { new(272, 1007), new(2887, 1009), new(2967, 749), new(3975, 328) };
         void Park(Prop v, Vector3 p, float yaw, float w, float l, bool solid)
         {
             d.Put(v, p, yaw); shades[p] = d.Near(Mat.Contact).v.Count; var f = Quaternion.Euler(0, yaw, 0) * Vector3.forward; var r = new Vector3(f.z, 0, -f.x); var c = L(p) + Vector3.up * (p.y + .015f); Vector3 a = f * (l * .56f), b = r * (w * .62f); d.Near(Mat.Contact).Quad(c - a - b, c + a - b, c + a + b, c - a + b, Vector4.zero, new Vector4(0, 1), new Vector4(1, 1), new Vector4(1, 0), default, White);
