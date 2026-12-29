@@ -139,7 +139,7 @@ namespace HR.EditorTools
         const string SkyName = "kloppenheim_06_puresky"; const float SkyExposure = 1.25f, SkyRotation = SkySun - SunAzimuth + 360; const float SkySun = 38, SunAzimuth = 282, SunHeight = 16; static Vector3 SunDirection => Quaternion.Euler(SunHeight, SunAzimuth - 180, 0) * Vector3.forward;
 
         /// Order as in Library: evening, morning, sunset, night, rain. sun: where it stands in the picture; az: where it stands in the game; exposure: for the baked reflections.
-        static readonly (string name, float sun, float az, float exposure)[] Skies = { (SkyName, SkySun, SunAzimuth, 1.25f), ("kloofendal_28d_misty_puresky", 349, 98, .92f), ("wasteland_clouds_puresky", 36, 284, .75f), ("kloppenheim_02_puresky", 36, 128, .12f), ("overcast_soil_puresky", 348, 200, .43f) };
+        static readonly (string name, float sun, float az, float exposure)[] Skies = { (SkyName, SkySun, SunAzimuth, 1.25f), ("kloofendal_48d_partly_cloudy_puresky", 34.3f, 98, 1.5f), ("wasteland_clouds_puresky", 36, 284, .75f), ("kloppenheim_02_puresky", 36, 128, .12f), ("overcast_soil_puresky", 348, 200, .43f) };
         /// Blurred reflections of the sky as it is actually turned in the game.
         static Cubemap Reflection(Material sky, string file, float bright, float turn)
         {

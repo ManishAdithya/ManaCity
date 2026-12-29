@@ -30,7 +30,7 @@ if (want.includes('textures')) for (const [res, ids] of Object.entries(TEXTURES)
   const f = await files(id);
   for (const [map, out] of [['Diffuse', 'diff'], ['nor_gl', 'nor'], ['arm', 'arm']]) { const u = f[map]?.[res]?.jpg?.url; if (u) await get(u, path.join(SRC, 'textures', `${id}_${out}.jpg`)); else console.log('no', map, 'for', id); }
 });
-if (want.includes('hdris')) for (const id of HDRIS) jobs.push(async () => get((await files(id)).hdri[!/^(kloofendal_48d|belfast|industrial)/.test(id) ? '4k' : '2k'].hdr.url, path.join(SRC, 'hdris', id + '.hdr')));
+if (want.includes('hdris')) for (const id of HDRIS) jobs.push(async () => get((await files(id)).hdri[!/^(belfast|industrial)/.test(id) ? '4k' : '2k'].hdr.url, path.join(SRC, 'hdris', id + '.hdr')));
 if (want.includes('models')) for (const id of MODELS) jobs.push(async () => {
   const m = (await files(id)).fbx['1k'].fbx; const dir = path.join(SRC, 'models', id);
   await get(m.url, path.join(dir, id + '.fbx')); for (const [p, x] of Object.entries(m.include || {})) await get(x.url, path.join(dir, p));
