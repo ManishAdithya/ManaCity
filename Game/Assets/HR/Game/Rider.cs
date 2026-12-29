@@ -152,7 +152,7 @@ namespace HR.Game
             headlamp.intensity = Mathf.SmoothStep(0,1,Hub.Dark)*9;
             var lamp = headlamp.transform;
             Vector4 at = lamp.position, to = lamp.forward;
-            at.w = headlamp.enabled ? Mathf.SmoothStep(0,1,Hub.Dark)*Mathf.Lerp(1.7f,2.6f,Hub.Rain) : 0;
+            at.w = headlamp.enabled ? Mathf.SmoothStep(0,1,Hub.Dark)*Mathf.Lerp(1.7f,4.2f,Hub.Rain) : 0;
             Shader.SetGlobalVector(BeamAt,at);
             Shader.SetGlobalVector(BeamTo,to);
         }
