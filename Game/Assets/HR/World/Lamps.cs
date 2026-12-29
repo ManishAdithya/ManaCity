@@ -17,7 +17,7 @@ namespace HR.World
         void Awake() => one = this;
 
         /// A tile came: note its lamps. Called by the streamer with the finished, lifted objects.
-        internal static void Come(object key, List<(Prop p, Matrix4x4[] m, Bounds b)> props, List<(Vector3 p, Vector3 n, float w)> shops)
+        internal static void Come(object key, List<(Prop p, Matrix4x4[] m, Bounds b)> props, List<(Vector3 p, Vector3 n, float w)> shops, List<Vector3> heads = null)
         {
             if (!one) return; var l = new List<Spot>(); foreach (var (p, m, _) in props)
             {
@@ -29,6 +29,7 @@ namespace HR.World
                     else l.Add(new Spot { p = q.MultiplyPoint3x4(new Vector3(Arm, 6.52f, 0)), dir = Vector3.down, c = c, power = 54, range = 21, halo = 1.1f });
                 }
             }
+            if (heads != null) foreach (var p in heads) { uint street = Geo.Hash("lamp" + Mathf.FloorToInt(p.x / 180) + "." + Mathf.FloorToInt(p.z / 180)); l.Add(new Spot { p = p, dir = Vector3.down, c = street % 100 < 34 ? Sodium : Led, power = 92, range = 26, halo = 1.5f }); }
             if (shops != null) foreach (var (p, n, w) in shops) { uint h = (uint)(Mathf.RoundToInt(p.x * 5) * 73856093 ^ Mathf.RoundToInt(p.z * 5) * 19349663); if (h % 100 < 22) continue; l.Add(new Spot { p = p, dir = (n + Vector3.down * .9f).normalized, c = h % 3 == 0 ? Warm : h % 3 == 1 ? Led : new Color(1, .93f, .82f), power = 9 + w * 2.2f, range = 8.5f, halo = 0, shop = true }); }
             one.tiles[key] = l.ToArray(); one.again = 0; one.stale = 0;
         }

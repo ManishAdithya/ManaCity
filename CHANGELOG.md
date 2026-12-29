@@ -23,12 +23,17 @@ The final version. No clock, no points, no task: choose a place and ride. The gr
 - Local cattle: buffaloes and humped zebu cows with their real coats.
 - Women in sarees riding pillion, sitting sideways, and families in the back of autos.
 - Speed breakers before bigger roads and along colony streets, felt when you ride over them. The map knows only two, so their places are guesses.
+- **Street sound**: birds and crows by day, crickets and dogs at night, passing vehicles, shutters near shops, distant trains near the railway, rain and thunder. Single sounds with silence between them, all made by the game itself.
+- Wet roads: longer braking for you, more distance and lower speed in the traffic, fewer people outside.
 - Slab-covered side drains along many lanes, with a slab missing here and there.
 - Turn restrictions, water tanks and gates from OpenStreetMap.
 
 ### Changed
 - **Rush hour is no longer a race.** It is only a level of traffic in the settings. Points, timers and penalties are gone.
 - Routes keep to legal turns, avoid needless U-turns, begin and end in the middle of a road piece, and follow you when you leave them. The self-riding mode follows any route, also into small streets.
+- Traffic looks further ahead: it brakes for queues, bends and speed breakers earlier, bikes filter to the stop line, buses and autos pull in to the kerb and leave again, and people cross in groups while vehicles wait.
+- A brighter, longer headlamp beam at night.
+- Each wheel of your bike or auto answers a speed breaker by itself.
 - Trees have one grown trunk instead of joined pieces.
 
 ### Fixed

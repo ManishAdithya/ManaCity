@@ -17,6 +17,8 @@ namespace HR.World
         public void Cut(float S) { for (int i = 0; i < (int)Mat.Count; i++) { farCut[i] = far[i]?.Split(FarCells, S); nearCut[i] = near[i]?.Split(NearCells, S); far[i]?.Free(); near[i]?.Free(); far[i] = near[i] = null; } Batch(S); }
         public readonly List<Skyline.Wall> walls = new List<Skyline.Wall>(256);
         /// Open shop fronts: where their light falls out, which way, and how wide they are.
+        /// Lit heads of the lamp posts that are modelled here instead of placed as props.
+        public readonly List<Vector3> heads = new List<Vector3>(); public void Head(Vector3 at, float h) { at.y = Relief.Ground(at.x, at.z) + h; heads.Add(at); }
         public readonly List<(Vector3 p, Vector3 n, float w)> shops = new List<(Vector3, Vector3, float)>();
         public readonly List<(Prop p, Matrix4x4[] m, Bounds b)> batches = new List<(Prop, Matrix4x4[], Bounds)>();
         /// Small spatial groups of objects cull well and stay under the instancing limit.

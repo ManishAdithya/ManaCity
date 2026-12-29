@@ -1238,11 +1238,22 @@ namespace HR.Game
         public static bool MergeTurn(float queued,int arrival,int id,int otherArrival,int otherId)
             => queued>=5 && otherArrival>0 && (otherArrival<arrival || otherArrival==arrival && otherId<id);
 
+        // On a link shorter than itself a vehicle still has its tail in the junction
+        // behind. It has to clear before anybody else enters the next one.
+        public static bool Straddles(float link,float half) => link<half*2+3;
+
+        static bool Astride(Agent a) => !a.turning && Straddles(a.path.Stop-a.path.Start,a.Half.z);
+
         static bool GiveWay(Agent a,Agent b)
         {
             if (a.priority>0 || b.next.edge==null || a.path.Exit!=b.path.Exit) return false;
             // It cannot start before this one has gone, so waiting for it would hold both.
             if (!b.committed && !b.turning && b.reason==Stop.Exit && b.blocker==a) return false;
+            if (!b.committed && !b.turning && a.path.edge!=b.path.edge && Astride(a)!=Astride(b))
+            {
+                if (Astride(a)) return false;
+                if (a.queued<20 && Hub.SignalState(b.path.Exit,b.path.edge.index)==HR.Core.Light.Green) return true;
+            }
             // Reserve the gap through the whole merge, even when the traffic
             // yielding to it has itself been waiting for more than six seconds.
             if (!b.committed && b.path.Stop-b.path.s-b.Half.z<2 && b.blocker!=a &&

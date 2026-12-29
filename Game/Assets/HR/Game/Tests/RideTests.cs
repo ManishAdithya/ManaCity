@@ -7,6 +7,14 @@ namespace HR.Game.Tests
     public class RideTests
     {
         [Test]
+        public void ABusOnAShortLinkStillStandsInTheJunction()
+        {
+            Assert.IsTrue(Traffic.Straddles(8,5.5f));
+            Assert.IsFalse(Traffic.Straddles(8,1));
+            Assert.IsFalse(Traffic.Straddles(40,5.5f));
+        }
+
+        [Test]
         public void DryStreetHasNoNoiseBedAndSilentSlidersSilenceAllEffects()
         {
             var sound = new StreetSound(24000);
