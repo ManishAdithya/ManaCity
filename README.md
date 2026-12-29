@@ -77,7 +77,7 @@ Options of the game itself:
 | `-camera x,y,z,yaw,pitch` | a fixed camera, `x` must not be negative |
 | `-record ride.mp4 -recordSeconds 45` | film the game in real time (needs ffmpeg and an NVIDIA GPU) |
 
-`bash tools/film.sh` makes the showcase film from seven short rides.
+`bash tools/film.sh` makes the showcase film: eight short rides with the sound of the game, between two title cards.
 
 ## How it works
 - **Map.** `tools/fetch-osm.sh` caches OpenStreetMap; `tools/extract.mjs` turns it into a road graph and 256 m building tiles in metres around Suchitra Circle.
