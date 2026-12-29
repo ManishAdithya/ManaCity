@@ -22,7 +22,14 @@ namespace HR.World
         /// Stretches of the northern or southern side where everything along the road stands where a photograph shows it.
         internal static bool HandMade(float x, bool north) { foreach (var (a, b) in north ? NorthDone : SouthDone) if (x > a && x < b) return true; return false; }
         static readonly (float, float)[] SouthDone = { (1500, 2206), (2214, 2392), (2428, 2470), (2486, 2512), (2592, 2866) }, NorthDone = { (1540, 1930), (1980, 2084), (2156, 2314), (2352, 2378), (2400, 2476), (2530, 2550), (2598, 2874), (2884, 2966) };
-        static bool DirtSides(RoadEdge e, Vector3 p) => e.name == "Alwal Road" && p.x > 1609 && p.x < 3000 || e.name == "towards alwal" && p.x < 2972 && p.z > 750;
+        static bool DirtSides(RoadEdge e, Vector3 p) => e.name == "Alwal Road" && p.x > 1609 && p.x < 3000 || e.name == "towards alwal" && p.x < 2972 && p.z > 750 || Earthen(e, p);
+        /// Street photographs from Jeedimetla, Quthbullapur, Balanagar, Bolarum and Bowenpally show the same thing: earth and gravel between the asphalt and the shops, seldom a paved footpath.
+        /// The wide main roads have one in places, and the roads of the cantonment mostly. Which stretch has it is a guess.
+        internal static bool Earthen(RoadEdge e, Vector3 p)
+        {
+            if (BowStreet(e, p)) return true; if (!(e.cls is "tertiary" or "secondary" or "primary") || e.level > 0 || e.name is "Suchitra Road" or "Siddipet Road" || p.x * p.x + p.z * p.z < 420 * 420) return false;
+            uint h = Geo.Hash("earth" + Mathf.FloorToInt(p.x / 240) + "." + Mathf.FloorToInt(p.z / 240)) % 100; return h < (p.x > 2600 && p.z < -200 ? 35 : e.cls == "primary" ? 50 : 86);
+        }
 
         /// Buildings the map lacks: first and last corner of the front, depth, height, storeys.
         static readonly (Vector2 a, Vector2 c, float dep, float H, int lv, Action<TileBuilder, Building, Front> draw)[] Plots2 =

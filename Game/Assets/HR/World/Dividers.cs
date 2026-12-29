@@ -10,14 +10,14 @@ namespace HR.World
     {
         static readonly Color32 Ochre = C(196, 146, 44), Tar = C(40, 43, 45);
 
-        enum Divider { Planted, White, Works, Bridge, Ramp, Yellow, Old, Blocks, Stone, Kerb, Garden, Hedge }
+        enum Divider { Planted, White, Works, Bridge, Ramp, Yellow, Old, Blocks, Stone, Kerb, Garden, Hedge, Lines }
 
         /// Which divider a road has. Taken from what stands there: the highway is a building site from Suchitra to Doolapally Road and again in Kompally, everything else is finished.
         static Divider Divide(RoadEdge e, Vector3 p)
         {
             float home = p.x * p.x + p.z * p.z; bool near = home < 330 * 330;
             if (e.cls == "trunk") { if (p.x > 2600) return Divider.Planted; if (p.z < -1795) return p.z < -2400 ? Divider.Kerb : Divider.Hedge; if (p.z > NalaFrom && p.z < NalaTo) return Divider.Bridge; if (p.z > 1360 && p.z < 2085) return Divider.Hedge; if (p.z < RampFrom) return Divider.Works; if (p.z < RampTo) return Divider.Ramp; return p.z < 4080 ? Divider.Hedge : p.z < 5480 ? Divider.Works : Divider.Hedge; }
-            if (e.name == "HT Road") return Divider.Garden; if (e.name.StartsWith("Quth")) return near ? Divider.Old : Divider.Planted; if (e.name == "Suchitra Road") return near && p.x < 84 ? Divider.Yellow : Divider.Blocks; if (near) return p.x > 0 ? Divider.Yellow : Divider.Old;
+            if (e.name == "HT Road") return Divider.Garden; if (BowStreet(e, p)) return Divider.Old; if (e.name == "Gajularamaram Road") return Divider.Stone; if (e.name.StartsWith("Quth") && p.x < -640 && p.x > -1860) return Divider.Lines; if (e.name.StartsWith("Quth")) return near ? Divider.Old : Divider.Planted; if (e.name == "Suchitra Road") return near && p.x < 84 ? Divider.Yellow : Divider.Blocks; if (near) return p.x > 0 ? Divider.Yellow : Divider.Old;
             if (e.name == "Siddipet Road" || e.name.Contains("Karimnagar")) return Divider.Stone; if (e.name == "Doolapally Road") return Divider.White; return Divider.Planted;
         }
         /// The Suchitra flyover comes down on a walled ramp between RampFrom and RampTo. Of the Kompally one the deck is up from just before Doolapally Road (street picture of 2026) to the furniture shops; further south its cross-heads still lie on the median as in June 2024, and the launching girder stands on the southern end.
@@ -41,10 +41,28 @@ namespace HR.World
         }
         static float Half(float strip) => Mathf.Clamp(strip * .5f, .45f, 2.6f);
 
+        /// The wide road through Quthbullapur (street photographs of 2022) has no divider: asphalt from edge to edge, and a double white line between its halves. Each half fills its side of the gap.
+        void DoubleLine(RoadEdge e)
+        {
+            int n = Mathf.Max(1, Mathf.CeilToInt(e.length / 3)); float hw = e.width * .5f, y = Lift(e); Vector3 A = default, B = default; float was = 0; var m = d.Far(Mat.Road); var middle = new Vector4(1, .975f, 0, 0); Vector4 U(float off, float s) => new Vector4(off, s, 20, e.length); // the shader draws one of the two lines beside "across" 0
+            for (int i = 0; i <= n; i++)
+            {
+                float s = e.length * i / n; Frame(e, s, out var p, out var r); float strip = 0; for (float t = 0; t <= 9; t += .25f) { var q = p + r * (hw + t); if (ix.RoadGap(new Vector2(q.x, q.z), e.index, false) < .02f && Across(q, r, e)) { strip = t; break; } }
+                float half = Mathf.Min(strip * .5f, 4.5f); Vector3 a = L(p + r * (hw - .1f)), b = L(p + r * (hw + half + .03f)); a.y = b.y = y - .003f;
+                if (i > 0 && (half > 0 || was > 0))
+                {
+                    bool line = s > e.trimA - (e.trimA < 4 ? 9 : 0) && s < e.length - (e.trimB < 4 ? 0 : e.trimB) + .1f; float q = e.length * (i - 1) / n; m.Quad(a, b, B, A, U(half + .1f, s), U(0, s), U(0, q), U(was + .1f, q), middle, new Color32((byte)(line ? 255 : 0), 255, 0, Age(e, p)));
+                }
+                A = a; B = b; was = half;
+            }
+        }
+        /// Is there a road that runs the other way at this point?
+        bool Across(Vector3 q, Vector3 r, RoadEdge own) => ix.Against(new Vector2(q.x, q.z), new Vector2(-r.z, r.x), own.index);
+
         /// Lamps, plants, piers, rubble and notices in the middle of the road.
         void Middle(RoadEdge e, int i, int n, float s, Vector3 p, Vector3 r, Vector3 dir, float run, float half, float strip, Divider kind, bool on, ref float nextLamp, ref float nextPlant, ref float nextNotice)
         {
-            float hw = e.width * .5f; bool north = dir.z > 0;
+            if (kind == Divider.Lines) return; float hw = e.width * .5f; bool north = dir.z > 0;
             if (kind == Divider.Works)
             {   // both halves of the road see the same piers, so only one of them builds
                 if (north && Raised(p) && i > 0) { Frame(e, s - run / Mathf.Max(1, i), out var was, out _); int k = PierAt(p.z); if (k != PierAt(was.z) && strip > 2.4f && strip < 13.9f) Pier(p + r * (hw + strip * .5f), dir, r, strip, p.z > 3000 ? k - 97 : Mathf.Abs(Mathf.Max(k, PierAt(was.z))), Headless(p.z), p.z > 3000); }

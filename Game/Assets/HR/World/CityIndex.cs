@@ -47,6 +47,12 @@ namespace HR.World
         static void Put(Dictionary<string, List<int>> d, string k, int v) { if (!d.TryGetValue(k, out var l)) d[k] = l = new List<int>(); l.Add(v); }
 
         /// Clear distance from p to the nearest carriageway edge (negative inside), ignoring one edge.
+        /// Whether p lies on a one-way road that runs against dir.
+        public bool Against(Vector2 p, Vector2 dir, int own)
+        {
+            int x1 = C(p.x + 6), z1 = C(p.y + 6); for (int i = C(p.x - 6); i <= x1; i++) for (int j = C(p.y - 6); j <= z1; j++) if (segs.TryGetValue(Key(i, j), out var l)) foreach (var (e, k) in l) if (e >= 0 && e != own) { var r = w.edges[e]; if (!r.oneway || !r.Major || r.level > 0) continue; var a = r.line[k - 1]; var b = r.line[k]; if ((b.x - a.x) * dir.x + (b.z - a.z) * dir.y < 0 && Geo.SegDist(p, new Vector2(a.x, a.z), new Vector2(b.x, b.z)) < r.width * .5f + .03f) return true; }
+            return false;
+        }
         public float RoadGap(Vector2 p, int ignore = -1, bool rails = true, bool decks = true)
         {
             float best = 99; const float Look = 20; int x1 = C(p.x + Look), z1 = C(p.y + Look); // nobody asks about gaps wider than 11 m

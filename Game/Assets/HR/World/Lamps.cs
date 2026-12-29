@@ -25,8 +25,8 @@ namespace HR.World
                 {
                     uint h = (uint)(Mathf.RoundToInt(q.m03 * 3) * 73856093 ^ Mathf.RoundToInt(q.m23 * 3) * 19349663); if (h % 100 < (p == Prop.Pole ? 14 : 4)) continue; // some never work
                     // whole streets share one kind of lamp
-                    uint street = Geo.Hash("lamp" + Mathf.FloorToInt(q.m03 / 180) + "." + Mathf.FloorToInt(q.m23 / 180)); var c = street % 100 < 34 ? Sodium : Led; if (p == Prop.Lamp) { foreach (int s in new[] { -1, 1 }) l.Add(new Spot { p = q.MultiplyPoint3x4(new Vector3(s * 2.25f, 8.98f, 0)), dir = Vector3.down, c = c, power = 125, range = 26, halo = 1.5f }); }
-                    else l.Add(new Spot { p = q.MultiplyPoint3x4(new Vector3(Arm, 6.52f, 0)), dir = Vector3.down, c = c, power = 78, range = 21, halo = 1.1f });
+                    uint street = Geo.Hash("lamp" + Mathf.FloorToInt(q.m03 / 180) + "." + Mathf.FloorToInt(q.m23 / 180)); var c = street % 100 < 34 ? Sodium : Led; if (p == Prop.Lamp) { foreach (int s in new[] { -1, 1 }) l.Add(new Spot { p = q.MultiplyPoint3x4(new Vector3(s * 2.25f, 8.98f, 0)), dir = Vector3.down, c = c, power = 92, range = 26, halo = 1.5f }); }
+                    else l.Add(new Spot { p = q.MultiplyPoint3x4(new Vector3(Arm, 6.52f, 0)), dir = Vector3.down, c = c, power = 54, range = 21, halo = 1.1f });
                 }
             }
             if (shops != null) foreach (var (p, n, w) in shops) { uint h = (uint)(Mathf.RoundToInt(p.x * 5) * 73856093 ^ Mathf.RoundToInt(p.z * 5) * 19349663); if (h % 100 < 22) continue; l.Add(new Spot { p = p, dir = (n + Vector3.down * .9f).normalized, c = h % 3 == 0 ? Warm : h % 3 == 1 ? Led : new Color(1, .93f, .82f), power = 9 + w * 2.2f, range = 8.5f, halo = 0, shop = true }); }

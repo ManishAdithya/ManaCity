@@ -10,9 +10,12 @@ The final version. No clock, no points, no task: choose a place and ride. The gr
 - **Four times of day**: morning, evening, sunset and night, and **monsoon** in any of them, with rain, wet roads, mirrored lamps and darker plaster. All optional, in the menu and in the settings.
 - **Night.** Street lamps, lit shops, lit windows, headlamps and tail lamps of all vehicles.
 - **Photo mode** (P): the ride stands still while you fly a free camera, change the field of view, hide the display and save pictures.
-- **Colours, storeys and fronts of 737 real buildings**, read by eye from open street photos in all eight areas. Each has its photo noted in `fronts.txt`. All other fronts are estimates.
+- **Colours, storeys and fronts of 1,203 real buildings**, read by eye from open street photos in all eight areas. Each has its photo noted in `fronts.txt`. All other fronts are estimates.
 - House fronts for quiet streets: gates, compound walls, balconies with grilles, outside stairs, water tanks, tiled and grooved plaster, sheds and shutters, so that neighbours differ.
-- Cement lanes, dusty side roads without kerbs, and gravel edges.
+- **400 more fronts**, read from open photo drives of 2019 to 2026: Quthbullapur, the lanes between it and Suchitra, Gajularamaram Road, the lanes and shops south of Alwal, and Macha Bolarum. The wide road through Quthbullapur has a painted double line instead of a divider.
+- **The main street of Bowenpally** after an open photo drive: 62 buildings, the long cantonment wall with its old trees, and grey dividers.
+- Cement lanes, dusty side roads without kerbs, and earthy edges between the asphalt and the shops on most main roads, as street photos show them.
+- Boards and banners on the first floors of shopping streets.
 - Women in sarees and salwar kameez, men in lungis, on the pavements.
 - Riders put a foot down when they stop, lie into bends, look round and brace when braking.
 - Local cattle: buffaloes and humped zebu cows with their real coats.

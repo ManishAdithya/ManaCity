@@ -34,7 +34,7 @@ namespace HR.World
             for (int i = 0; i < Pool; i++)
             {
                 var l = pool[i]; var v = owner[i]; if (v == null || !v.at || !v.at.gameObject.activeInHierarchy) { l.enabled = false; continue; }
-                l.enabled = true; float r = (v.at.position - e).magnitude; l.transform.SetPositionAndRotation(v.at.TransformPoint(v.head) + v.at.forward * .12f, v.at.rotation * Quaternion.Euler(7.5f, -1.5f, 0)); l.color = (uint)v.GetHashCode() % 3 == 0 ? Led : Halogen; l.intensity = (v.single ? 34 : 60) * level * Mathf.Clamp01((60 - r) / 15);
+                l.enabled = true; float r = (v.at.position - e).magnitude; l.transform.SetPositionAndRotation(v.at.TransformPoint(v.head) + v.at.forward * .12f, v.at.rotation * Quaternion.Euler(7.5f, -1.5f, 0)); l.color = (uint)v.GetHashCode() % 3 == 0 ? Led : Halogen; l.intensity = (v.single ? 28 : 44) * level * Mathf.Clamp01((60 - r) / 15);
             }
             if (n == 0) return; block.SetVectorArray(GlowId, tint); Graphics.RenderMeshInstanced(new RenderParams(Library.Get.glow) { worldBounds = new Bounds(e, Vector3.one * 500), camera = cam, matProps = block, shadowCastingMode = ShadowCastingMode.Off, receiveShadows = false, layer = 1 }, card, 0, at, n);
         }

@@ -6,7 +6,7 @@ namespace HR.World
 {
     /// House fronts of the residential lanes, after open street photographs of Jeedimetla, Quthbullapur, Balanagar and Alwal: strong paints with a second
     /// colour on bands and window frames, balconies across the whole front, box frames, arches, outside stairs and parking under the first floor.
-    /// 737 fronts were read by eye from open street photographs (World/fronts.txt: colours, storeys, kind of front). Every other house is an estimate drawn from its
+    /// 1,203 fronts were read by eye from open street photographs (World/fronts.txt: colours, storeys, kind of front). Every other house is an estimate drawn from its
     /// map id, with the colours of the photographed houses nearest to it; only its outline, place and (where mapped) its height are data.
     sealed partial class TileBuilder
     {
@@ -26,13 +26,13 @@ namespace HR.World
         };
 
         /// A front as it was seen on a photograph.
-        public sealed class Noted { public float x, z; public Color32 wall, trim; public int floors; public char face; }
+        public sealed class Noted { public float x, z; public Color32 wall, trim; public int floors; public char face; public bool shop; /* a capital letter in the file: shops on the ground floor */ }
         static Dictionary<string, Noted> seen; static Noted[] sights;
         public static Dictionary<string, Noted> Seen { get { if (seen == null) lock (Schemes) Read(); return seen; } }
         static void Read()
         {
             if (seen != null) return; var all = new Dictionary<string, Noted>(); string path = System.IO.Path.Combine(Atlas, "fronts.txt"); var inv = System.Globalization.CultureInfo.InvariantCulture;
-            if (System.IO.File.Exists(path)) foreach (var l in System.IO.File.ReadAllLines(path)) { var w = l.Split(' '); if (w.Length < 7) continue; Color32 Hex(string h) { int v = System.Convert.ToInt32(h, 16); return S(v >> 16, v >> 8 & 255, v & 255); } all[w[0]] = new Noted { x = float.Parse(w[1], inv), z = float.Parse(w[2], inv), wall = Paint(Hex(w[3]), 1.34f, .13f), trim = Paint(Hex(w[4]), 1.15f, .1f), floors = int.Parse(w[5], inv), face = w[6][0] }; }
+            if (System.IO.File.Exists(path)) foreach (var l in System.IO.File.ReadAllLines(path)) { var w = l.Split(' '); if (w.Length < 7) continue; Color32 Hex(string h) { int v = System.Convert.ToInt32(h, 16); return S(v >> 16, v >> 8 & 255, v & 255); } all[w[0]] = new Noted { x = float.Parse(w[1], inv), z = float.Parse(w[2], inv), wall = Paint(Hex(w[3]), 1.34f, .13f), trim = Paint(Hex(w[4]), 1.15f, .1f), floors = int.Parse(w[5], inv), face = char.ToLowerInvariant(w[6][0]), shop = char.IsUpper(w[6][0]) }; }
             sights = new List<Noted>(all.Values).ToArray(); System.Threading.Volatile.Write(ref seen, all);
         }
         /// A colour read off a photograph is the paint seen in its own light and dust; the paint itself is lighter and a little greyer.

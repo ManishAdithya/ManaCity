@@ -23,6 +23,11 @@ namespace HR.World
         /// Side roads of the highway between the showrooms: open forecourts, nothing invented along them.
         static bool BowSide(RoadEdge e, Vector3 p) => e.cls == "unclassified" && p.x > -440 && p.x < -296 && p.z > -2425 && p.z < -1950 || e.cls == "residential" && p.x > -415 && p.x < -365 && p.z > -2310 && p.z < -2255 || e.cls == "trunk" && p.x < 0 && p.x > -420 && p.z > -2385 && p.z < -1600;
         internal static bool Bowen(RoadEdge e, Vector3 p) => e.cls == "trunk" && p.x < 0 && p.x > -420 && p.z > BowFrom && p.z < BowTo;
+        /// The main street of Bowenpally, from the shops on Brigadier Sayeed Road to the wall along Hashmatpet Road, after street photographs of June 2024 (KartaView, CC BY-SA 4.0,
+        /// looked at for reference only): earth between the asphalt and the shops, hardly a tree, grey concrete blocks where the road is divided.
+        static bool BowStreet(RoadEdge e, Vector3 p) => e.name == "Brigadier Sayeed Road" || (e.name == "Hashmatpet Road" || e.name == "" && e.cls == "secondary") && p.x > -70 && p.x < 590 && p.z < -3300 && p.z > -3520;
+        /// The south side west of the bank: a plastered wall right at the road with old trees behind it.
+        static bool BowWall(RoadEdge e, Vector3 p, Vector3 r) => p.x > -70 && p.x < 162 && r.z < -.3f && e.name == "Hashmatpet Road";
         /// Low pale kerb between the highway and the fruit sellers.
         static bool SellerKerb(float z) => z > -2372 && z < -1965 || z > -1935 && z < -1880;
 
