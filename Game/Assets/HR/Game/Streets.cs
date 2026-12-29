@@ -14,6 +14,15 @@ namespace HR.Game
         public int Exit => forward ? edge.b : edge.a;
         public float Start => forward ? edge.trimA : edge.trimB;
         public float Stop => edge.length - (forward ? edge.trimB : edge.trimA);
+        // Humps are stored from node A. Start easing off before the front wheel
+        // reaches the ridge and keep the low speed until the rear wheel is clear.
+        public float BreakerSpeed(float travelled,float half)
+        {
+            if (edge.hump<0) return float.PositiveInfinity;
+            float distance = (forward ? edge.hump : edge.length-edge.hump)-travelled;
+            if (distance< -half-Relief.HumpHalf) return float.PositiveInfinity;
+            return Mathf.Sqrt(3.8f*3.8f+4*Mathf.Max(0,distance-half-2.8f));
+        }
         public void Pose(out Vector3 p, out Vector3 d) => RoadMath.LanePose(edge, forward, lane, s, out p, out d);
     }
 

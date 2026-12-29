@@ -217,6 +217,7 @@ namespace HR.Game
             for (int i=routeIndex; i<highway.Count && along<gap; i++)
             {
                 var approach = highway[i];
+                desired = Mathf.Min(desired,approach.BreakerSpeed(-along,rider.model.half.z));
                 if (following!=null && i==highway.Count-1)
                 {
                     remaining = along+approach.s;

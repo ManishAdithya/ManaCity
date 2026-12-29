@@ -7,7 +7,7 @@ namespace HR.Game
     public sealed class RideAudio : MonoBehaviour, IGameSystem
     {
         public int Order => 200;
-        volatile float speed, gas, brake, turn, impact;
+        volatile float speed, gas, brake, turn, impact, kick;
         volatile bool horn, distant, running, auto;
         RideAudioSynth synth;
         /// Loudness chosen in the settings, 0..1.
@@ -40,6 +40,7 @@ namespace HR.Game
             running = Time.timeScale>0 && Ride.Main.screen==ScreenMode.Playing;
             horn = rider.horn;
             impact = rider.impact;
+            kick = s.kick;
             distant = Traffic.Main.horn>0;
             // Handling limits steering by lateral acceleration and filters deceleration into dive.
             turn = Mathf.Abs(s.steer)*s.speed*s.speed*(rider.auto ? .29f/4 : .4f/7.4f);
@@ -48,7 +49,7 @@ namespace HR.Game
 
         void OnAudioFilterRead(float[] data,int channels)
         {
-            synth?.Render(data,channels,speed,gas,auto,running,horn,distant,turn,brake,impact);
+            synth?.Render(data,channels,speed,gas,auto,running,horn,distant,turn,brake,impact,kick);
         }
     }
 
@@ -84,7 +85,7 @@ namespace HR.Game
         volatile int gear;
         public int Gear => gear+1;
         double phase, hz, variation, load, overrun, master, shift;
-        double wind, scrub, pad, chirp, reverse, crash, previousImpact;
+        double wind, scrub, pad, chirp, reverse, crash, previousImpact, previousKick;
         double bass, air, dc, bias, beep, remote, tone, farTone, whine, squeal;
         double delay, echo, slip;
 
@@ -120,7 +121,7 @@ namespace HR.Game
         }
 
         public void Render(float[] data,int channels,double speed,double gas,bool tuk,bool running,
-            bool horn,bool distant,double turn,double brake,double impact)
+            bool horn,bool distant,double turn,double brake,double impact,double kick=0)
         {
             double v = Math.Abs(speed);
             double movingGain = Unit((v-.3)/3);
@@ -129,6 +130,8 @@ namespace HR.Game
             double breeze = Unit((v-12.5)/16);
             double hit = impact>previousImpact+.035 ? impact : 0;
             previousImpact = impact;
+            double bump = Math.Max(0,kick-previousKick);
+            previousKick = kick;
             double target = 0;
             for (int i=0;i<data.Length;i+=channels)
             {
@@ -187,9 +190,9 @@ namespace HR.Game
                 if (!moving && v>.45) { moving = true; click = .064; }
                 if (v<.12) moving = false;
                 crash = Math.Max(hit,crash*(1-17*dt));
-                double fx = latch.Ring(click+.13*hit)+thud.Ring(.36*hit+.42*click)
+                double fx = latch.Ring(click+.13*hit)+thud.Ring(.36*hit+.42*click+.063*bump)
                     +crash*(.18*air+.36*bass);
-                hit = 0;
+                hit = bump = 0;
 
                 wind += (breeze*breeze-wind)*slow;
                 scrub += (corner-scrub)*slow;

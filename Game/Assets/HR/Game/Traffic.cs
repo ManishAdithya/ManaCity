@@ -1275,6 +1275,12 @@ namespace HR.Game
             a.blocker = null;
             Agent priority = null;
             float gap = 80, lead = 0, targetSpeed = a.path.edge.speed/3.6f*a.pace;
+            if (!a.turning) targetSpeed = Mathf.Min(targetSpeed,a.path.BreakerSpeed(a.path.s,a.Half.z));
+            if (a.next.edge!=null && a.next.edge.hump>=0)
+            {
+                float toExit = a.turning ? a.arc*(1-a.u) : a.path.Stop-a.path.s;
+                targetSpeed = Mathf.Min(targetSpeed,a.next.BreakerSpeed(a.next.Start-toExit,a.Half.z));
+            }
             if (a.type>=6) targetSpeed *= 1-Mathf.Clamp(Relief.Grade(a.p,a.d,a.Half.z)*2.2f,0,.18f);
             Vector3 right = RoadMath.Right(a.d);
             float remain = a.path.Stop-a.path.s;

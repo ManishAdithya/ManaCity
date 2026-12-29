@@ -81,7 +81,7 @@ namespace HR.Game
                 var pose = frame>=0 ? tape[frame*people.Length+i] : new Pose(p);
                 if (p.body.gameObject.activeSelf!=pose.active) p.body.gameObject.SetActive(pose.active);
                 if (!pose.active) continue;
-                p.body.SetPositionAndRotation(Relief.Lift(pose.position),Quaternion.LookRotation(pose.facing));
+                p.body.SetPositionAndRotation(Feet(pose.position),Quaternion.LookRotation(pose.facing));
                 p.ShowGait(pose.walking);
             }
         }
@@ -147,6 +147,8 @@ namespace HR.Game
             return p-RoadMath.Right(d)*(RoadMath.LaneOffset(l.edge,0)+l.edge.width*.5f+inset)
                 +Vector3.up*(l.edge.Major ? .165f : 0);
         }
+
+        static Vector3 Feet(Vector3 at) => Relief.Lift(at)+Vector3.up*Relief.Bump(at);
 
         // Test the whole swept space, including low barriers, before committing to a step.
         static bool Blocked(Vector3 from,Vector3 to,int mask)
@@ -257,7 +259,7 @@ namespace HR.Game
             p.crossAt = CanCross(l.edge) && !Hub.Signalled(l.Exit,l.edge.index) && rng.Next(3)==0
                 ? Mathf.Lerp(l.s,l.Stop-2.7f,.45f) : l.Stop-2.7f;
             p.facing = facing.normalized;
-            p.body.SetPositionAndRotation(Relief.Lift(pos),Quaternion.LookRotation(p.facing));
+            p.body.SetPositionAndRotation(Feet(pos),Quaternion.LookRotation(p.facing));
             p.body.gameObject.SetActive(true);
             p.started = false;
             p.Animate(!stands);
@@ -410,7 +412,7 @@ namespace HR.Game
                 p.body.forward = p.facing = Vector3.RotateTowards(p.facing,dir.normalized,dt*5,0);
             p.Animate(true);
             p.pos = next;
-            p.body.position = Relief.Lift(next);
+            p.body.position = Feet(next);
             if (!p.crossing || (p.target-next).sqrMagnitude>.0001f) return;
             p.crossing = false;
             crossing.Remove(p);

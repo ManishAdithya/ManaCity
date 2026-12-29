@@ -5,7 +5,7 @@ namespace HR.Game
 {
     public struct Handling
     {
-        public float speed, steer, lean, dive, yaw;
+        public float speed, steer, lean, dive, yaw, kick;
         public Controls controls;
         public void Step(float gas, float turn, float front, float rear, bool auto, float wet, float dt, bool back=false,float grade=0)
         {
@@ -172,6 +172,7 @@ namespace HR.Game
             joint = texture = 0;
             state = new Handling { yaw = q.eulerAngles.y };
             Hub.PlayerSpeed = impact = throttle = 0;
+            frontHeight = backHeight = frontKick = backKick = 0;
             resets++;
         }
 
@@ -244,7 +245,10 @@ namespace HR.Game
             RememberLane();
         }
 
-        float texture, joint;
+        float texture, joint, frontHeight, backHeight, frontKick, backKick;
+        public static float WheelKick(float speed,float height,float previous)
+            => Mathf.Clamp01(Mathf.Abs(speed)/12)*Mathf.Clamp01((height-previous)/.025f);
+
         internal void Suspension(float dt)
         {
             float v = Mathf.Abs(state.speed);
@@ -253,8 +257,15 @@ namespace HR.Game
             joint = Mathf.Max(0,joint-dt);
             float rough = Mathf.Min(1,v/7)*.0035f;
             float Dip(float t) => -.021f*Mathf.Sin(Mathf.Clamp01(t/.13f)*Mathf.PI);
-            state.controls.dive += rough*Mathf.Sin(texture*4.7f)+Dip(joint-.11f);
-            state.controls.squat += rough*Mathf.Sin((texture-1.4f)*4.7f)+Dip(joint);
+            var axle = transform.forward*(model.half.z*.64f);
+            float front = Relief.Bump(transform.position+axle), back = Relief.Bump(transform.position-axle);
+            frontKick = Mathf.Max(WheelKick(v,front,frontHeight),frontKick*Mathf.Exp(-dt*16));
+            backKick = Mathf.Max(WheelKick(v,back,backHeight),backKick*Mathf.Exp(-dt*16));
+            frontHeight = front;
+            backHeight = back;
+            state.kick = Mathf.Max(frontKick,backKick);
+            state.controls.dive += rough*Mathf.Sin(texture*4.7f)+Dip(joint-.11f)+.032f*frontKick;
+            state.controls.squat += rough*Mathf.Sin((texture-1.4f)*4.7f)+Dip(joint)+.024f*backKick;
         }
 
         public void Animate(float dt)

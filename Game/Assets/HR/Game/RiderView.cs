@@ -53,7 +53,7 @@ namespace HR.Game
             float dt = Time.deltaTime;
             phase += dt*(33+s.speed*4);
             float shake = Mathf.Sin(phase)*.0014f + (Mathf.PerlinNoise(phase*.13f,0)-.5f)*s.speed*.001f;
-            shake = (shake+bike.impact*Mathf.Sin(phase)*.045f)*Shake;
+            shake = (shake+bike.impact*Mathf.Sin(phase)*.045f+s.kick*.018f)*Shake;
             look = Mathf.MoveTowards(look,!bike.controlled && Ride.Main && Ride.Main.screen==ScreenMode.Playing && Keys.Held(Act.LookBack) ? 180 : 0,dt*680);
             Vector3 eye = m.eye ? m.eye.position : m.root.TransformPoint(0,bike.auto ? 1.43f : 1.54f,-.15f);
             bool menu = Ride.Main && Ride.Main.screen==ScreenMode.Start;

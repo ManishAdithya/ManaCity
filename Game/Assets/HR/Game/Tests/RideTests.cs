@@ -6,6 +6,28 @@ namespace HR.Game.Tests
 {
     public class RideTests
     {
+        [TestCase(true,30f)]
+        [TestCase(false,70f)]
+        public void BothAxlesClearTheBreakerBeforeAccelerating(bool forward,float middle)
+        {
+            var lane = new Lane { forward=forward,edge=new RoadEdge { hump=30,length=100 } };
+            Assert.Greater(lane.BreakerSpeed(middle-18,1),7);
+            Assert.That(lane.BreakerSpeed(middle-1,1)*3.6f,Is.InRange(12f,15f));
+            Assert.AreEqual(lane.BreakerSpeed(middle-1,1),lane.BreakerSpeed(middle+1,1));
+            Assert.IsTrue(float.IsPositiveInfinity(lane.BreakerSpeed(middle+2,1)));
+            lane.edge.hump = -1;
+            Assert.IsTrue(float.IsPositiveInfinity(lane.BreakerSpeed(middle,1)));
+        }
+
+        [Test]
+        public void BreakerKickFollowsWheelRiseAndSpeed()
+        {
+            Assert.Zero(Rider.WheelKick(0,.04f,0));
+            Assert.Zero(Rider.WheelKick(9,.01f,.04f));
+            Assert.Less(Rider.WheelKick(4,.04f,0),Rider.WheelKick(9,.04f,0));
+            Assert.AreEqual(1,Rider.WheelKick(25,.075f,0));
+        }
+
         [Test]
         public void PhotoCameraStaysAboveGroundWithinReachAndOutsideFlatWalls()
         {
