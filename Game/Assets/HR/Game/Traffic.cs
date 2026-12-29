@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using HR.Core;
 using UnityEngine;
 
@@ -61,7 +61,7 @@ namespace HR.Game
                 active = a.active;
                 position = a.p;
                 direction = a.d;
-                speed = a.speed;
+                speed = a.reversing ? -a.speed : a.speed;
                 yaw = a.yaw;
                 lean = a.lean;
                 steering = a.steering;
@@ -113,6 +113,8 @@ namespace HR.Game
             public Rigidbody body;
             public Agent link, blocker;
             public int id, visit, arrival;
+            public float shunt, escapeSide, gear;
+            public float steerHold, steerSide;
             public float priority, adjust, arrivalOffset, queued, backed;
             public bool committed;
             public Lane after;
@@ -120,10 +122,13 @@ namespace HR.Game
             public bool cycle, reporting;
             public Stop reason;
             public float standing, delay;
+            public Vector3 previous, facing;
+            public float priorSpeed, lateralRun, lastMove, unexplained;
+            public int lastSide;
             public float pickup, dwell, reaction, stalled, animationTime;
-            public float headway, phase, passing, steering, lean, yaw, travel;
+            public float headway, passing, steering, lean, yaw, travel;
             public bool braking;
-            public bool held;
+            public bool held, reversing;
             public Vehicle model;
             public int type;
             public bool active, turning, close;
@@ -169,12 +174,11 @@ namespace HR.Game
                 obj.SetActive(false);
                 var a = fleet[i] = new Agent { id=i, type=type, model=new Vehicle(obj.transform,type,false),
                     pace=(type==0 || type>=6 ? .41f : .54f)+(float)random.NextDouble()*.25f,
-                    headway=(type==1 || type==2 ? .6f : .8f)+(float)random.NextDouble()*.4f,
-                    phase=(float)random.NextDouble()*6.28f };
+                    headway=(type==1 || type==2 ? .6f : .8f)+(float)random.NextDouble()*.4f };
                 var key = (a.Half.x*2,a.Half.z*2,type>=6);
                 if (!routes.TryGetValue(key,out a.routes))
                     routes[key] = a.routes = Routes(w,key.Item1,key.Item2,key.Item3);
-                a.sway = ((float)random.NextDouble()*2-1)*(a.Small ? .54f : .15f);
+                a.sway = ((float)random.NextDouble()*2-1)*(a.Small ? .18f : .08f);
                 a.body = obj.AddComponent<Rigidbody>();
                 a.body.isKinematic = true;
                 a.body.interpolation = RigidbodyInterpolation.Interpolate;
@@ -333,9 +337,11 @@ namespace HR.Game
                 a.reaction = a.stalled = a.animationTime = 0;
                 a.passing = a.steering = a.lean = a.yaw = a.travel = 0;
                 a.model.root.localRotation = Quaternion.identity;
-                a.held = false;
+                a.held = a.reversing = false;
                 a.blocker = null;
-                a.delay = a.standing = a.priority = a.adjust = 0;
+                a.facing = default;
+                a.shunt = a.delay = a.standing = a.priority = a.adjust = 0;
+                a.steerHold = a.steerSide = 0;
                 a.committed = false;
                 a.arrival = 0;
                 a.queued = 0;
@@ -558,6 +564,59 @@ namespace HR.Game
         public static bool OutOfView(Vector3 relative,Vector3 forward)
             => relative.sqrMagnitude>220*220 || Vector3.Dot(relative,forward)<-102;
 
+        struct Manner
+        {
+            public float slide, seconds;
+            public int flips, stops, drops;
+            public override string ToString() => $"{slide:F2}/{flips}/{stops}/{drops}";
+            public bool Pass => slide<=.1f+seconds*.001f && flips<=1+seconds/120 && stops==0 && drops<=1+seconds/30;
+        }
+        readonly Manner[] manner = new Manner[4];
+
+        void Measure(Agent a,float dt)
+        {
+            if ((a.p-rider).sqrMagnitude>6400)
+            {
+                a.facing = default;
+                return;
+            }
+            ref var m = ref manner[a.Small ? 0 : a.type==0 ? 1 : a.type>=6 ? 3 : 2];
+            m.seconds += dt;
+            if (a.facing!=default)
+            {
+                float side = Vector3.Dot(a.p-a.previous,RoadMath.Right(a.facing));
+                if (a.speed<.3f) m.slide += Mathf.Abs(side);
+                if (a.priorSpeed-a.speed>7*dt+.00001f) m.drops++;
+                a.lastMove += dt;
+                if (a.lastMove>4) { a.lastSide = 0; a.lateralRun = 0; a.lastMove = 0; }
+                if (side*a.lateralRun<0) a.lateralRun = 0;
+                a.lateralRun += side;
+                if (Mathf.Abs(a.lateralRun)>.05f)
+                {
+                    if (a.lastSide*a.lateralRun<0) m.flips++;
+                    a.lastSide = a.lateralRun>0 ? 1 : -1;
+                    a.lastMove = a.lateralRun = 0;
+                }
+                bool free = a.standing>0 && a.reason!=Stop.Red && a.reason!=Stop.Pedestrian &&
+                    a.reason!=Stop.Yield && a.reason!=Stop.Exit && a.reason!=Stop.Rider &&
+                    !(a.reason==Stop.Pickup && (a.type==6 || RoadMath.LaneOffset(a.path.edge,a.path.lane)+a.offset+a.path.edge.width*.5f-a.Half.x<.6f));
+                for (int i=0; free && i<count; i++)
+                {
+                    var b = neighbours[i];
+                    var delta = b.p-a.p;
+                    float front = Vector3.Dot(delta,a.d);
+                    if (b!=a && front>0 && front<a.Half.z+b.Half.z+8 &&
+                        Mathf.Abs(Vector3.Dot(delta,RoadMath.Right(a.d)))<a.Half.x+b.Half.x+.23f) free = false;
+                }
+                a.unexplained = free ? a.unexplained+dt : 0;
+                if (a.unexplained>2 && a.unexplained-dt<=2) m.stops++;
+            }
+            else { a.lastSide = 0; a.lastMove = a.lateralRun = a.unexplained = 0; }
+            a.previous = a.p;
+            a.facing = a.d;
+            a.priorSpeed = a.speed;
+        }
+
         void Observe(float dt)
         {
             foreach (var a in fleet)
@@ -569,6 +628,7 @@ namespace HR.Game
                     var b = neighbours[i];
                     if (b.id>a.id && Touch(a.p-b.p,a.d,a.Half,b.d,b.Half,0)) overlaps++;
                 }
+                Measure(a,dt);
                 if (a.reporting)
                 {
                     a.reporting = false;
@@ -591,6 +651,9 @@ namespace HR.Game
             }
             if (ticks<Mathf.RoundToInt(duration/dt)) return;
             string lines = crossings==0 ? "no coverage" : violations==0 ? "PASS" : "FAIL";
+            bool good = true;
+            foreach (var m in manner) good &= m.Pass;
+            Debug.Log($"HR CHECK manner {(good ? "PASS" : "FAIL")} slideM/flips/stops/drops bikes {manner[0]} autos {manner[1]} cars {manner[2]} long {manner[3]}");
             Debug.Log($"HR CHECK stop lines {lines} crossings {crossings} on red {violations}");
             Debug.Log($"HR CHECK manoeuvres filters {filters} laneChanges {passes} busDwells {busStops} autoDwells {autoStops} pedestrianYields {yields}");
             Debug.Log($"HR CHECK walkers crossed {Walkers.Main.crossed} groups {Walkers.Main.groups} waitingAtStops {Walkers.Main.waitingAtStops}");
@@ -877,98 +940,70 @@ namespace HR.Game
             if (a.turning) Curve(a);
         }
 
-        // Shift towards the free side of the lane. A turn is refitted from the
-        // displaced pose, otherwise the next frame would pull it back into the jam.
+        public static float SteeringLimit(bool small,float roll) => Mathf.Abs(roll)*(small ? .42f : .24f);
+
+        public static float Steer(float offset,float target,float sweep,float heldSide)
+        {
+            if ((target-offset)*heldSide<0) return offset;
+            return Mathf.MoveTowards(offset,target,sweep);
+        }
+
+        // Keep a single steering choice through a shunt, even if the nearest
+        // obstacle changes. Only direct rider contact permits a radial escape.
         bool EaseAside(Agent a,Agent other,ref Vector3 p,ref Vector3 d,ref float offset,float dt)
         {
             Vector3 side = RoadMath.Right(a.d);
             var away = a.p-(other==null ? rider : other.p);
-            float sign = Vector3.Dot(away,side)>0 ? 1 : -1;
+            bool contact = other==null && Touch(away,a.d,a.Half,heading,riderHalf,.08f);
             var l = a.path;
             float lane = RoadMath.LaneOffset(l.edge,l.lane);
-            float limit = l.edge.width*.5f-a.Half.x-.08f;
-            float shift = sign*dt*.65f;
-            // In a stand that small shifts cannot open, whoever goes second reverses out of the turn.
-            float back = a.turning && (a.wait>20 || a.wait>10 && a.priority<=0) ? 5 : 1.2f;
-            var aim = a.p+side*shift;
-            if (a.turning)
+            float limit = Mathf.Max(0,l.edge.width*.5f-a.Half.x-.08f);
+            if (a.shunt<=0)
             {
-                // Clear a trapped rear corner or back off a nose-to-nose stand.
-                float longitudinal = Vector3.Dot(away,a.d);
-                if (longitudinal>0 && Vector3.Dot(a.end-a.p,a.d)>.2f)
-                    aim += a.d*dt*.7f;
-                else if (longitudinal<0 && a.backed<back)
-                    aim -= a.d*dt*.45f;
-                if (other==null)
-                {
-                    // Keep the rider outside the swept footprint, including when
-                    // swinging the tail of a long vehicle out of the turn.
-                    var escape = away.normalized;
-                    // Once clear of contact, work around a parked rider's side
-                    // instead of reversing and trying the same blocked arc.
-                    if (longitudinal<0 && !Touch(away,a.d,a.Half,heading,riderHalf,.08f))
-                        escape = (escape+side*sign*1.5f).normalized;
-                    aim = a.p+escape*(dt*.8f);
-                    shift = Vector3.Dot(aim-a.p,side);
-                }
-                else if (Mathf.Abs(a.offset+shift)>2.3f) aim = a.p;
+                a.escapeSide = a.steerHold>0 ? a.steerSide : Vector3.Dot(away,side)>0 ? 1 : -1;
+                a.gear = Vector3.Dot(away,a.d)>0 || a.backed>=1.2f ? 1 : -1;
+                a.shunt = 3;
             }
-            else if (Mathf.Abs(lane+a.offset+shift)>limit) aim = a.p;
-            // If the rider has entered the safety margin while we were stopped,
-            // keep heading fixed and increase separation until clear.
-            bool retreat = other==null && Touch(away,a.d,a.Half,heading,riderHalf,.08f);
-            float retreatStep = 0;
-            if (retreat && !a.turning)
+            float roll = a.gear*dt*Mathf.Min(.65f,a.speed+dt*2);
+            float shift = a.escapeSide*SteeringLimit(a.Small,roll);
+            bool extend = false;
+            if (contact)
             {
                 var radial = Vector3.ProjectOnPlane(away,Vector3.up).normalized*(dt*.65f);
                 shift = Vector3.Dot(radial,side);
-                retreatStep = Vector3.Dot(radial,a.d);
-                // At a kerb a radial retreat may leave the road. Roll back along
-                // the street instead, without forcing the scooter through the kerb.
+                roll = Vector3.Dot(radial,a.d);
+            }
+            if (!a.turning)
+            {
                 if (Mathf.Abs(lane+a.offset+shift)>limit)
                 {
                     shift = 0;
-                    retreatStep = Mathf.Sign(retreatStep)*dt*.55f;
+                    if (contact) roll = Mathf.Sign(roll)*dt*.55f;
                 }
-                if (l.s+retreatStep<l.Start || l.s+retreatStep>=l.Stop) return false;
-                aim = a.p+side*shift+a.d*retreatStep;
+                if (l.s+roll<l.Start || l.s+roll>=l.Stop) return false;
             }
-            if (aim==a.p || !Clear(a,aim,a.d,.08f,retreat))
+            else if (!contact)
             {
-                retreatStep = 0;
-                if (a.wait<2) return false;
-                // One bumper may be free even though the other corner is pinned.
-                // Use the same clearance as ordinary driving, including in reverse.
-                float along = Vector3.Dot(away,a.d)>0 ? 1 : -1;
-                bool found = false;
-                for (int i=0; i<4; i++)
+                if (roll>0 && Vector3.Dot(a.end-a.p,a.d)<.1f)
                 {
-                    float forward = (i==0 ? along : i==1 ? -along : 0)*dt*.55f;
-                    shift = (i==2 ? sign : i==3 ? -sign : 0)*dt*.65f;
-                    if (forward<0 && a.backed>=back) continue;
-                    if (!a.turning && (forward>0 || a.path.s+forward<a.path.Start ||
-                        Mathf.Abs(lane+a.offset+shift)>limit)) continue;
-                    if (a.turning && (Mathf.Abs(a.offset+shift)>2.3f ||
-                        forward>0 && Vector3.Dot(a.end-a.p,a.d)<.1f)) continue;
-                    aim = a.p+a.d*forward+side*shift;
-                    if (!Clear(a,aim,a.d,.08f)) continue;
-                    if (!a.turning) { a.path.s += forward; a.backed -= forward; }
-                    found = true;
-                    break;
+                    // Carry the turn endpoint down the exit lane when the rear
+                    // corner cannot clear a parked rider at the original trim.
+                    a.next.Pose(out _,out var exit);
+                    if (Vector3.Dot(exit,a.d)<.8f || a.next.s+1>=a.next.Stop) return false;
+                    extend = true;
                 }
-                if (!found) return false;
+                if (Mathf.Abs(a.offset+shift)>2.3f) shift = 0;
             }
-            if (a.turning) a.backed += Mathf.Max(0,Vector3.Dot(a.p-aim,a.d));
-            else if (retreatStep!=0)
-            {
-                a.path.s += retreatStep;
-                a.backed += Mathf.Max(0,-retreatStep);
-            }
+            var aim = a.p+a.d*roll+side*shift;
+            if (!Clear(a,aim,a.d,.08f,contact)) return false;
+            if (extend) a.next.s += 1;
+            if (!a.turning) a.path.s += roll;
+            a.backed = Mathf.Max(0,a.backed-roll);
             p = aim;
             d = a.d;
             offset = a.offset+shift;
             a.filter = offset;
-            a.adjust = 2;
+            a.adjust = 4;
             return true;
         }
 
@@ -1004,11 +1039,15 @@ namespace HR.Game
         {
             a.priority -= dt;
             a.adjust -= dt;
+            a.shunt -= dt;
+            a.steerHold -= dt;
+            bool backing = a.reversing && a.shunt>0;
+            a.reversing = false;
             bool yielding = a.reason==Stop.Pedestrian;
             a.reason = Stop.None;
             a.blocker = null;
             Agent priority = null;
-            float gap = 80, lead = 0;
+            float gap = 80, lead = 0, targetSpeed = a.path.edge.speed/3.6f*a.pace;
             Vector3 right = RoadMath.Right(a.d);
             float remain = a.path.Stop-a.path.s;
             bool approach = !a.turning && remain<36;
@@ -1032,14 +1071,24 @@ namespace HR.Game
                 var diff = b.p-a.p;
                 float ahead = Vector3.Dot(diff,a.d);
                 if (entry && !red && GiveWay(a,b)) priority = b;
-                if (ahead<=0 || Mathf.Abs(Vector3.Dot(diff,right))>a.Half.x+b.Half.x+.23f) continue;
-                // Crossing traffic does not lead this lane. Footprint checks still guard every move.
+                if (ahead<=0) continue;
+                float lateral = Mathf.Abs(Vector3.Dot(diff,right));
+                // Look ahead for corners protruding into the lane. Slow for a
+                // possible conflict, leaving the final stop to the oriented test.
                 float alignment = Vector3.Dot(b.d,a.d);
+                if (a.speed>2 && ahead<16 && alignment<.95f &&
+                    lateral<a.Half.x+b.Half.x+.35f+b.Half.z*Mathf.Abs(Vector3.Dot(b.d,right)) &&
+                    Touch(diff-a.d*Mathf.Min(a.speed*.75f,ahead),a.d,a.Half,b.d,b.Half,.2f))
+                {
+                    targetSpeed = Mathf.Min(targetSpeed,2);
+                }
+                if (lateral>a.Half.x+b.Half.x+.23f) continue;
+                // Crossing traffic does not lead this lane. Footprint checks still guard every move.
                 if (alignment<.45f && (a.turning || impatient || alignment<-.8f)) continue;
                 float free = ahead-a.Half.z-b.Half.z;
-                // A bike already alongside a bus is not following its rear.
+                // A vehicle already alongside another is not following its rear.
                 // Check the full oriented body on every step as usual.
-                if (a.Small && free<0 && alignment>.97f &&
+                if (free<0 && alignment>.97f &&
                     Mathf.Abs(Vector3.Dot(diff,right))>a.Half.x+b.Half.x+.09f) continue;
                 if (free<gap) { a.reason = Stop.Leader; a.blocker = b; gap = free; lead = Mathf.Max(0,b.speed*alignment); }
             }
@@ -1073,9 +1122,13 @@ namespace HR.Game
                 a.change = 3;
             }
             a.passing -= dt;
-            if (a.pickup<0 && !a.committed && !a.turning && remain>(impatient ? 2 : red && a.Small ? 4 : 12)
-                && gap<18 && lead<old+2 && a.change<=0 && a.path.edge.lanes>1 && a.type!=6)
+            if (a.pickup<0 && !a.committed && !a.turning && remain>15
+                && gap<18 && lead<old+2 && a.change<=0 && a.path.edge.lanes>1 && a.type<6 && a.adjust<=0)
                 Pass(a,right);
+            // Skip a hail if parked traffic prevented the auto from pulling in.
+            if (a.type==0 && a.pickup>=0 && a.pickup-a.path.s<6 &&
+                RoadMath.LaneOffset(a.path.edge,a.path.lane)+a.offset+a.path.edge.width*.5f-a.Half.x>.55f)
+                a.pickup = -1;
             if (a.pickup>=0 && a.pickup-a.path.s<24)
             {
                 float toKerb = a.pickup-a.path.s;
@@ -1110,7 +1163,7 @@ namespace HR.Game
                 gap = pedestrian;
                 lead = 0;
             }
-            float target = a.path.edge.speed/3.6f*a.pace;
+            float target = targetSpeed;
             if (a.turning || remain<8) target = Mathf.Min(target,a.next.edge==a.path.edge ? 2 : 8);
             if (a.committed && Hub.PlayerSpeed<=.5f && rel.sqrMagnitude<64) target = Mathf.Min(target,2);
             if (a.reaction>0) { a.reason = Stop.Reaction; a.blocker = null; }
@@ -1118,7 +1171,7 @@ namespace HR.Game
             a.speed = a.reaction>0 ? 0 : Follow(old,target,gap,lead,dt,a.headway);
             a.stalled = old<.1f ? a.stalled+dt : 0;
             bool blockedByRider = a.reason==Stop.Rider && nose>9 && Hub.PlayerSpeed<.5f;
-            a.wait = old<.5f && (!red || blockedByRider) ? a.wait+dt : 0;
+            a.wait = (old<.5f || a.shunt>0 && a.adjust>0) && (!red || blockedByRider) ? a.wait+dt : 0;
             if (a.wait>25 && OutOfView(-rel,heading) && (!Hub.Camera || Vector3.Dot(rel,Hub.Camera.transform.forward)>0))
             {
                 recycled++;
@@ -1149,14 +1202,6 @@ namespace HR.Game
                 if (a.pickup>=0 && a.pickup-l.s<18)
                     a.filter = Mathf.Min(0,-l.edge.width*.5f-RoadMath.LaneOffset(l.edge,0)+a.Half.x+.18f);
                 float targetOffset = a.filter;
-                if (a.adjust<=0 && a.pickup<0 && a.passing<=0)
-                {
-                    targetOffset += Mathf.Sin(l.s*.12f+a.phase)*(a.Small ? .18f : .08f);
-                    float lateral = Vector3.Dot(rel,right);
-                    if (front<1 && front>-16 && side<a.Half.x+riderHalf.x+1.25f &&
-                        Hub.PlayerSpeed>old+1 && Vector3.Dot(heading,a.d)>.8f)
-                        targetOffset -= Mathf.Sign(lateral)*.45f;
-                }
                 // Keep an emergency detour on a narrow street until the rear
                 // clears the rider. Snapping back to the left half wedges it again.
                 if (a.adjust<=0 || l.edge.oneway) targetOffset = RoadOffset(l,a.Half.x,targetOffset);
@@ -1167,14 +1212,20 @@ namespace HR.Game
                     targetOffset = Mathf.Clamp(lane+targetOffset,-limit,limit)-lane;
                 }
                 // A stationary driver cannot translate sideways to change lanes.
-                float sweep = Mathf.Min(dt*1.45f,step*(a.Small ? .42f : .24f));
-                offset = Mathf.MoveTowards(offset,targetOffset,sweep);
+                float sweep = Mathf.Min(dt*1.45f,SteeringLimit(a.Small,step));
+                if (a.speed>=.3f) offset = Steer(offset,targetOffset,sweep,a.steerHold>0 ? a.steerSide : 0);
                 p += RoadMath.Right(d)*offset;
             }
             if (d.sqrMagnitude<.5f) d = a.d;
             // Bound the lateral jump at a sharp OSM polyline kink.
             p = Vector3.MoveTowards(a.p,p,step+Mathf.Min(step*.3f,dt*2));
-            d = Vector3.RotateTowards(a.d,d,dt*2.4f,0);
+            d = Vector3.RotateTowards(a.d,d,Mathf.Min(dt*2.4f,step*1.6f),0);
+            if (!a.turning)
+            {
+                float drift = Vector3.Dot(p-a.p,right);
+                float bound = a.speed<.3f ? 0 : SteeringLimit(a.Small,Vector3.Dot(p-a.p,a.d));
+                p += right*(Mathf.Clamp(drift,-bound,bound)-drift);
+            }
             bool nudge = false, refit = false;
             if (!Clear(a,p,d,.08f))
             {
@@ -1196,17 +1247,22 @@ namespace HR.Game
                 {
                     a.speed = 0;
                     step = 0;
-                    if ((a.wait<1.5f && a.adjust<=0) || red && !blockedByRider) return;
+                    if ((a.wait<2.5f && a.adjust<=0) || red && !blockedByRider) return;
                     nudge = true;
                 }
             }
-            else if ((!red || blockedByRider) && (a.wait>1.5f || a.adjust>0) && a.speed<.1f &&
+            else if ((!red || blockedByRider) && (a.wait>2.5f || a.adjust>0) && (a.speed<.1f || a.shunt>0 && a.adjust>0 && a.speed<.8f) &&
                 (a.reason==Stop.Rider || a.reason==Stop.Exit && a.blocker==null || a.reason==Stop.Leader && (a.priority>0 ||
                 a.blocker.standing>2 && Vector3.Dot(a.d,a.blocker.d)<.8f))) nudge = true;
+            if (backing && !red && a.reason!=Stop.Pedestrian) nudge = true;
             if (nudge)
             {
-                if (!EaseAside(a,a.blocker,ref p,ref d,ref offset,dt)) return;
-                step = a.speed = 0;
+                a.speed = old;
+                if (!EaseAside(a,a.blocker,ref p,ref d,ref offset,dt)) { a.speed = 0; return; }
+                step = 0;
+                float advance = Vector3.Dot(p-a.p,a.d);
+                a.reversing = advance<0;
+                a.speed = Mathf.Abs(advance)/dt;
             }
             if (!a.turning)
             {
@@ -1259,9 +1315,16 @@ namespace HR.Game
                 a.offset = offset;
             }
             var movement = p-a.p;
+            if ((!a.turning || nudge) && Mathf.Abs(Vector3.Dot(movement,right))>.001f)
+            {
+                a.steerSide = Mathf.Sign(Vector3.Dot(movement,right));
+                a.steerHold = 4;
+            }
             float distance = movement.magnitude;
             a.travel += Vector3.Dot(movement,a.d)<0 ? -distance : distance;
-            float yaw = !a.turning && step>.001f ? Mathf.Clamp(Vector3.Dot(movement,right)/step,-.38f,.38f)*Mathf.Rad2Deg : 0;
+            float roll = Vector3.Dot(movement,a.d);
+            float yaw = (!a.turning || nudge) && Mathf.Abs(roll)>.001f ?
+                Mathf.Atan(Mathf.Clamp(Vector3.Dot(movement,right)/roll,-.42f,.42f))*Mathf.Rad2Deg : 0;
             float previousYaw = a.yaw;
             a.yaw = Mathf.MoveTowards(previousYaw,yaw,dt*55);
             float rate = (Vector3.Dot(d,right)+(a.yaw-previousYaw)*Mathf.Deg2Rad)/dt;
@@ -1289,8 +1352,9 @@ namespace HR.Game
         {
             float origin = -RoadMath.LaneOffset(l.edge,l.lane);
             float margin = half+.09f;
-            return Mathf.Clamp(desired,origin-l.edge.width*.5f+margin,
-                origin+(l.edge.oneway ? l.edge.width*.5f : 0)-margin);
+            float min = origin-l.edge.width*.5f+margin;
+            float max = origin+(l.edge.oneway ? l.edge.width*.5f : 0)-margin;
+            return min>max ? (min+max)*.5f : Mathf.Clamp(desired,min,max);
         }
 
         // Check both seams before committing. A bike can stay between lanes
@@ -1300,6 +1364,7 @@ namespace HR.Game
             var l = a.path;
             if (l.lane+sign<0 || l.lane+sign>=l.edge.lanes) return false;
             float seam = (RoadMath.LaneOffset(l.edge,l.lane+sign)-RoadMath.LaneOffset(l.edge,l.lane))*.5f;
+            if (a.steerHold>0 && (seam-a.offset)*a.steerSide<0) return false;
             var target = a.p+right*(seam-a.offset);
             if (!Clear(a,target,a.d,.14f)) return false;
             for (int i=0; i<count; i++)
@@ -1313,7 +1378,8 @@ namespace HR.Game
                 if (along>=0 ? free<5 : !MergeSpace(free,a.speed,b.speed)) return false;
             }
             a.filter = seam;
-            a.change = a.passing = 3.5f;
+            a.change = 12;
+            a.passing = 7;
             filters++;
             return true;
         }
@@ -1330,6 +1396,7 @@ namespace HR.Game
                 shift = RoadMath.LaneOffset(l.edge,lane)-RoadMath.LaneOffset(l.edge,l.lane);
             }
             a.change = 3;
+            if (a.steerHold>0 && (shift-a.offset)*a.steerSide<0) return;
             if (Mathf.Abs(a.offset-a.sway)>.15f && a.stalled<4) return;
             var target = a.p+right*(shift-a.offset);
             if (!Clear(a,target,a.d,a.stalled>4 ? .2f : 1)) return;
@@ -1344,6 +1411,7 @@ namespace HR.Game
                 if (behind>0 && !MergeSpace(behind-a.Half.z-b.Half.z,a.speed,b.speed)) return;
             }
             l.lane = lane;
+            a.change = 9;
             passes++;
             a.path = l;
             a.offset -= shift;
@@ -1356,9 +1424,9 @@ namespace HR.Game
             if (!a.turning) { a.offset = 0; a.adjust = 0; }
             a.committed = a.turning = true;
             a.u = 0;
-            a.next.s = a.next.Start;
+            a.next.s = Mathf.Max(a.next.s,a.next.Start);
             if (a.next.edge==a.path.edge)
-                a.next.s = Mathf.Min(a.next.Stop,a.next.s+a.Half.z);
+                a.next.s = Mathf.Min(a.next.Stop,a.next.Start+a.Half.z);
             a.next.Pose(out a.end,out var dir);
             // Untrimmed continuations can be shorter than the lateral lane offset.
             // Carry the offset across instead of steering broadside into a neighbour.
