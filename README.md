@@ -32,7 +32,7 @@ The riding keys can be changed in Settings > Controls.
 - **Free to ride.** No clock, points or penalties. "Rush hour" is only a level of traffic now.
 - **The ground has its shape.** Slopes and dips from open height data. Flyovers to ride over and under, underpasses below the railway, railway and road bridges. The unfinished Kompally flyover is closed.
 - **Morning, evening, sunset, night and monsoon**, with street lamps, lit shops, rain, wet roads and mirrored lights.
-- **More real houses.** Colours, storeys and front type of 1,203 buildings read from open street photos in all eight areas; more varied fronts, gates, balconies and walls everywhere else.
+- **More real houses.** Colours, storeys and front type of 1,216 buildings read from open street photos in all eight areas; more varied fronts, gates, balconies and walls everywhere else.
 - **Streets with character.** Cement lanes, dusty roads without kerbs, water tanks, one-piece trees, buffaloes and zebu cows, people in sarees, salwar kameez and lungis.
 - **Photo mode**, and routes that keep to legal turns and avoid needless U-turns.
 
@@ -92,7 +92,7 @@ The 45-second film is made with `-autoplay -rush -destination "204,529" -record 
 ## What is real and what is estimated
 Road layout, mapped footprints and the position of named public places come from OpenStreetMap, and further footprints from Microsoft. These parts are **not** surveyed:
 - Heights of most buildings. Around Suchitra they are measured from open data, elsewhere estimated.
-- Facades, walls and paint, except for the hand-built places and 1,203 buildings whose colours, storeys and kind of front were read by eye from open street photos. Those are listed with their photos in `Game/Assets/StreamingAssets/World/fronts.txt`. Open street photos (49,492 looked up) pass within 20 m of about 11% of the road length, and within 25 m of about 6% of the 120,800 buildings; the others are invented in a local style, not copies.
+- Facades, walls and paint, except for the hand-built places and 1,216 buildings whose colours, storeys and kind of front were read by eye from open street photos. Those are listed with their photos in `Game/Assets/StreamingAssets/World/fronts.txt`. Open street photos (49,492 looked up) pass within 20 m of about 11% of the road length, and within 25 m of about 6% of the 120,800 buildings; the others are invented in a local style, not copies.
 - The height of the ground. It comes from a 30 m surface model, smoothed; the depth of underpasses and the height of flyovers are typical values, not measured.
 - Which building carries a named board: it is the mapped building nearest to the place.
 - The places built by hand are approximations made by eye from street photos: colours, boards and proportions, not measured copies. Positions are good to about 8 m. Depths, back sides and many heights are estimated.
@@ -109,7 +109,7 @@ Road layout, mapped footprints and the position of named public places come from
 - The clock runs with the ride, but the light stays that of the time of day you chose.
 - Arrival times are estimates from the speed of each road, not from the traffic of the moment.
 - Only the keyboard rides; the mouse works in the menus and on the map. There is no controller support.
-- Pedestrians cannot be hit, and the figure in outside views does not move with the bars.
+- Pedestrians cannot be hit. In outside views your rider leans, brakes and puts a foot down, but the hands do not turn with the bars.
 - Four of the 29 mapped petrol bunks have no room for a canopy and are left out.
 - The railway crossings have no gates and no trains run.
 

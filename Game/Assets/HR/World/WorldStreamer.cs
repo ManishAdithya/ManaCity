@@ -29,7 +29,7 @@ namespace HR.World
         struct Part { public bool paint, bark; public Mesh mesh; public Material mat; public int sub; public Matrix4x4 local; }
 
         CityIndex index; Library lib; readonly Dictionary<long, Tile> live = new Dictionary<long, Tile>(); readonly HashSet<long> pending = new HashSet<long>(), known = new HashSet<long>(); static long Id(int x, int z) => ((long)x << 32) ^ (uint)z; readonly ConcurrentQueue<(int x, int z, TileData d, Exception e)> done = new ConcurrentQueue<(int, int, TileData, Exception)>();
-        readonly List<Part>[] parts = new List<Part>[(int)Prop.Count], far1 = new List<Part>[(int)Prop.Count], far2 = new List<Part>[(int)Prop.Count]; static readonly float[] Reach = { 380, 380, 380, 380, 260, 380, 380, 380, 330, 85, 45, 230, 260, 120, 120, 150, 90, 70, 70, 80, 70, 60, 80, 70, 60, 50, 90, 80, 80, 120, 120, 120, 150, 170, 170, 170, 170, 170, 170, 170, 190, 130, 130, 75, 260, 75, 130, 220, 330, 300, 380, 380, 380, 130, 230, 170, 200, 300, 300, 300, 300, 300 };
+        readonly List<Part>[] parts = new List<Part>[(int)Prop.Count], far1 = new List<Part>[(int)Prop.Count], far2 = new List<Part>[(int)Prop.Count]; static readonly float[] Reach = { 380, 380, 380, 380, 260, 380, 380, 380, 330, 85, 45, 230, 260, 120, 120, 150, 90, 70, 70, 80, 70, 60, 80, 70, 60, 50, 90, 80, 80, 120, 120, 120, 150, 170, 170, 170, 170, 170, 170, 170, 190, 130, 130, 75, 260, 75, 130, 220, 330, 300, 380, 380, 380, 130, 230, 170, 200, 300, 300, 300, 300, 300, 60 };
         internal static bool Parked(Prop p) => p == Prop.Scooter || p == Prop.Bike || p >= Prop.ScooterB && p <= Prop.Van;
         int radius = 3; float detail = 150, reachScale = 1; SemaphoreSlim gate; Transform boards; float S;
         Material[] paints; readonly bool offProps = Hub.Off("props");
@@ -86,7 +86,7 @@ namespace HR.World
             do
             {
                 if (raising == null) { if (!done.TryDequeue(out var r)) break; long k = Id(r.x, r.z); if (r.e != null) { Debug.LogException(r.e); known.Remove(k); pending.Remove(k); changes++; continue; } raising = Raise(r.d, r.x, r.z); }
-                double u0 = Time.realtimeSinceStartupAsDouble; bool more = raising.MoveNext(); if (countProps || Cost.On) { double u = Time.realtimeSinceStartupAsDouble - u0; spent += u; if (u > .001) { string say = $"{what} {u * 1000:0.0};"; step += say; Cost.Note += say; } } if (!more) raising = null; else if (raising.Current is Task) break;
+                double u0 = Time.realtimeSinceStartupAsDouble; bool more = raising.MoveNext(); if (countProps || Cost.On) { double u = Time.realtimeSinceStartupAsDouble - u0; spent += u; if (u > .001) { string say = $"{what} {u * 1000:0.0};"; if (countProps) step += say; if (Cost.On) Cost.Note += say; } } if (!more) raising = null; else if (raising.Current is Task) break;
             } while (Time.realtimeSinceStartupAsDouble - t0 < limit);
             List<long> drop = null;
             foreach (var kv in live)
@@ -164,7 +164,7 @@ namespace HR.World
             if (countProps && Time.frameCount % 200 == 0) Tally();
             foreach (var k in live2)
             {
-                if (noTrees && k.p <= Prop.Weed || noParked && Parked(k.p)) continue; bool tree = k.p <= Prop.Palm, tall = tree || k.p == Prop.Pole || k.p == Prop.Lamp || k.p >= Prop.Shelter && k.p != Prop.Pump && k.p != Prop.Hedge; k.b.Expand(Size(k.p) * 2.4f); int pi = (int)k.p, layer = tall ? 0 : 1;
+                if (noTrees && (k.p <= Prop.Weed || k.p == Prop.Herb) || noParked && Parked(k.p)) continue; bool tree = k.p <= Prop.Palm, tall = tree || k.p == Prop.Pole || k.p == Prop.Lamp || k.p >= Prop.Shelter && k.p != Prop.Pump && k.p != Prop.Hedge && k.p != Prop.Herb; k.b.Expand(Size(k.p) * 2.4f); int pi = (int)k.p, layer = tall ? 0 : 1;
                 // only the copies close enough to throw a visible shadow go into the shadow map, a step or two coarser
                 if (tree && far1[pi].Count > 0) { Draw(k, Crown(pi, k.lod), -(k.lod + 1) / 2, false, layer); if (k.shade.Count > 0) Draw(k, k.lod < 2 ? far1[pi] : far2[pi], 0, true, layer); }
                 else { int lod = tree ? 0 : k.lod; Draw(k, parts[pi], lod, false, layer); if (k.shade.Count > 0) Draw(k, parts[pi], lod + (Parked(k.p) ? 2 : 1), true, layer); }

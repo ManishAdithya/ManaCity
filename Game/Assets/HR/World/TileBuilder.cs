@@ -7,7 +7,7 @@ using UnityEngine;
 namespace HR.World
 {
     enum Mat { Road, Ground, Paver, Kerb, Concrete, Facade, Roof, Shutter, Metal, Paint, Sign, Water, Grass, Cable, Tank, Yard, Block, Iron, Place, Contact, Name0, Name1, Name2, Name3, Ads, Mark, Mark2, Mark3, Stone, Count }
-    enum Prop { Rain, Neem, Ficus, Gulmohar, Young, Thorn, Euca, Open, Palm, Shrub, Weed, Pole, Lamp, Scooter, Bike, CoveredCar, Cart, Crate, CrateB, Trash, Cement, Box, Bench, Tyre, Lpg, Bottle, UtilityBox, PowerBox, Bin, ScooterB, BikeB, BikeC, Auto, Hatch, HatchB, Sedan, Suv, HatchC, SedanB, SuvC, Van, Fruit, Snacks, Chair, Tanks, Aircon, Cow, Shelter, Vimana, Shrine, Dome, Minaret, Steeple, Pump, Mast, Hedge, Ball, Lady, Leader, Speaker, Gandhi, Thalli, Count }
+    enum Prop { Rain, Neem, Ficus, Gulmohar, Young, Thorn, Euca, Open, Palm, Shrub, Weed, Pole, Lamp, Scooter, Bike, CoveredCar, Cart, Crate, CrateB, Trash, Cement, Box, Bench, Tyre, Lpg, Bottle, UtilityBox, PowerBox, Bin, ScooterB, BikeB, BikeC, Auto, Hatch, HatchB, Sedan, Suv, HatchC, SedanB, SuvC, Van, Fruit, Snacks, Chair, Tanks, Aircon, Cow, Shelter, Vimana, Shrine, Dome, Minaret, Steeple, Pump, Mast, Hedge, Ball, Lady, Leader, Speaker, Gandhi, Thalli, Herb, Count }
 
     sealed class TileData
     {
@@ -331,8 +331,10 @@ namespace HR.World
                 if (!major && !quiet && !bare && deep >= 7 && (!wall || style == 0) && plot.Next() < .16f) { var q = p + r * (hw + plot.Range(1.3f, 3.2f)); if (Free(q, 1, .9f, id, .6f)) { Rubble(q, dir, ref plot); taken.Add(new Vector3(q.x, q.z, 1.2f)); } }
                 if (wall && wallWas && i > 0 && Clear(wp + wr * (wallOff - walk), p + r * (hw + wallOff), run < 6 || run > (n - 3) * step ? 1.25f : .4f)) Wall(e, s, step, r, wp + wr * (wallOff - walk), p + r * (hw + wallOff), style, style != styleWas, tone + (uint)block, side);
                 if (wall && run > nextBack) { nextBack = run + rng.Range(3.5f, 9); var q = p + r * (hw + wallOff + rng.Range(1.6f, 6)); if (Free(q, 1.2f, 1.2f, id, .8f)) { if (!sight && rng.Next() < .62f) Tree(q, rng.Range(.8f, 1.35f)); else d.Put(Prop.Shrub, q, rng.Range(0, 360), rng.Range(1.2f, 2.2f)); } }
-                if (wall && rng.Next() < .5f) d.Put(rng.Next() < .7f ? Prop.Weed : Prop.Shrub, p + r * (hw + wallOff - .28f) + dir * rng.Range(-1, 1), rng.Range(0, 360), rng.Range(.5f, 1.1f));
+                if (wall && rng.Next() < .6f) d.Put(rng.Next() < .7f ? Prop.Herb : Prop.Shrub, p + r * (hw + wallOff - .28f) + dir * rng.Range(-1, 1), rng.Range(0, 360), rng.Range(.5f, 1.1f));
                 if (major && deep >= 4 && cover >= 5 && rng.Next() < .7f) d.Put(rng.Next() < .6f ? Prop.Weed : Prop.Shrub, p + r * (hw + walk + rng.Range(.6f, deep - .6f)) + dir * rng.Range(-1, 1), rng.Range(0, 360), rng.Range(.4f, 1.1f));
+                // weeds and wild bushes along the foot of the walls, in patches, as the lanes have them in the photographs
+                if (!major && !quiet && (hb >> 13) % 10 < 7) { var g = new Rng(Geo.Hash("weeds" + e.index + "." + side + "." + i)); int m = g.Next() < .45f ? 0 : 1 + g.Int(3); float reach = Mathf.Min(walk + Mathf.Max(0, deep), 2.4f); for (int j = 0; j < m; j++) { var q = p + r * (hw + g.Range(.12f, Mathf.Max(.3f, reach))) + dir * g.Range(-1, 1); bool bush = g.Next() < .78f; float k = bush ? g.Range(.55f, 1.35f) : g.Range(.5f, 1.2f); if (Free(q, .12f + k * .18f, bush ? k * .3f : .06f, id, .05f)) d.Put(bush ? Prop.Herb : Prop.Weed, q, g.Range(0, 360), k); } }
                 wallWas = wall; styleWas = style; wp = p + r * (hw + walk); wr = r;
 
                 if (side < 0 && e.speed >= 25 && run > nextPole && i < n && !OwnPoles(e, p))

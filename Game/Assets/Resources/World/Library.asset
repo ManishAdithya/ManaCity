@@ -105,6 +105,7 @@ MonoBehaviour:
   - {fileID: 919132149155446097, guid: bfcd49e0f7b96d745b9f494bb5dfc0d8, type: 3}
   - {fileID: 919132149155446097, guid: bab4e6ccfb2021346864e64684941cfe, type: 3}
   - {fileID: 919132149155446097, guid: 7721b9b3d41c08e48a1f23104d2dd6cc, type: 3}
+  - {fileID: 919132149155446097, guid: b570467db0668a4498d3f735d92c39e5, type: 3}
   far1:
   - {fileID: 919132149155446097, guid: ebae58a81b97eb34bbeaaf5d26ad7821, type: 3}
   - {fileID: 919132149155446097, guid: e2cc5d6511bd5d144966f46136008761, type: 3}

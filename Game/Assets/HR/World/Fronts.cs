@@ -6,7 +6,7 @@ namespace HR.World
 {
     /// House fronts of the residential lanes, after open street photographs of Jeedimetla, Quthbullapur, Balanagar and Alwal: strong paints with a second
     /// colour on bands and window frames, balconies across the whole front, box frames, arches, outside stairs and parking under the first floor.
-    /// 1,203 fronts were read by eye from open street photographs (World/fronts.txt: colours, storeys, kind of front). Every other house is an estimate drawn from its
+    /// 1,216 fronts were read by eye from open street photographs (World/fronts.txt: colours, storeys, kind of front). Every other house is an estimate drawn from its
     /// map id, with the colours of the photographed houses nearest to it; only its outline, place and (where mapped) its height are data.
     sealed partial class TileBuilder
     {

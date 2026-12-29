@@ -1,4 +1,4 @@
-"""Leaf-card trees and low-poly street props. blender -b --factory-startup -P art/blender/nature.py -- leaves|trees|props|hedge|ball [--preview dir]"""
+"""Leaf-card trees and low-poly street props. blender -b --factory-startup -P art/blender/nature.py -- leaves|trees|props|hedge|herb|ball [--preview dir]"""
 import sys, os; HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 import random, glob, shutil, subprocess; from lib import *
 ROOT = os.path.abspath(os.path.join(HERE, '../..')); MOD = os.path.join(ROOT, 'art/source/models'); OUT = os.path.join(ROOT, 'Game/Assets/Resources/Props'); args = sys.argv[sys.argv.index('--') + 1:]
@@ -70,6 +70,20 @@ def hedge():
     if PREV:
         m = bpy.data.materials.get('leaves'); nt = m.node_tree; b = next(x for x in nt.nodes if x.type == 'BSDF_PRINCIPLED'); t = nt.nodes.new('ShaderNodeTexImage'); t.image = bpy.data.images.load(OUT + '/Textures/leaves.png'); nt.links.new(t.outputs[0], b.inputs['Base Color']); nt.links.new(t.outputs[1], b.inputs['Alpha'])
         render(f'{PREV}/hedge.jpg', (-1.4, 2.6, .9), (0, 0, .3), res=(640, 400), lens=42, hdri=HD, samples=24)
+
+def herb():
+    """Wild green growth at the foot of a wall: low sprays leaning outwards from a few roots, uneven in height."""
+    rnd = random.Random(9); MATS['leaves'] = ((.07, .15, .03), 0, .6, {}); bm = bmesh.new(); uvl = bm.loops.layers.uv.new('UVMap'); cl = bm.loops.layers.color.new('Color'); roots = [(Vector((rnd.uniform(-.38, .38), rnd.uniform(-.24, .24), 0)), rnd.uniform(.5, 1)) for _ in range(7)]
+    for k in range(46):
+        r, tall = roots[k % 7]; a = rnd.uniform(0, 6.283); lean = rnd.uniform(.25, 1.25); ax = Vector((math.cos(a) * lean, math.sin(a) * lean, 1)).normalized(); sd = ax.cross(Vector((math.cos(a + 1.2), math.sin(a + 1.2), .2))).normalized(); s = rnd.uniform(.24, .46) * tall; p = r + Vector((math.cos(a), math.sin(a), 0)) * rnd.uniform(0, .1); up = ax.cross(sd); c = 1 if k % 3 else 0; u0, v0 = c * .5, .5
+        v = [[bm.verts.new(p + sd * (i - .5) * s + ax * (j * .5 - .03) * s + Vector((math.cos(a), math.sin(a), -.5)) * (.16 * s if j == 2 else 0)) for i in range(2)] for j in range(3)]
+        for j in range(2):
+            f = bm.faces.new((v[j][0], v[j][1], v[j + 1][1], v[j + 1][0]))
+            for l, (x, y) in zip(f.loops, ((0, j), (1, j), (1, j + 1), (0, j + 1))): ao = .55 + .3 * y; l[uvl].uv = (u0 + .5 * (.06 + .88 * x), v0 + .5 * (.05 + .85 * y / 2)); l[cl] = (ao, ao, ao, 1)
+    ob = from_bm(bm, 'herb_leaves', 0); slot(ob, 'leaves'); ob.data.normals_split_custom_set_from_vertices([(Vector((v.co.x * .8, v.co.y * .8, .75))).normalized() for v in ob.data.vertices]); ob.name = 'herb'; export(ob, f'{OUT}/herb.fbx')
+    if PREV:
+        m = bpy.data.materials.get('leaves'); nt = m.node_tree; b = next(x for x in nt.nodes if x.type == 'BSDF_PRINCIPLED'); t = nt.nodes.new('ShaderNodeTexImage'); t.image = bpy.data.images.load(OUT + '/Textures/leaves.png'); nt.links.new(t.outputs[0], b.inputs['Base Color']); nt.links.new(t.outputs[1], b.inputs['Alpha'])
+        render(f'{PREV}/herb.jpg', (-1.2, 1.8, .8), (0, 0, .15), res=(640, 400), lens=42, hdri=HD, samples=24)
 
 def ball():
     """Small divider tree clipped to a ball: a bare stem under a dense round crown."""
