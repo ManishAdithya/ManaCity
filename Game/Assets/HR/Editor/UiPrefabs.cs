@@ -25,7 +25,7 @@ namespace HR.EditorTools
         public static void Run()
         {
             Directory.CreateDirectory(Out); AssetDatabase.Refresh(); Import(); MakeKit();
-            Loading(); Menu(); Hud(); Map(); Pause(); SettingsScreen(); Backdrop(); Check(); Icons();
+            Loading(); Menu(); Hud(); Map(); Pause(); SettingsScreen(); KeysButton(); Backdrop(); Check(); Icons();
             AssetDatabase.SaveAssets(); Debug.Log("HR SETUP interface done");
         }
 
@@ -253,6 +253,13 @@ namespace HR.EditorTools
             var one = Page(0, "Display"); v.bar = Bar(one); v.display = Rows(one, HR.Game.Settings.Display); var two = Page(1, "Sound"); v.soundBar = Bar(two); v.sound = Rows(two, HR.Game.Settings.Sound);
             var about = Make.Pin(Make.Node(root, "About", 1360, 200, 464, 400), 1, .5f); v.aboutBox = about.gameObject; v.aboutTitle = Make.Text(about, "", 0, 34, 38, Face.Headline, Ivory, 464); v.about = Make.Note(about, 0, 84, 440, 26, 38, Ivory); var three = Page(2, "Controls"); v.controls = Controls(three);
             v.hints = Hints(root, 96, 1000); Save(v);
+        }
+        /// The way to the list of keys, on top of every screen.
+        static void KeysButton()
+        {
+            var c = new GameObject("ControlsKey", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster)); var canvas = c.GetComponent<Canvas>(); canvas.renderMode = RenderMode.ScreenSpaceOverlay; canvas.sortingOrder = 40; canvas.additionalShaderChannels = (AdditionalCanvasShaderChannels)~0;
+            var s = c.GetComponent<CanvasScaler>(); s.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize; s.referenceResolution = new Vector2(1920, 1080); s.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
+            var box = Panel(c.transform, "Controls", 1622, 48, 250, 60, 1, 1); var v = box.gameObject.AddComponent<ControlsKey>(); v.scaler = s; v.fade = Fading(box, 0, 20); v.area = Make.Area(box); v.icon = Make.Picture(box, "Icons/keyboard", 16, 12, 36, 36, Ivory); v.label = Make.Text(box, "Controls", 64, 39, 26, Face.Button, Ivory); v.cap = Make.Key(box, 190, 10); Save(v);
         }
         static RectTransform Bar(RectTransform page) => Make.Picture(page, "Menu/selected-bar", -20, 176, 1228, 78, Color.white).rectTransform;
         static SettingRow[] Rows(RectTransform page, HR.Game.Settings.Entry[] entries)

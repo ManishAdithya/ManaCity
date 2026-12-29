@@ -77,14 +77,19 @@ namespace HR.Core
     {
         /// Raised just before the city is read from disk, so something can be on the screen by then.
         public static event Action Starting;
+        /// While these are set and false the city is not read yet, or not set up yet.
+        public static Func<bool> Wait, WaitToSetUp;
+        /// 0 while the city is read, 1 once it is.
+        public static bool Read;
         System.Collections.IEnumerator Start()
         {
-            Starting?.Invoke(); yield return null; yield return null;
-            string root = WorldData.Root; var read = System.Threading.Tasks.Task.Run(() => WorldData.Load(root)); while (!read.IsCompleted) yield return null;
-            Hub.World = read.GetAwaiter().GetResult(); yield return null;
+            Starting?.Invoke(); yield return null; yield return null; while (Wait != null && !Wait()) yield return null;
+            float t0 = Time.realtimeSinceStartup; Read = false; string root = WorldData.Root; var read = System.Threading.Tasks.Task.Run(() => WorldData.Load(root)); while (!read.IsCompleted) yield return null;
+            Hub.World = read.GetAwaiter().GetResult(); Read = true; float t1 = Time.realtimeSinceStartup; yield return null; while (WaitToSetUp != null && !WaitToSetUp()) yield return null; float t2 = Time.realtimeSinceStartup;
             var types = AppDomain.CurrentDomain.GetAssemblies().Where(a => a.GetName().Name.StartsWith("HR."))
                 .SelectMany(a => a.GetTypes()).Where(t => !t.IsAbstract && typeof(IGameSystem).IsAssignableFrom(t) && typeof(MonoBehaviour).IsAssignableFrom(t));
             foreach (var s in types.Select(t => (IGameSystem)new GameObject(t.Name).AddComponent(t)).OrderBy(s => s.Order).ToList()) s.Begin(Hub.World);
+            Debug.Log($"HR START read {t1 - t0:F1} s, set up {Time.realtimeSinceStartup - t2:F1} s");
         }
     }
 }

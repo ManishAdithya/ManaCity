@@ -18,6 +18,7 @@ namespace HR.UI
         internal MapView map;
         internal PauseView pause;
         internal SettingsView settings;
+        ControlsKey keys;
         static LoadingView loading;
         readonly Stack<View> stack = new();
         View Top => stack.Count>0 ? stack.Peek() : null;
@@ -25,7 +26,9 @@ namespace HR.UI
         RawImage still;
         RenderTexture blurred;
         Image dim;
-        bool ready, covered = true, hidden, started;
+        bool ready, covered = true, held;
+        static bool started;
+        public static bool Started => started;
         float changeAt = -1;
         ScreenMode was;
 
@@ -37,6 +40,10 @@ namespace HR.UI
             loading = Spawn<LoadingView>("Loading");
             loading.splash = true;
             loading.Show();
+            // the name is drawn before anything heavy starts, so it moves evenly; test runs do not wait for it
+            started = false;
+            Bootstrap.Wait = System.Environment.GetCommandLineArgs().Length<2 || Splashed ? () => !loading || loading.Drawn : null;
+            Bootstrap.WaitToSetUp = Bootstrap.Wait==null ? null : () => !loading || loading.OnTheRoad;
             if (Streets.Arg("-at")!=null) loading.StartCoroutine(Pictures(true));
         }
         static T Spawn<T>(string name) where T : Component
@@ -66,6 +73,9 @@ namespace HR.UI
             map = Spawn<MapView>("MapPlanner");
             pause = Spawn<PauseView>("PauseMenu");
             settings = Spawn<SettingsView>("Settings");
+            keys = Spawn<ControlsKey>("ControlsKey");
+            keys.fade.Show(false,true);
+            keys.area.click = Controls;
             if (!loading) First();
             foreach (var v in new View[] { hud,menu,map,pause,settings }) v.Hide(true);
             HR.Game.Settings.Changed += Redraw;
@@ -97,8 +107,22 @@ namespace HR.UI
         {
             if (stack.Count<2) return;
             stack.Pop().Hide();
+            // the ride waited while the keys were on the screen
+            if (held) { held = false; ride.Show(ScreenMode.Playing); was = ScreenMode.Playing; }
             Top.Show();
             Veil();
+        }
+        /// The list of keys, from wherever the player is, and from there straight back.
+        public void Controls()
+        {
+            if (busy || covered) return;
+            if (Top==settings) { if (!settings.ShowsKeys) settings.ShowKeys(); else if (!settings.Listening) Back(); return; }
+            settings.first = 2;
+            if (ride.screen!=ScreenMode.Playing) { Go(settings); return; }
+            held = true;
+            ride.Show(ScreenMode.Paused);
+            was = ScreenMode.Paused;
+            StartCoroutine(Freeze(settings,Top));
         }
         public void Pause()
         {
@@ -162,9 +186,10 @@ namespace HR.UI
         // ---- the picture behind menus
 
         /// Pausing keeps the last picture of the ride, softened, so the words stay readable and nothing moves.
-        IEnumerator Freeze(View next)
+        IEnumerator Freeze(View next,View over = null)
         {
             hud.fade.Show(false,true);
+            keys.fade.Show(false,true);
             stack.Push(next);
             busy = true;
             yield return new WaitForEndOfFrame();
@@ -188,6 +213,7 @@ namespace HR.UI
             still.texture = blurred;
             still.uvRect = SystemInfo.graphicsUVStartsAtTop ? new Rect(0,1,1,-1) : new Rect(0,0,1,1);
             busy = false;
+            if (over!=null && over!=hud) over.Hide(true);
             next.Show();
             Veil();
         }
@@ -212,10 +238,9 @@ namespace HR.UI
 
         void Update()
         {
-            if (!started) { if (loading && loading.splash) loading.Step(0); return; }
+            if (!started) return;
             if (covered)
             {
-                loading.Step(Hub.WorldLoaded());
                 bool there = Hub.WorldReady() && loading.Finished;
                 if (HR.Game.Ride.Main.automation || Streets.Arg("-press")!=null && !Splashed) there = Hub.WorldReady();
                 if (!there) return;
@@ -237,9 +262,23 @@ namespace HR.UI
                 if (ride.screen==ScreenMode.Finished || ride.screen==ScreenMode.Failed) { pause.Fresh(); StartCoroutine(Freeze(pause)); }
                 else if (ride.screen==ScreenMode.Playing && Top!=hud && Top!=map) BackToRide();
             }
-            Cursor.visible = Top!=hud;
+            // while riding the pointer shows itself only when the mouse is moved
+            if ((Input.mousePosition-mouse).sqrMagnitude>4) { mouse = Input.mousePosition; mouseAt = Time.unscaledTime; }
+            Cursor.visible = Top!=hud || Time.unscaledTime-mouseAt<2.5f || keys.area.Over;
+            Button();
             if (busy) return;
+            if (Keys.Down(Act.Controls) && !(Top==settings && settings.Listening)) { Controls(); return; }
             Top?.Tick();
+        }
+        Vector3 mouse;
+        float mouseAt = -9;
+        void Button()
+        {
+            bool riding = Top==hud;
+            bool on = !busy && !covered && !(Top==settings && settings.ShowsKeys) && (!riding || ride.screen==ScreenMode.Playing && HR.Game.Settings.Get(Setting.Display)>0 && !RiderView.Cinematic && !Replay.Showing);
+            // under the name of the place while riding, left of the round buttons on the map, in the corner otherwise
+            float right = riding ? 48 : Top==map ? 200 : 96, top = riding ? HR.Game.Settings.Get(Setting.Display)>1 ? 160 : 48 : Top==map ? 50 : 84;
+            keys.Place(on,right,top,riding ? HR.Game.Settings.Size : 1);
         }
         static bool Splashed => Streets.Arg("-splash")!=null;
 

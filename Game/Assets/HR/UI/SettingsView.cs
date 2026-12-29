@@ -38,7 +38,12 @@ namespace HR.UI
                 rows[i].area.over = () => { index[page] = k; Draw(); };
             }
         }
-        public override void Show() { base.Show(); Tab(0); }
+        /// The page to open with; the button at the top asks for the keys.
+        public int first;
+        public bool Listening => tab==2 && controls.Busy;
+        public bool ShowsKeys => Open && tab==2;
+        public override void Show() { base.Show(); Tab(first); first = 0; }
+        public void ShowKeys() => Tab(2);
         SettingRow[] Rows => tab==0 ? display : sound;
 
         void Tab(int to)

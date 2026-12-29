@@ -4,7 +4,7 @@ using UnityEngine;
 namespace HR.Game
 {
     /// Everything a key can do while riding. Pause stays on Esc so nobody can lock themselves out of the menu.
-    public enum Act { Throttle, FrontBrake, RearBrake, Left, Right, Reverse, Horn, Reset, LookBack, Map, Vehicle, Replay, Cinematic, Display, Pause }
+    public enum Act { Throttle, FrontBrake, RearBrake, Left, Right, Reverse, Horn, Reset, LookBack, Map, Vehicle, Replay, Cinematic, Display, Controls, Pause }
 
     /// The keys in use: up to two for each action, chosen by the player and kept between sessions.
     public static class Keys
@@ -17,6 +17,7 @@ namespace HR.Game
             (KeyCode.A,KeyCode.LeftArrow), (KeyCode.D,KeyCode.RightArrow), (KeyCode.B,KeyCode.None),
             (KeyCode.H,KeyCode.None), (KeyCode.R,KeyCode.None), (KeyCode.C,KeyCode.None), (KeyCode.M,KeyCode.None),
             (KeyCode.V,KeyCode.None), (KeyCode.F9,KeyCode.None), (KeyCode.F10,KeyCode.None), (KeyCode.F8,KeyCode.None),
+            (KeyCode.F1,KeyCode.None),
             (KeyCode.Escape,KeyCode.None)
         };
         static KeyCode[,] keys;
