@@ -61,6 +61,17 @@ namespace HR.Game.Tests
         }
 
         [Test]
+        public void RushHourAddsTrafficEvenAtTheBusiestJunction()
+        {
+            foreach (int normal in new[] { 36,100,Traffic.MaxFleet })
+            {
+                Assert.Less(Traffic.Population(normal,184,0),normal);
+                Assert.AreEqual(normal,Traffic.Population(normal,184,1));
+                Assert.Greater(Traffic.Population(normal,184,2),normal);
+            }
+        }
+
+        [Test]
         public void ShopsAndSignalsIncreaseTrafficUpToThePoolLimit()
         {
             int highway = Traffic.FleetTarget(true,0,200);

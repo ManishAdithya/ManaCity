@@ -68,6 +68,7 @@ namespace HR.Game
         public void Begin(WorldData w)
         {
             Map = this;
+            Settings.Load();
             world = w;
             areas = Areas.Read(w);
             foreach (var area in w.areas)

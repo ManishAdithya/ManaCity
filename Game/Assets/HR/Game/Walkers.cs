@@ -39,12 +39,13 @@ namespace HR.Game
             }
         }
 
-        readonly Walker[] people = new Walker[88];
-        readonly List<Walker> crossing = new(88);
+        readonly Walker[] people = new Walker[104];
+        readonly List<Walker> crossing = new(104);
         readonly List<Lane> frontage = new(256), stops = new(32);
         readonly System.Random rng = new(521);
         Vector3 centre;
-        int capacity, tick;
+        int capacity, tick, crowd = -1;
+        bool changing;
         internal int crossed, waitingAtStops, groups;
         internal long allocated;
         float Random01() => (float)rng.NextDouble();
@@ -132,7 +133,10 @@ namespace HR.Game
                 var pos = new Vector3(shop.x,0,shop.z);
                 if ((pos-rider).sqrMagnitude<125*125) frontage.Add(Streets.Map.Nearest(pos));
             }
-            capacity = Mathf.Min(people.Length,32+4*frontage.Count+12*stops.Count);
+            changing |= crowd>=0 && crowd!=Hub.Crowd;
+            crowd = Hub.Crowd;
+            int usual = Mathf.Min(88,32+4*frontage.Count+12*stops.Count);
+            capacity = Traffic.Population(usual,people.Length,crowd);
         }
 
         static Vector3 Kerb(Lane l,float inset)
@@ -189,7 +193,7 @@ namespace HR.Game
                 float inset = l.edge.Major ? .52f+Random01()*.78f : .38f+Random01()*.32f;
                 var at = Kerb(l,inset);
                 float range = (at-rider).sqrMagnitude;
-                if (range<9*9 || range>145*145 || Occupied(at)) continue;
+                if (range<9*9 || range>145*145 || changing && !Traffic.Hidden(at,rider) || Occupied(at)) continue;
                 l.Pose(out _,out var d);
                 var right = RoadMath.Right(d);
                 if (group && index+1<capacity && !people[index+1].active)
@@ -362,7 +366,7 @@ namespace HR.Game
             long start = Cost.Start();
             long bytes = Cost.On ? System.GC.GetAllocatedBytesForCurrentThread() : 0;
             Vector3 rider = Hub.Player.position;
-            if (capacity==0 || (centre-rider).sqrMagnitude>45*45) Refresh(rider);
+            if (crowd!=Hub.Crowd || capacity==0 || (centre-rider).sqrMagnitude>45*45) Refresh(rider);
             float dt = Time.fixedDeltaTime;
             int budget = 2;
             tick++;
@@ -375,7 +379,7 @@ namespace HR.Game
                     continue;
                 }
                 float dist = (p.pos-rider).sqrMagnitude;
-                if (dist>170*170 || i>=capacity && dist>125*125)
+                if (dist>170*170 || i>=capacity && !p.crossing && dist>12*12 && Traffic.Hidden(p.pos,rider))
                 {
                     if (p.crossing) crossing.Remove(p);
                     p.active = p.crossing = false;

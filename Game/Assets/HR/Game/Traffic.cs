@@ -9,14 +9,15 @@ namespace HR.Game
     {
         public int Order => -700;
         public static Traffic Main;
-        public int nearMisses;
         public float horn, density;
         internal int activeCount, within60;
         readonly System.Random random = new(449);
         readonly HashSet<RoadEdge> nearby = new(2048);
         readonly List<RoadEdge> roads = new(4096), corridor = new(2048);
         public const int MaxFleet = 160;
-        Agent[] fleet = new Agent[MaxFleet];
+        const int RushFleet = 184;
+        Agent[] fleet = new Agent[RushFleet];
+        int crowd = -1;
         Vector3 centre, rider, heading, riderHalf;
         int capacity, cursor, crossings, violations, over30, over60, recycled, visible, overlaps;
         int ticks, duration, cycles, resolved, scan, total30, total60;
@@ -28,7 +29,7 @@ namespace HR.Game
         enum Stop { None, Red, Yield, Leader, Footprint, NoExit, Rider, Pickup, Reaction, Exit, Pedestrian }
         Agent obstacle;
         // 16 cells span more than the fleet diameter, so wrapping never aliases a neighbour.
-        readonly Agent[] grid = new Agent[256], neighbours = new Agent[MaxFleet];
+        readonly Agent[] grid = new Agent[256], neighbours = new Agent[RushFleet];
         internal readonly List<Lane> stops = new();
         readonly Dictionary<(int,bool),List<float>> pickupPoints = new();
         bool[] circle;
@@ -134,7 +135,7 @@ namespace HR.Game
             public bool held, reversing;
             public Vehicle model;
             public int type;
-            public bool active, turning, close;
+            public bool active, turning, changeOffscreen;
             public Lane path, next;
             public float speed, pace, sway, offset, filter, change, wait, u, arc;
             public Vector3 p, d, a, b, c, end;
@@ -164,6 +165,21 @@ namespace HR.Game
             return 0;
         }
 
+        public static int Population(int usual,int limit,int level)
+            => Mathf.Min(limit,level==0 ? Mathf.Max(1,usual/3) : level==2 ? Mathf.RoundToInt(usual*1.45f) : usual);
+
+        // Density changes retire people and vehicles only outside the picture.
+        // Leave room at the frame edge and for the two rear views.
+        internal static bool Hidden(Vector3 p,Vector3 rider)
+        {
+            var camera = Hub.Camera;
+            if (!camera) return true;
+            if (RoadSurface.Squared(p,rider)<95*95 && !RiderView.Cinematic &&
+                Vector3.Dot(p-rider,Hub.Player.forward)<0) return false;
+            var screen = camera.WorldToViewportPoint(Relief.Lift(p)+Vector3.up);
+            return screen.z< -6 || screen.x<-.15f || screen.x>1.15f || screen.y<-.2f || screen.y>1.2f;
+        }
+
         public void Begin(WorldData w)
         {
             Main = this;
@@ -176,19 +192,21 @@ namespace HR.Game
             if (!int.TryParse(check,out duration) || duration<1) duration = 180;
             if (Hub.Off("traffic")) fleet = System.Array.Empty<Agent>();
             var routes = new Dictionary<(float,float,bool),bool[]>();
+            var extra = new System.Random(991);
             for (int i=0; i<fleet.Length; i++)
             {
                 int type = TypeAt(i);
+                var mix = i<MaxFleet ? random : extra;
                 var obj = new GameObject(VehicleIds.Traffic[type]) { layer=Layers.Traffic };
                 obj.transform.SetParent(transform,false);
                 obj.SetActive(false);
                 var a = fleet[i] = new Agent { id=i, type=type, surface=new RoadSurface(obj.transform,type,false,out var vehicle), model=vehicle,
-                    pace=(type==0 || type>=6 ? .41f : .54f)+(float)random.NextDouble()*.25f,
-                    headway=(type==1 || type==2 ? .6f : .8f)+(float)random.NextDouble()*.4f };
+                    pace=(type==0 || type>=6 ? .41f : .54f)+(float)mix.NextDouble()*.25f,
+                    headway=(type==1 || type==2 ? .6f : .8f)+(float)mix.NextDouble()*.4f };
                 var key = (a.Half.x*2,a.Half.z*2,type>=6);
                 if (!routes.TryGetValue(key,out a.routes))
                     routes[key] = a.routes = Routes(w,key.Item1,key.Item2,key.Item3);
-                a.sway = ((float)random.NextDouble()*2-1)*(a.Small ? .18f : .08f);
+                a.sway = ((float)mix.NextDouble()*2-1)*(a.Small ? .18f : .08f);
                 a.body = obj.AddComponent<Rigidbody>();
                 a.body.isKinematic = true;
                 a.body.interpolation = RigidbodyInterpolation.Interpolate;
@@ -250,7 +268,12 @@ namespace HR.Game
                 if ((new Vector3(place.x,0,place.z)-p).sqrMagnitude<150*150 && ++activity==8) break;
             float signal = float.PositiveInfinity;
             foreach (var h in Hub.Signals) signal = Mathf.Min(signal,(h.pos-p).sqrMagnitude);
-            capacity = Mathf.Min(fleet.Length,FleetTarget(Streets.Map.Nearest(p).edge.Major,activity,Mathf.Sqrt(signal)));
+            int prior = capacity;
+            capacity = Population(FleetTarget(Streets.Map.Nearest(p).edge.Major,activity,Mathf.Sqrt(signal)),fleet.Length,Hub.Crowd);
+            if (crowd>=0 && crowd!=Hub.Crowd)
+                for (int i=Mathf.Min(prior,capacity); i<Mathf.Max(prior,capacity); i++)
+                    fleet[i].changeOffscreen = true;
+            crowd = Hub.Crowd;
             roads.Clear();
             corridor.Clear();
             Vector3 along = Hub.Player.forward, across = Hub.Player.right;
@@ -289,7 +312,8 @@ namespace HR.Game
 
         void Disable(Agent a,bool reset=false)
         {
-            if (monitor && !reset && !OutOfView(a.p-rider,heading)) visible++;
+            if (monitor && !reset && !OutOfView(a.p-rider,heading) && (!a.changeOffscreen || !Hidden(a.p,rider))) visible++;
+            a.changeOffscreen = false;
             a.active = false;
             a.body.gameObject.SetActive(false);
         }
@@ -348,17 +372,18 @@ namespace HR.Game
                 if (range<24*24 && Hub.PlayerSpeed<.5f && front>0 && front<=l.Stop-l.s &&
                     Mathf.Abs(Vector3.Dot(rider-p,RoadMath.Right(d)))<a.Half.x+riderHalf.x+.6f) continue;
                 if (l.Stop-l.s<a.Half.z+1 || l.s-l.Start<a.Half.z) continue;
-                if (!initial && BackedUp(p,d,e.lanes)) continue;
+                if (!initial && (BackedUp(p,d,e.lanes) || a.changeOffscreen && !Hidden(p,rider))) continue;
                 Around(p);
                 if (!Clear(a,p,d,a.Small ? .85f : 1.35f)) continue;
                 a.path = l;
                 a.speed = e.speed*a.pace/4.5f;
                 a.offset = a.u = a.wait = a.change = 0;
                 a.filter = a.sway;
-                a.close = a.turning = false;
+                a.turning = false;
                 a.p = p;
                 a.d = d;
                 a.active = true;
+                a.changeOffscreen = false;
                 PlanExit(a,Choose(a,a.path));
                 a.reaction = a.stalled = a.animationTime = 0;
                 a.passing = a.steering = a.lean = a.yaw = a.travel = 0;
@@ -559,7 +584,7 @@ namespace HR.Game
             rider = Hub.Player.position;
             heading = Hub.Player.forward;
             riderHalf = Rider.Main.model.half;
-            if ((rider-centre).sqrMagnitude>1600) Refresh(rider);
+            if (crowd!=Hub.Crowd || (rider-centre).sqrMagnitude>1600) Refresh(rider);
             float dt = Time.fixedDeltaTime;
             hornDelay -= dt;
             horn = Mathf.Max(0,horn-dt);
@@ -576,7 +601,7 @@ namespace HR.Game
             {
                 if (!a.active) continue;
                 float dist = RoadSurface.Squared(a.p,rider);
-                if (dist>220*220 || a.id>=capacity && OutOfView(a.p-rider,heading)) { Disable(a); continue; }
+                if (dist>220*220 || a.id>=capacity && (a.changeOffscreen ? dist>18*18 && Hidden(a.p,rider) : OutOfView(a.p-rider,heading))) { Disable(a); continue; }
                 activeCount++;
                 if (dist<3600) within60++;
                 if (dist<35*35) density += .08f;
@@ -1208,15 +1233,6 @@ namespace HR.Game
             rel.y = 0;
             float front = shared ? Vector3.Dot(rel,a.d) : float.NegativeInfinity;
             float side = shared ? Mathf.Abs(Vector3.Dot(rel,right)) : float.PositiveInfinity;
-            bool close = Mathf.Abs(front)<a.Half.z+1 && side<a.Half.x+riderHalf.x+1;
-            if (!a.close && close && front<0 && side>a.Half.x+riderHalf.x+.1f && Hub.PlayerSpeed>8)
-                a.close = true;
-            if (a.close && front>a.Half.z+riderHalf.z)
-            {
-                if (side<a.Half.x+riderHalf.x+1.3f && Rider.Main.impact==0 && Hub.PlayerSpeed>6) nearMisses++;
-                a.close = false;
-            }
-            if (side>a.Half.x+riderHalf.x+1.5f || front< -a.Half.z-2 || Rider.Main.impact>0) a.close = false;
             if (front>0 && side<a.Half.x+riderHalf.x+(impatient ? .12f : .5f) && front-a.Half.z-riderHalf.z<gap
                 && (!a.committed || Hub.PlayerSpeed>.5f))
             {

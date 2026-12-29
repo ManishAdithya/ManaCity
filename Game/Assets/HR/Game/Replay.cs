@@ -44,7 +44,7 @@ namespace HR.Game
             if (Streets.Arg("-checks")!=null)
             {
                 rider.CheckEscape();
-                Ride.Main.CheckScoring();
+                Ride.Main.CheckFreeRoam();
                 int judged = 0, right = 0;
                 foreach (var start in Streets.Map.starts)
                 {
@@ -378,7 +378,7 @@ namespace HR.Game
             yield return endOfFrame;
             if (snap)
             {
-                Debug.Log($"HR SHOT {photo+1} {Traffic.Main.Census()} at {rider.transform.position:F0} speed {rider.state.speed:F1} crashes {rider.crashes} resets {rider.resets} score {Ride.Main.score}");
+                Debug.Log($"HR SHOT {photo+1} {Traffic.Main.Census()} at {rider.transform.position:F0} speed {rider.state.speed:F1} crashes {rider.crashes} resets {rider.resets}");
                 var image = ScreenCapture.CaptureScreenshotAsTexture();
                 File.WriteAllBytes(Path.Combine(folder,$"ride-{++photo:000}.png"),image.EncodeToPNG());
                 Destroy(image);
