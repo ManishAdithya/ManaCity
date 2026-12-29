@@ -7,6 +7,21 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: f003_body
+    second: {fileID: 2100000, guid: d6dc715f0c08754458b1de0fcd9bb4c0, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: f003_head
+    second: {fileID: 2100000, guid: 5406afc2fa2b28045bd2c4a042228a64, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: f003_opacity
+    second: {fileID: 2100000, guid: 6c3158ef199920346b07889bef64621a, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: f202_body
     second: {fileID: 2100000, guid: 3489e6f9592f2c44f8215f1d6091e9f3, type: 2}
   - first:
@@ -22,6 +37,26 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: jasmine
+    second: {fileID: 2100000, guid: 1218f55973a4c2c43b9b4b0593d225b5, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: m013_body
+    second: {fileID: 2100000, guid: 19761364020f4214cb708a9e49367a4a, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: m013_head
+    second: {fileID: 2100000, guid: 33f8f934f4d378c4599b7a88360708a5, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: m013_opacity
+    second: {fileID: 2100000, guid: 8b9bf2c5bc08a8140b23b561897e09d7, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: m204_body
     second: {fileID: 2100000, guid: 46fdfbe45221c0e44bfa848eca800bd1, type: 2}
   - first:
@@ -29,6 +64,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: m204_head
     second: {fileID: 2100000, guid: 44c8a52db5314ee4fb0e8363f6fa6128, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: saree_b
+    second: {fileID: 2100000, guid: 324d1de64791cb142aedb646ec03d1f8, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0
@@ -66,7 +106,7 @@ ModelImporter:
     sortHierarchyByName: 1
     importPhysicalCameras: 1
     importVisibility: 1
-    importBlendShapes: 0
+    importBlendShapes: 1
     importCameras: 0
     importLights: 0
     nodeNameCollisionStrategy: 1
@@ -131,6 +171,6 @@ ModelImporter:
   importBlendShapeDeformPercent: 1
   remapMaterialsIfMaterialImportModeIsNone: 0
   additionalBone: 0
-  userData: hr4 661644
+  userData: hr4 1007436
   assetBundleName: 
   assetBundleVariant: 

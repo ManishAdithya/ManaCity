@@ -7,6 +7,26 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: f003_body
+    second: {fileID: 2100000, guid: d6dc715f0c08754458b1de0fcd9bb4c0, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: f003_head
+    second: {fileID: 2100000, guid: 5406afc2fa2b28045bd2c4a042228a64, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: f003_opacity
+    second: {fileID: 2100000, guid: 6c3158ef199920346b07889bef64621a, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: jasmine
+    second: {fileID: 2100000, guid: 1218f55973a4c2c43b9b4b0593d225b5, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: m025_body
     second: {fileID: 2100000, guid: 5dd0ffa0ef62bdf4bab2bf2bf1764a09, type: 2}
   - first:
@@ -14,6 +34,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: m025_head
     second: {fileID: 2100000, guid: aeb5a2d21ff40494081aae6ba01f12ca, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: saree_c
+    second: {fileID: 2100000, guid: b9a2f396bd353244383944f284f9fd4f, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0
@@ -116,6 +141,6 @@ ModelImporter:
   importBlendShapeDeformPercent: 1
   remapMaterialsIfMaterialImportModeIsNone: 0
   additionalBone: 0
-  userData: hr4 401164
+  userData: hr4 992236
   assetBundleName: 
   assetBundleVariant: 

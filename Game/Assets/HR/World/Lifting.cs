@@ -10,7 +10,7 @@ namespace HR.World
     static class Lifting
     {
         /// Keep: this belongs inside a cutting and follows its floor. Rail: follows the railway. Done: the heights are final already.
-        public const float Keep = 1e9f, Rail = 2e9f, Done = 3e9f; const float Level = 3.2f, Grid = 4, Around = 40;
+        public const float Keep = 1e9f, Rail = 2e9f, Done = 3e9f; const float Level = 3.2f, Grid = 4, Around = 40, High = 50; // above High, and no part of a house, lies on a flyover
         public struct Part { public int kind, mat, from, to; public float at; } // kind 0 far, 1 near, 2 props, 3 solid
 
         sealed class Field
@@ -27,10 +27,10 @@ namespace HR.World
             if (f.Uneven) { One(d.solid, Mat.Count, d.origin, f, parts, 3, true); d.posts.RemoveAll(q => q.p.y < 30 && Relief.Cut(q.p.x, q.p.z, out _) != null); }
             for (int i = 0; i < d.props.Length; i++)
             {
-                var l = d.props[i]; if (l == null) continue; bool wheels = WorldStreamer.Parked((Prop)i) || (Prop)i is Prop.Fruit or Prop.Snacks or Prop.Cart; var at = new float[l.Count]; Array.Fill(at, float.NaN); foreach (var q in parts) if (q.kind == 2 && q.mat == i) for (int k = q.from; k < q.to; k++) at[k] = q.at; int keep = 0;
+                var l = d.props[i]; if (l == null) continue; bool wheels = WorldStreamer.Parked((Prop)i) || (Prop)i is Prop.Fruit or Prop.Snacks or Prop.Cart; var at = new float[l.Count]; Array.Fill(at, float.NaN); foreach (var q in parts) if (q.kind == 2 && q.mat == i) for (int k = q.from; k < q.to; k++) if (at[k] != Done) at[k] = q.at; int keep = 0;
                 for (int k = 0; k < l.Count; k++)
                 {
-                    var m = l[k]; float x = m.m03, y = m.m13, z = m.m23, a = at[k]; if (float.IsNaN(a) && y < 30 && f.Uneven && Relief.Cut(x, z, out _) != null) continue; m.m13 = Height(f, x, y, z, a);
+                    var m = l[k]; float x = m.m03, y = m.m13, z = m.m23, a = at[k]; if (float.IsNaN(a) && y < 30 && f.Uneven && (Relief.Cut(x, z, out _) != null || wheels && Slope(x, z))) continue; m.m13 = Height(f, x, y, z, a);
                     if (wheels && y < 30) { var p = new Vector3(x, 0, z); var r = Relief.Tilt(p, Quaternion.identity); if (r != Quaternion.identity) { var t = new Vector3(m.m03, m.m13, m.m23); m.m03 = m.m13 = m.m23 = 0; m = Matrix4x4.Rotate(r) * m; m.m03 = t.x; m.m13 = t.y; m.m23 = t.z; } }
                     l[keep++] = m;
                 }
@@ -39,16 +39,19 @@ namespace HR.World
             for (int i = 0; i < d.walls.Count; i++) { var w = d.walls[i]; w.top += f.At((w.a.x + w.b.x) * .5f, (w.a.y + w.b.y) * .5f) - .3f; d.walls[i] = w; }
         }
 
+        /// Too steep or too close to a cutting for something on wheels to stand there.
+        public static bool Slope(float x, float z) { if (!Relief.Rough(x, z)) return false; float lo = 1e9f, hi = -1e9f; for (int i = 0; i < 8; i++) { float a = i * Mathf.PI / 4, u = x + Mathf.Cos(a) * 2.4f, v = z + Mathf.Sin(a) * 2.4f; if (Relief.Cut(u, v, out _) != null) return true; float g = Relief.Ground(u, v); lo = Mathf.Min(lo, g); hi = Mathf.Max(hi, g); } return hi - lo > .62f; }
+
         static float Height(Field f, float x, float y, float z, float at)
         {
-            if (y > Relief.Storey * .5f) return at == Done ? y : Relief.Lift(new Vector3(x, y, z)).y; if (float.IsNaN(at)) return f.At(x, z) + y;
+            if (y > High && !(at < 1e8f)) return at == Done ? y : Relief.Lift(new Vector3(x, y, z)).y; if (float.IsNaN(at)) return f.At(x, z) + y;
             if (at == Done) return y; if (at == Keep) return Relief.Lift(new Vector3(x, y, z)).y; if (at == Rail) return Relief.Rails(x, z) + y;
             float t = Mathf.Clamp01(y / Level); t = t * t * (3 - 2 * t); return (t >= 1 ? at : Mathf.Lerp(f.At(x, z), at, t)) + y;
         }
 
         static void One(MeshBuf b, Mat mat, Vector3 o, Field f, List<Part> parts, int kind, bool flat = false)
         {
-            if (b == null || b.t.Count == 0) return; int m = (int)mat; var at = new List<float>(b.v.Count); for (int i = 0; i < b.v.Count; i++) at.Add(float.NaN); foreach (var q in parts) if (q.kind == kind && (q.mat == m || kind == 3)) for (int i = q.from; i < q.to; i++) at[i] = q.at;
+            if (b == null || b.t.Count == 0) return; int m = (int)mat; var at = new List<float>(b.v.Count); for (int i = 0; i < b.v.Count; i++) at.Add(float.NaN); foreach (var q in parts) if (q.kind == kind && (q.mat == m || kind == 3)) for (int i = q.from; i < q.to; i++) if (at[i] != Done) at[i] = q.at;
             // cut up
             var old = b.t.ToArray(); b.t.Clear(); var mid = new Dictionary<long, int>(); var todo = new Stack<(int a, int b, int c, int deep)>(); var v = b.v;
             for (int i = 0; i < old.Length; i += 3)
@@ -56,7 +59,8 @@ namespace HR.World
                 todo.Push((old[i], old[i + 1], old[i + 2], 0)); while (todo.Count > 0)
                 {
                     var (p, q, r, deep) = todo.Pop(); Vector3 A = v[p], B = v[q], C = v[r]; float ab = Flat(A, B), bc = Flat(B, C), ca = Flat(C, A), most = Mathf.Max(ab, Mathf.Max(bc, ca)), kindAt = at[p]; float cx = (A.x + B.x + C.x) / 3 + o.x, cz = (A.z + B.z + C.z) / 3 + o.z; bool house = kindAt < 1e8f, up = Mathf.Abs(b.n[p].y) > .5f; float low = Mathf.Min(A.y, Mathf.Min(B.y, C.y)), limit = 1e9f; bool gone = false;
-                    if (!flat && kindAt != Done) { bool rough = f.Uneven && Relief.Rough(cx, cz) || kindAt == Rail; if (low > 30) limit = 4; else if (low < 2.6f && !house) limit = up ? rough ? 3.2f : 8.5f : rough ? 3.2f : 24; else if (house && up && low < .3f) limit = 8.5f; }
+                    if (!flat && !house && low < 30 && Mathf.Max(A.y, Mathf.Max(B.y, C.y)) > High) { b.t.Add(p); b.t.Add(q); b.t.Add(r); continue; } // from the ground up to a deck: a corner in between would belong to neither
+                    if (!flat && kindAt != Done) { bool rough = f.Uneven && Relief.Rough(cx, cz) || kindAt == Rail; if (low > High && !house) limit = 4; else if (low < 2.6f && !house) limit = up ? rough ? 3.2f : 8.5f : rough ? 3.2f : 24; else if (house && up && low < .3f) limit = 8.5f; }
                     if (f.Uneven && low < 30 && !(kindAt >= Keep)) { if (Relief.Cut(cx, cz, out _, most + .5f) != null) { limit = Mathf.Min(limit, 1.1f); if (most <= limit * 1.01f) gone = Relief.Cut(cx, cz, out _) != null; } }
                     if (gone) continue; if (most <= limit * 1.01f || deep > 16) { b.t.Add(p); b.t.Add(q); b.t.Add(r); continue; }
                     if (ab >= most) { int k = Half(b, at, mid, p, q); todo.Push((p, k, r, deep + 1)); todo.Push((k, q, r, deep + 1)); } else if (bc >= most) { int k = Half(b, at, mid, q, r); todo.Push((p, q, k, deep + 1)); todo.Push((p, k, r, deep + 1)); } else { int k = Half(b, at, mid, r, p); todo.Push((p, q, k, deep + 1)); todo.Push((k, q, r, deep + 1)); }

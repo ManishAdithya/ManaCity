@@ -1,12 +1,12 @@
 # Chowrastha
-A first-person riding game on the real street map of North Hyderabad: Suchitra, Kompally, Pet Basheerabad, Alwal, Bolarum, Bowenpally, Jeedimetla and Quthbullapur. This is version 2. Version 1 was called Hyderabad Rush, versions 1.1 and 1.2 Mana City, 6 PM. A chowrastha is a place where four roads meet.
+Ride freely through the real streets of North Hyderabad: Suchitra, Kompally, Pet Basheerabad, Alwal, Bolarum, Bowenpally, Jeedimetla and Quthbullapur. No missions, no clock, no points. This is version 3, the final one. Version 1 was called Hyderabad Rush, versions 1.1 and 1.2 Mana City, 6 PM. A chowrastha is a place where four roads meet.
 
-![Suchitra Junction](docs/screenshots/v2-suchitra.jpg)
+![Suchitra Junction](docs/screenshots/v3-suchitra.jpg)
 
 ## Play
 Download the game from [Releases](https://github.com/ManishAdithya/ManaCity/releases) and follow the [installation guide](docs/INSTALL.md). What changed in each version is in the [changelog](CHANGELOG.md).
 
-Run `Chowrastha.exe` (Windows, DirectX 11). Choose a start, then **Free roam**, or **Rush hour**: reach the destination before the clock runs out, without crashing, jumping a red light or riding on the wrong side.
+Run `Chowrastha.exe` (Windows, DirectX 11). Choose where to start, the time of day and whether it rains, then ride. A destination on the map is optional.
 
 | Key | Action | Key | Action |
 |---|---|---|---|
@@ -17,36 +17,38 @@ Run `Chowrastha.exe` (Windows, DirectX 11). Choose a start, then **Free roam**, 
 | A D / Left Right | Steer | F10 | Cinematic camera |
 | H | Horn | F8 | Show less, or hide the display |
 | R | Reset to lane | F1 | All keys, also the **Controls** button at the top |
-| Esc | Pause | | |
+| P | Photo mode | Esc | Pause |
 
-Every key except Esc can be changed in Settings > Controls.
+The riding keys can be changed in Settings > Controls.
 
-| | |
-|---|---|
-| ![Main menu](docs/screenshots/v2-menu.jpg) | ![Riding display](docs/screenshots/v2-riding.jpg) |
-| ![Map and route](docs/screenshots/v2-map.jpg) | ![Settings](docs/screenshots/v2-settings.jpg) |
-
-## New in 2
-- A new name and a new interface: menu, riding display, map with search and directions, pause, settings and keys you can change.
-- Places are named the way people here say them, like "Suchitra, towards Kompally". The list is `Game/Assets/StreamingAssets/World/areas.txt` and can be edited.
-- Suchitra, Kompally, Pet Basheerabad, the highway from Bowenpally and the roads to Alwal, rebuilt by hand from street photos.
-- 45,000 more buildings from open building outlines.
-- Hyderabad traffic: city buses, black-top autos, goods autos, evening queues and people crossing.
-- Engine sounds that follow throttle, gear and load, and no background noise.
-- Dry, dusty roads, trees that keep their shape, and nothing standing inside walls or poles.
+**Photo mode (P)** stops the ride and lets you fly a camera around it: mouse to look, WASD to move, E and Q up and down, Shift faster, wheel for the field of view, Z and X to tilt, H to hide the hints, Enter or click to take the picture. Pictures are saved without the display in `Pictures\Chowrastha`.
 
 | | |
 |---|---|
-| ![Kompally](docs/screenshots/v2-kompally.jpg) | ![Bowenpally highway](docs/screenshots/v2-bowenpally.jpg) |
-| ![Old Alwal Road](docs/screenshots/v2-oldalwal.jpg) | ![Siddipet Road](docs/screenshots/v2-siddipet.jpg) |
+| ![Main menu](docs/screenshots/v3-menu.jpg) | ![Riding display](docs/screenshots/v3-riding.jpg) |
+| ![Map and route](docs/screenshots/v3-map.jpg) | ![Settings](docs/screenshots/v3-settings.jpg) |
 
-The pictures were taken in the game with a fixed camera.
+## New in 3
+- **Free to ride.** No clock, points or penalties. "Rush hour" is only a level of traffic now.
+- **The ground has its shape.** Slopes and dips from open height data. Flyovers to ride over and under, underpasses below the railway, railway and road bridges. The unfinished Kompally flyover is closed.
+- **Morning, evening, sunset, night and monsoon**, with street lamps, lit shops, rain, wet roads and mirrored lights.
+- **More real houses.** Colours, storeys and front type of 737 buildings read from open street photos in all eight areas; more varied fronts, gates, balconies and walls everywhere else.
+- **Streets with character.** Cement lanes, dusty roads without kerbs, water tanks, one-piece trees, buffaloes and zebu cows, people in sarees, salwar kameez and lungis.
+- **Photo mode**, and routes that keep to legal turns and avoid needless U-turns.
+
+| | |
+|---|---|
+| ![Kompally](docs/screenshots/v3-kompally.jpg) | ![Bowenpally highway](docs/screenshots/v3-bowenpally.jpg) |
+| ![Night](docs/screenshots/v3-night.jpg) | ![Monsoon](docs/screenshots/v3-monsoon.jpg) |
+| ![Railway bridge at Alwal](docs/screenshots/v3-alwal.jpg) | ![A side road](docs/screenshots/v3-lane.jpg) |
+
+The pictures were taken in the game, some with a fixed camera.
 
 ## Build
 Needs Unity 6000.3.31f1; Blender 5.3 only to change models. The generated map and models are in the repository.
 
     bash tools/unity.sh setup    # materials, model import settings, scene
-    bash tools/unity.sh build    # writes Builds/V2
+    bash tools/unity.sh build    # writes Builds/V3
     bash tools/unity.sh ui       # builds only the screens, then the game
     bash tools/unity.sh test     # EditMode tests
     bash tools/unity.sh probe    # quick pictures of every model, in Builds/probe
@@ -62,13 +64,15 @@ Options of the game itself:
 
 | Option | Effect |
 |---|---|
-| `-start "Alwal"`, `-vehicle auto`, `-rush` | choose the ride |
+| `-start "Alwal"`, `-vehicle auto` | choose the ride |
+| `-hour Night`, `-monsoon`, `-crowd 2` | time of day (Morning, Evening, Sunset, Night), rain, traffic from 0 to 2 |
+| `-photo 8`, `-superSize 2` | open photo mode after 8 seconds and take a picture, at double size |
 | `-destination Kompally` or `-destination "204,529"` | set a route to a place or to map metres |
 | `-autoplay`, `-seconds 40` | the game rides itself, then quits |
 | `-keys W4,WD1,S2` and `-press M@5,H@20+2` | scripted riding, and single key presses at a time, or held for some seconds |
 | `-menuMove 4` | seconds each camera move behind the menu takes (19) |
 | `-menu`, `-click 1200,500@4`, `-type "Alwal@6"` | stay in the menu, click there, write in the search field of the map |
-| `-checks`, `-checkTraffic` | test reversing, scoring, mirrors and signals, results in the log |
+| `-checks`, `-checkTraffic` | test reversing, mirrors and signals, results in the log |
 | `-camera x,y,z,yaw,pitch` | a fixed camera, `x` must not be negative |
 | `-record ride.mp4 -recordSeconds 45` | film the game in real time (needs ffmpeg and an NVIDIA GPU) |
 
@@ -78,15 +82,18 @@ The 45-second film is made with `-autoplay -rush -destination "204,529" -record 
 - **Map.** `tools/fetch-osm.sh` caches OpenStreetMap; `tools/extract.mjs` turns it into a road graph and 256 m building tiles in metres around Suchitra Circle.
 - **Streets.** `TileBuilder` extrudes each mapped footprint on worker threads and adds windows, shops, balconies, walls, gates, paving and wires. Military land is left empty.
 - **Streaming.** Tiles load around the rider within about 2 ms per frame. Every tree, parked vehicle and prop picks its own detail level, and is drawn in groups.
+- **Ground and storeys.** Physics, traffic, routes and the map think on a flat plane, with flyovers as a second storey. Everything drawn or heard is raised onto the real ground (`Core/Relief.cs`).
 - **Traffic.** Vehicles follow lanes on the left, keep a safe gap, obey signals, yield, overtake, and filter if they are two-wheelers.
 - **Interface.** `UiPrefabs.cs` builds the screens as prefabs from the Chowrastha design kit; `HR.UI` binds them to the ride. Both maps are drawn from the same road graph that traffic and routes use. Telugu names are shaped by a browser engine beforehand (`art/ui/names.mjs`), because the text system of the engine cannot join Telugu letters.
 - **Riding.** Throttle, two brakes, wet grip, lean and dive run at 50 Hz with a smoothed camera; collisions sweep a box and slide along obstacles.
+- **Air.** Four skies and a rain sky set sun, shade, haze and lamps together (`Atmosphere.cs`). The nearest lamps and headlamps are real lights, the others are drawn halos.
 - **Wet road.** A low-resolution mirrored camera feeds the puddles.
 
 ## What is real and what is estimated
 Road layout, mapped footprints and the position of named public places come from OpenStreetMap, and further footprints from Microsoft. These parts are **not** surveyed:
 - Heights of most buildings. Around Suchitra they are measured from open data, elsewhere estimated.
-- All facades, walls, paint and most shop names. They are invented, not copies of real buildings.
+- Facades, walls and paint, except for the hand-built places and 737 buildings whose colours, storeys and kind of front were read by eye from open street photos. Those are listed with their photos in `Game/Assets/StreamingAssets/World/fronts.txt`. Open street photos (49,492 looked up) pass within 20 m of about 11% of the road length, and within 25 m of about 6% of the 120,800 buildings; the others are invented in a local style, not copies.
+- The height of the ground. It comes from a 30 m surface model, smoothed; the depth of underpasses and the height of flyovers are typical values, not measured.
 - Which building carries a named board: it is the mapped building nearest to the place.
 - The places built by hand are approximations made by eye from street photos: colours, boards and proportions, not measured copies. Positions are good to about 8 m. Depths, back sides and many heights are estimated.
 - The photos are not all from one year. Kompally and the Bowenpally highway follow photos from June 2024, Siddipet Road from February 2020, and the flyover works a later state. Shops may have changed since.
@@ -97,15 +104,14 @@ Road layout, mapped footprints and the position of named public places come from
 
 ## Known limits
 - The look does not reach real footage. Facades up close, tree leaves and people still look like a game.
-- The ground is flat. Bridges and underpasses are drawn at street level; only the unfinished flyover stands above the road, and it cannot be ridden.
+- The ground follows a 30 m height model, so small dips, humps and steps in a street are missing.
 - In crowded junctions some vehicles still brake sharply, and now and then one stops for a moment without a clear reason.
-- The clock starts at 6 pm and runs with the ride, but the light stays that of early evening.
+- The clock runs with the ride, but the light stays that of the time of day you chose.
 - Arrival times are estimates from the speed of each road, not from the traffic of the moment.
 - Only the keyboard rides; the mouse works in the menus and on the map. There is no controller support.
 - Pedestrians cannot be hit, and the figure in outside views does not move with the bars.
 - Four of the 29 mapped petrol bunks have no room for a canopy and are left out.
 - The railway crossings have no gates and no trains run.
-- The self-riding mode stays on the highway and does not follow a route that turns off.
 
 ## Tests
 - **Roads.** A box the size of a vehicle is driven down all mapped roads: 31,364 mapped road pieces and 118,717 turns checked, none blocked.

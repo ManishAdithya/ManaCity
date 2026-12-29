@@ -21,34 +21,35 @@ namespace HR.EditorTools
         public static void Run()
         {
             var clock = System.Diagnostics.Stopwatch.StartNew(); TileBuilder.Measure(Library.Get); string strays = Path.Combine(Application.streamingAssetsPath, "World", "strays.txt"), write = Environment.GetEnvironmentVariable("AUDIT_WRITE"); if (write == "new") File.WriteAllText(strays, ""); TileBuilder.ReadStrays(strays); var out1 = new List<string>(); /* AUDIT_WRITE: "new" lists again from nothing what stands in a neighbouring tile's things, "add" keeps the list and adds to it */ TileBuilder.Checked = new(); TileBuilder.Moved = TileBuilder.Gone = 0; var w = WorldData.Load(); var ix = new CityIndex(w); var keys = new HashSet<string>(w.tiles); keys.UnionWith(ix.edgesByTile.Keys); if (Environment.GetEnvironmentVariable("AUDIT_BOX") is string only && only != "") { var q = only.Split(',').Select(int.Parse).ToArray(); int S = (int)w.tileSize; keys.RemoveWhere(k => { var a = k.Split('_'); int x = int.Parse(a[0]) * S, z = int.Parse(a[1]) * S; return x + S < q[0] || x > q[1] || z + S < q[2] || z > q[3]; }); } /* x0,x1,z0,z1: a quick look at one part */
-            var walls = new Dictionary<long, List<Wall>>(); var posts = new Dictionary<long, List<Post>>(); int failed = 0, done = 0; double slowest = 0, total = 0; var times = new List<(double ms, string key)>();
+            Dictionary<long, List<Wall>> wallsLow = new(), wallsUp = new(); Dictionary<long, List<Post>> postsLow = new(), postsUp = new(); /* flyovers are a storey of their own, 60 m up in the flat world */ int failed = 0, done = 0; double slowest = 0, total = 0; var times = new List<(double ms, string key)>();
             Parallel.ForEach(keys, new ParallelOptions { MaxDegreeOfParallelism = Mathf.Max(2, Environment.ProcessorCount / 2) }, key =>
             {
                 var at = key.Split('_'); TileData d; var one = System.Diagnostics.Stopwatch.StartNew(); try { d = TileBuilder.Build(ix, int.Parse(at[0]), int.Parse(at[1])); } catch (Exception e) { Debug.LogException(e); Interlocked.Increment(ref failed); return; }
-                double ms = one.Elapsed.TotalMilliseconds; lock (walls)
+                double ms = one.Elapsed.TotalMilliseconds; lock (wallsLow)
                 {
                     done++; total += ms; times.Add((ms, key)); if (ms > slowest) slowest = ms; var v = d.solid.v;
                     for (int i = 0; i + 3 < v.Count; i += 4)
                     {
-                        if (v[i].y > 1.4f || v[i + 1].y < .2f) continue; var a = new Vector2(v[i].x + d.origin.x, v[i].z + d.origin.z); var b = new Vector2(v[i + 3].x + d.origin.x, v[i + 3].z + d.origin.z); float len = Vector2.Distance(a, b); var seen = new HashSet<long>();
+                        bool up = v[i].y > 30; float y0 = up ? 60 : 0; if (v[i].y > y0 + 1.4f || v[i + 1].y < y0 + .2f) continue; var walls = up ? wallsUp : wallsLow; var a = new Vector2(v[i].x + d.origin.x, v[i].z + d.origin.z); var b = new Vector2(v[i + 3].x + d.origin.x, v[i + 3].z + d.origin.z); float len = Vector2.Distance(a, b); var seen = new HashSet<long>();
                         for (float s = 0; ; s += Cell * .4f) { var p = Vector2.Lerp(a, b, len < .01f ? 0 : Mathf.Min(1, s / len)); if (seen.Add(Key(p.x, p.y))) Put(walls, Key(p.x, p.y), new Wall { a = a, b = b }); if (s >= len) break; }
                     }
-                    foreach (var (p, r, h) in d.posts) Put(posts, Key(p.x, p.z), new Post { p = new Vector2(p.x, p.z), r = r, h = h });
+                    foreach (var (p, r, h) in d.posts) Put(p.y > 30 ? postsUp : postsLow, Key(p.x, p.z), new Post { p = new Vector2(p.x, p.z), r = r, h = h });
                 }
             });
             /// Room around a point, and whether a wall or a post is the nearest thing.
-            float Room(Vector2 q, out bool post) => Near(q, out post, out _);
-            float Near(Vector2 q, out bool post, out Vector2 by)
+            float Room(Vector2 q, out bool post, bool up) => Near(q, out post, out _, up);
+            float Near(Vector2 q, out bool post, out Vector2 by, bool up)
             {
+                var walls = up ? wallsUp : wallsLow; var posts = up ? postsUp : postsLow;
                 float best = 9; post = false; by = default; for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) { long k = Key(q.x + i * 3, q.y + j * 3); if (i != 0 && j != 0) continue; if (walls.TryGetValue(k, out var l)) foreach (var s in l) { float g = Geo.SegDist(q, s.a, s.b); if (g < best) { best = g; post = false; by = (s.a + s.b) * .5f; } } if (posts.TryGetValue(k, out var m)) foreach (var s in m) { float g = Vector2.Distance(q, s.p) - s.r; if (g < best) { best = g; post = true; by = s.p; } } } return best;
             }
-            string Said(Vector2 q) { Near(q, out bool post, out var by); var t = $", in the way {by.x:F1},{by.y:F1}"; if (post) foreach (var l in posts.Values) foreach (var s in l) if (s.p == by) t += $" r{s.r:F2} h{s.h:F1}"; return t; }
+            string Said(Vector2 q, bool up) { var posts = up ? postsUp : postsLow; Near(q, out bool post, out var by, up); var t = $", in the way {by.x:F1},{by.y:F1}"; if (post) foreach (var l in posts.Values) foreach (var s in l) if (s.p == by) t += $" r{s.r:F2} h{s.h:F1}"; return t; }
             var said = new StringBuilder(); int badWall = 0, badPost = 0, metres = 0, turns = 0, badTurn = 0; var bad = new bool[w.edges.Length]; object gate = new object();
             Parallel.For(0, w.edges.Length, i =>
             {
                 var e = w.edges[i]; if (e.length < .5f) return; float want = e.Major ? 1.05f : .8f; bool wall = false, pole = false; Vector2 where = default; float least = 9; int n = 0;
-                foreach (bool forward in e.oneway ? new[] { true } : new[] { true, false }) for (int lane = 0; lane < e.lanes; lane++) for (float s = 0; s <= e.length; s += .8f) { RoadMath.LanePose(e, forward, lane, s, out var p, out _); var q = new Vector2(p.x, p.z); float room = Room(q, out bool post); n++; if (room >= want) continue; if (post) pole = true; else wall = true; if (room < least) { least = room; where = q; } }
-                lock (gate) { metres += n; if (!wall && !pole) return; bad[i] = true; if (wall) badWall++; if (pole) badPost++; said.AppendLine($"lane {e.cls} {i} {e.name} {(wall ? "wall" : "")} {(pole ? "post" : "")} room {least:F2} at {where.x:F0},{where.y:F0}{Said(where)}"); }
+                foreach (bool forward in e.oneway ? new[] { true } : new[] { true, false }) for (int lane = 0; lane < e.lanes; lane++) for (float s = 0; s <= e.length; s += .8f) { RoadMath.LanePose(e, forward, lane, s, out var p, out _); var q = new Vector2(p.x, p.z); float room = Room(q, out bool post, e.level > 0); n++; if (room >= want) continue; if (post) pole = true; else wall = true; if (room < least) { least = room; where = q; } }
+                lock (gate) { metres += n; if (!wall && !pole) return; bad[i] = true; if (wall) badWall++; if (pole) badPost++; said.AppendLine($"lane {e.cls} {i} {e.name} {(wall ? "wall" : "")} {(pole ? "post" : "")} room {least:F2} at {where.x:F0},{where.y:F0}{Said(where, e.level > 0)}"); }
             });
             Parallel.For(0, w.nodes.Length, i =>
             {
@@ -56,7 +57,7 @@ namespace HR.EditorTools
                     {
                         if (f == t) continue; var a = w.edges[f]; var b = w.edges[t]; bool fa = a.b == i, fb = b.a == i; if (!fa && a.oneway || !fb && b.oneway) continue; float end = fa ? a.length - a.trimB : a.length - a.trimA, start = fb ? b.trimA : b.trimB;
                         RoadMath.LanePose(a, fa, 0, end, out var p0, out var d0); RoadMath.LanePose(b, fb, 0, start, out var p1, out var d1); float arc = Mathf.Max(.2f, Vector3.Distance(p0, p1) * 1.1f); Vector3 c0 = p0 + d0 * arc * .36f, c1 = p1 - d1 * arc * .36f; float least = 9; Vector2 where = default; bool post = false;
-                        for (int k = 0; k <= 10; k++) { float u = k / 10f; Vector3 x = Vector3.Lerp(p0, c0, u), y = Vector3.Lerp(c0, c1, u), z = Vector3.Lerp(c1, p1, u); var q3 = Vector3.Lerp(Vector3.Lerp(x, y, u), Vector3.Lerp(y, z, u), u); var q = new Vector2(q3.x, q3.z); float room = Room(q, out bool o); if (room < least) { least = room; where = q; post = o; } }
+                        for (int k = 0; k <= 10; k++) { float u = k / 10f; Vector3 x = Vector3.Lerp(p0, c0, u), y = Vector3.Lerp(c0, c1, u), z = Vector3.Lerp(c1, p1, u); var q3 = Vector3.Lerp(Vector3.Lerp(x, y, u), Vector3.Lerp(y, z, u), u); var q = new Vector2(q3.x, q3.z); float room = Room(q, out bool o, a.level > 0 || b.level > 0); if (room < least) { least = room; where = q; post = o; } }
                         lock (gate) { turns++; if (least < .7f && !bad[f] && !bad[t]) { badTurn++; said.AppendLine($"turn {a.cls}>{b.cls} {f}>{t} {(post ? "post" : "wall")} room {least:F2} at {where.x:F0},{where.y:F0}"); } }
                     }
             });

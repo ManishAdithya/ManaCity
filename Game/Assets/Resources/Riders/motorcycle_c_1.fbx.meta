@@ -17,6 +17,21 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: f003_body
+    second: {fileID: 2100000, guid: d6dc715f0c08754458b1de0fcd9bb4c0, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: f003_head
+    second: {fileID: 2100000, guid: 5406afc2fa2b28045bd2c4a042228a64, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: f003_opacity
+    second: {fileID: 2100000, guid: 6c3158ef199920346b07889bef64621a, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: gap
     second: {fileID: 2100000, guid: ca7b93d4a8bcc6a4aa9e10728b7a87c7, type: 2}
   - first:
@@ -29,6 +44,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: helmet_grey
     second: {fileID: 2100000, guid: de1281782c191024b8d07a1af7720f7a, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: jasmine
+    second: {fileID: 2100000, guid: 1218f55973a4c2c43b9b4b0593d225b5, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
@@ -49,6 +69,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: rubber
     second: {fileID: 2100000, guid: 195623a2be1b1b44189baa0a38094bb3, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: saree_d
+    second: {fileID: 2100000, guid: 00f854deb0e306d459c20120264bb9b2, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
@@ -161,6 +186,6 @@ ModelImporter:
   importBlendShapeDeformPercent: 1
   remapMaterialsIfMaterialImportModeIsNone: 0
   additionalBone: 0
-  userData: hr4 795724
+  userData: hr4 1410780
   assetBundleName: 
   assetBundleVariant: 

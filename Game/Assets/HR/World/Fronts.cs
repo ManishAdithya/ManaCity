@@ -156,7 +156,7 @@ namespace HR.World
         /// Corrugated roof on posts over part of a terrace, or a green net for the plants.
         void Shed(Vector3 c, Vector3 dir, Vector3 nrm, float H, float w, float l, bool net)
         {
-            c.y = H; var met = d.Near(Mat.Metal); foreach (int i in new[] { -1, 1 }) foreach (int j in new[] { -1, 1 }) met.Box(c + dir * i * w * .47f + nrm * j * l * .47f, dir, nrm, .06f, j > 0 ? 2.15f : 2.5f, .06f, Dark); Vector3 a = c - dir * w * .5f + nrm * l * .5f + Vector3.up * 2.12f, b = a + dir * w, k = -nrm * l + Vector3.up * .36f; var m = d.Far(net ? Mat.Paint : Mat.Iron); var col = net ? S(56, 132, 86) : C(196, 200, 204); m.Panel(a, a + k, b + k, b, col); m.Panel(b, b + k, a + k, a, Shade(col, .6f));
+            c.y = H; var met = d.Far(Mat.Metal); foreach (int i in new[] { -1, 1 }) foreach (int j in new[] { -1, 1 }) met.Box(c + dir * i * w * .47f + nrm * j * l * .47f, dir, nrm, .06f, j > 0 ? 2.15f : 2.5f, .06f, Dark); Vector3 a = c - dir * w * .5f + nrm * l * .5f + Vector3.up * 2.12f, b = a + dir * w, k = -nrm * l + Vector3.up * .36f; var m = d.Far(net ? Mat.Paint : Mat.Iron); var col = net ? S(56, 132, 86) : C(196, 200, 204); m.Panel(a, a + k, b + k, b, col); m.Panel(b, b + k, a + k, a, Shade(col, .6f));
         }
 
         /// Street face of a compound wall. 0 plain, 1 framed panels, 2 low wall with a steel rail, 3 a painted band and coping, 4 pierced blocks along the top.

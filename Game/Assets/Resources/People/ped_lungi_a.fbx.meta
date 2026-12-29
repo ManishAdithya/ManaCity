@@ -1,5 +1,5 @@
 fileFormatVersion: 2
-guid: dfb626663e40abb47b9c7f0727b0f90f
+guid: 74f904ae5fe58234ca440566cbd1f3ca
 ModelImporter:
   serializedVersion: 24300
   internalIDToNameTable: []
@@ -7,18 +7,18 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
-      name: f003_body
-    second: {fileID: 2100000, guid: d6dc715f0c08754458b1de0fcd9bb4c0, type: 2}
+      name: lungi_a
+    second: {fileID: 2100000, guid: 6da926c88f7c43d41b56ae9655a6478a, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
-      name: f003_head
-    second: {fileID: 2100000, guid: 5406afc2fa2b28045bd2c4a042228a64, type: 2}
+      name: m001_body
+    second: {fileID: 2100000, guid: d7b1e64121527a54cbb95f3e4026b9a0, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
-      name: f003_opacity
-    second: {fileID: 2100000, guid: 6c3158ef199920346b07889bef64621a, type: 2}
+      name: m001_head
+    second: {fileID: 2100000, guid: 49d6c8afbeaaa5f4bb17f7b65a8c4e4c, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0
@@ -114,7 +114,7 @@ ModelImporter:
     sortHierarchyByName: 1
     importPhysicalCameras: 1
     importVisibility: 1
-    importBlendShapes: 1
+    importBlendShapes: 0
     importCameras: 0
     importLights: 0
     nodeNameCollisionStrategy: 1
@@ -179,6 +179,6 @@ ModelImporter:
   importBlendShapeDeformPercent: 1
   remapMaterialsIfMaterialImportModeIsNone: 0
   additionalBone: 0
-  userData: 
+  userData: hr4 887404
   assetBundleName: 
   assetBundleVariant: 

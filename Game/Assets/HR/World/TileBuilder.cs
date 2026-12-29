@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using HR.Core;
 using UnityEngine;
 
@@ -65,7 +66,7 @@ namespace HR.World
             if (ix.railsByTile.TryGetValue(key, out var rl)) { var m = b.d.Mark(); foreach (int q in rl) b.Track(ix.w.rails[q]); b.d.Stand(m, Lifting.Rail); } b.Overpasses(S);
             if (ix.areasByTile.TryGetValue(key, out var al)) foreach (int a in al) b.Zone(ix.w.areas[a]);
             if (ix.edgesByTile.TryGetValue(key, out var el)) foreach (int e in el) { var g = ix.w.edges[e]; if (g.level > 0) continue; bool dive = Dives(g); var m = dive ? b.d.Mark() : null; b.Road(g); if (dive) b.d.Stand(m, Lifting.Keep); }
-            if (ix.nodesByTile.TryGetValue(key, out var nl)) foreach (int n in nl) b.Junction(ix.w.nodes[n]);
+            if (ix.nodesByTile.TryGetValue(key, out var nl)) foreach (int n in nl) { int dives = 0; foreach (int e in ix.w.nodes[n].edges) if (Dives(ix.w.edges[e])) dives++; var m = dives > 1 ? b.d.Mark() : null; b.Junction(ix.w.nodes[n]); if (m != null) b.d.Stand(m, Lifting.Keep); }
             b.Towers(S); foreach (var q in ix.Buildings(key)) if (!b.Tank(q)) b.Stands(q); if (el != null) foreach (int e in el) foreach (var q in ix.Frontage(e)) { b.Stands(q); b.Forecourt(q); }
             b.Scrub(S); b.Untangle(S); Lifting.Apply(b.d, S); b.d.Cut(S); return b.d;
         }
@@ -89,7 +90,7 @@ namespace HR.World
         }
         readonly List<Vector3> taken = new List<Vector3>(); // x, z, radius already used by something large
         /// Room for something of this size: clear of buildings, of other roads, and (own) of the road it belongs to, which can come back at a bend.
-        bool Free(Vector3 p, float building, float road, int ignore = -1, float own = .3f) { var q = new Vector2(p.x, p.z); foreach (var t in taken) if ((t.x - q.x) * (t.x - q.x) + (t.y - q.y) * (t.y - q.y) < t.z * t.z) return false; return ix.RoadGap(q, ignore) > road && (ignore < 0 || ix.RoadGap(q) > own) && !Built(q, building); }
+        bool Free(Vector3 p, float building, float road, int ignore = -1, float own = .3f) { var q = new Vector2(p.x, p.z); foreach (var t in taken) if ((t.x - q.x) * (t.x - q.x) + (t.y - q.y) * (t.y - q.y) < t.z * t.z) return false; if (building > .35f && Lifting.Slope(p.x, p.z)) return false; return ix.RoadGap(q, ignore) > road && (ignore < 0 || ix.RoadGap(q) > own) && !Built(q, building); }
         bool Clear(Vector3 a, Vector3 b, float room) {  if (ix.Corner((a.x + b.x) * .5f, (a.z + b.z) * .5f)) room = Mathf.Max(room, 1.25f); int n = Mathf.Max(4, Mathf.CeilToInt(Vector3.Distance(a, b) / 1.5f)); for (int i = 0; i <= n; i++) { var q = Vector3.Lerp(a, b, (float)i / n); if (ix.RoadGap(new Vector2(q.x, q.z)) < room) return false; } return true; }
         static float Yaw(Vector3 dir) => Mathf.Atan2(dir.x, dir.z) * Mathf.Rad2Deg;
 
@@ -435,7 +436,7 @@ namespace HR.World
             float style = ind ? -1 : shop && b.area > 3000 ? 3 : shop && floors > 3 && r.Next() < .4f ? 3 : r.Int(3); var sight = faith == "" && !ind && Seen.TryGetValue(b.id, out var sawn) ? sawn : null; if (sight != null) { glass = sight.face == 'g'; clad = 255; if (!glass && style > 2.5f) style = r.Int(3); paint = sight.wall; trim = sight.trim; } if (glass) style = 4; var fac = d.Far(Mat.Facade); float fh = H / floors; uint own2 = Geo.Hash("f" + b.id);
             // the lanes are colourful: a scheme of two or three paints, and a way the front is put together (Fronts.cs)
             var look = faith == "" && !ind && style < 2.5f ? Plan(b, shop, floors, Vector2.Distance(p[b.front], p[(b.front + 1) % n])) : null; if (look != null && clad == 0) look.bright = false; if (look is { bright: true }) { paint = look.wall; trim = look.trim; clad = 255; if (look.face == Build4.Frame) bare = false; } else if (look != null) { look.wall = paint; look.trim = trim; look.other = r.Next() < .5f ? White : Shade(trim, 1.2f); look.wall.a = 255; } float hall = 0; if (look is { stilts: true }) { Vector2 fa = p[b.front], fb = p[(b.front + 1) % n], ff = (fb - fa).normalized, fi = new Vector2(-ff.y, ff.x); foreach (float t in new[] { 5.4f, 4.2f, 3f }) if (Geo.Inside(fa + ff * .4f + fi * (t + .5f), p) && Geo.Inside(fb - ff * .4f + fi * (t + .5f), p) && Geo.Inside((fa + fb) * .5f + fi * (t + .5f), p)) { hall = t; break; } if (hall == 0) look.stilts = false; }
-            if (look != null && look.stairs > 0 && ix.RoadGap((p[b.front] + p[(b.front + 1) % n]) * .5f) < 2.3f) look.stairs = 0; float base0 = shop ? .25f : .45f;
+            if (look != null && look.stairs > 0) { Vector2 u = p[b.front], v = p[(b.front + 1) % n], o = (v - u).normalized; o = new Vector2(o.y, -o.x); if (Vector2.Dot(o, (u + v) * .5f - new Vector2(p.Average(q => q.x), p.Average(q => q.y))) < 0) o = -o; for (int k = 0; k <= 8 && look.stairs > 0; k++) if (ix.RoadGap(Vector2.Lerp(u, v, k / 8f) + o * Mathf.Max(look.dep, 1.15f)) < .9f) look.stairs = 0; } float base0 = shop ? .25f : .45f;
             // side walls are often left in grey cement
             var runs = new List<(Vector2 a, Vector2 c, bool front, Color32 paint)>(); int main = b.front; float wide = 0;
             for (int i = 0; i < n; i++)

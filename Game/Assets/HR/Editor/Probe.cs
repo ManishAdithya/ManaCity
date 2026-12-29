@@ -33,14 +33,15 @@ namespace HR.EditorTools
             }
             foreach (var id in VehicleIds.Traffic.Concat(new[] { "auto_cng", "scooter_b", "motorcycle_b", "motorcycle_c", "hatchback_b", "suv_b", "bus_b", "truck_b", "auto_black", "auto_goods", "hatchback_c", "sedan_b", "suv_c", "bus_blue", "bus_white", "truck_box", "truck_tank" }))
             {
-                var v = Object.Instantiate(VehicleIds.Load(id)); v.transform.rotation = Quaternion.identity; var r = Resources.Load<GameObject>("Riders/" + id + "_0"); if (r) Object.Instantiate(r, v.transform, false).transform.localRotation = Quaternion.identity; float d = id.StartsWith("bus") || id == "truck" ? 3f : id.StartsWith("scooter") || id.StartsWith("motorcycle") ? 1f : 1.7f; cam.fieldOfView = 40; Look(cam, new Vector3(-2.1f, 1.8f, 2.4f) * d, new Vector3(0, .8f, 0)); Save(cam, "t_" + id + "_f"); Look(cam, new Vector3(1.9f, 1.7f, -2.6f) * d, new Vector3(0, .8f, 0)); Save(cam, "t_" + id + "_r"); Object.DestroyImmediate(v);
+                var v = Object.Instantiate(VehicleIds.Load(id)); v.transform.rotation = Quaternion.identity; var r = Resources.Load<GameObject>("Riders/" + id + (id == "scooter" || id == "motorcycle_b" || id == "motorcycle_c" ? "_1" : "_0")); if (r) Object.Instantiate(r, v.transform, false).transform.localRotation = Quaternion.identity; float d = id.StartsWith("bus") || id == "truck" ? 3f : id.StartsWith("scooter") || id.StartsWith("motorcycle") ? 1f : 1.7f; cam.fieldOfView = 40; Look(cam, new Vector3(-2.1f, 1.8f, 2.4f) * d, new Vector3(0, .8f, 0)); Save(cam, "t_" + id + "_f"); Look(cam, new Vector3(1.9f, 1.7f, -2.6f) * d, new Vector3(0, .8f, 0)); Save(cam, "t_" + id + "_r"); Object.DestroyImmediate(v);
             }
             // walkers move towards +Z, so the camera in front must see faces
-            for (int i = 0; i < 9; i++)
+            var folk = Resources.LoadAll<GameObject>("People").OrderBy(p => p.name.Any(char.IsDigit) ? 0 : 1).ToArray(); Animation Still(GameObject v) => v.GetComponentInChildren<Animation>();
+            for (int i = 0; i < folk.Length; i++)
             {
-                var p = Resources.Load<GameObject>("People/ped_" + i); if (!p) continue; var v = Object.Instantiate(p); v.transform.position = new Vector3((i - 4) * .8f, 0, 0); v.transform.localRotation = Quaternion.Euler(0, 180, 0); var an = v.GetComponentInChildren<Animation>(); if (an) an.GetClip("walk").SampleAnimation(an.gameObject, .1f); if (i == 0) Tell(log, v.transform, 0);
+                int row = i % 9; var v = Object.Instantiate(folk[i]); v.transform.position = new Vector3((row - 4) * .8f, 0, i / 9 * 30); v.transform.localRotation = Quaternion.Euler(0, 180, 0); var an = Still(v); if (an) an.GetClip("walk").SampleAnimation(an.gameObject, .1f); if (i == 0) Tell(log, v.transform, 0);
             }
-            cam.fieldOfView = 40; Look(cam, new Vector3(-1.5f, 1.6f, 5.2f), new Vector3(0, .9f, 0)); Save(cam, "people");
+            cam.fieldOfView = 58; for (int i = 0; i * 9 < folk.Length; i++) { Look(cam, new Vector3(-1, 1.6f, i * 30 + 5.2f), new Vector3(0, .9f, i * 30)); Save(cam, "people" + i); }
             File.WriteAllText(Out + "probe.txt", log.ToString()); Debug.Log("HR PROBE DONE");
         }
         static void Look(Camera c, Vector3 p, Vector3 t) => c.transform.SetPositionAndRotation(p, Quaternion.LookRotation(t - p));
