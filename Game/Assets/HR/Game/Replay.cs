@@ -230,8 +230,43 @@ namespace HR.Game
             aim = tour ? Mathf.Clamp(aim,min,max) : Mathf.Clamp(aim,lane-w*.2f,lane+w*(l.edge.lanes-.8f));
             float move = Mathf.Clamp(aim-side,-1,1)*Mathf.Min(2.4f,rider.state.speed*.22f)*dt;
             var beside = t.position+Vector3.up*.88f+t.right*(Mathf.Sign(move)*.55f);
-            if (!Physics.CheckBox(beside,new Vector3(.45f,.6f,1.3f),t.rotation,1<<Layers.Traffic,QueryTriggerInteraction.Ignore)) side += move;
+            int mask = (1<<Layers.Traffic) | (tour ? 1<<Layers.Static : 0);
+            if (!Physics.CheckBox(beside,new Vector3(.45f,.6f,1.3f),t.rotation,mask,QueryTriggerInteraction.Ignore)) side += move;
             return side-RoadMath.LaneOffset(l.edge,l.lane);
+        }
+
+        // On a tight turn the two offset lane ends may be several metres
+        // apart. Follow the same trimmed junction as traffic, never a chord
+        // across the inside corner or a straight ray into the far wall.
+        void TourPose(int index,float s,float offset,out Vector3 p,out Vector3 d)
+        {
+            var lane = highway[index];
+            lane.s = s;
+            lane.Pose(out p,out d);
+            p += RoadMath.Right(d)*offset;
+            if (s>=lane.Start && s<=lane.Stop) return;
+            bool entering = s>lane.Stop;
+            var before = entering ? lane : highway[index==0 ? highway.Count-2 : index-1];
+            var after = entering ? highway[index+1] : lane;
+            float length = before.edge.length-before.Stop+after.Start;
+            if (length<.25f) return;
+            float u = Mathf.Clamp01(entering ? (s-before.Stop)/length : 1-(after.Start-s)/length);
+            before.s = before.Stop;
+            after.s = after.Start;
+            before.Pose(out var a,out var from);
+            after.Pose(out var b,out var to);
+            a.y = b.y = lane.edge.level;
+            float width = rider.model.half.x+.12f;
+            float line = RoadMath.LaneOffset(lane.edge,lane.lane)+offset;
+            a += RoadMath.Right(from)*Traffic.RoadOffset(before,width,line-RoadMath.LaneOffset(before.edge,before.lane));
+            b += RoadMath.Right(to)*Traffic.RoadOffset(after,width,line-RoadMath.LaneOffset(after.edge,after.lane));
+            float arm = Vector3.Distance(a,b)*.39f;
+            var c = a+from*arm;
+            var e = b-to*arm;
+            float v = 1-u;
+            p = a*(v*v*v)+3*c*(v*v*u)+3*e*(v*u*u)+b*(u*u*u);
+            var direction = v*v*(c-a)+2*u*v*(e-c)+u*u*(b-e);
+            if (direction.sqrMagnitude>.0001f) d = direction.normalized;
         }
 
         void Follow(Navigation path)
@@ -264,7 +299,7 @@ namespace HR.Game
         {
             var ride = Ride.Main;
             var t = rider.transform;
-            if (ride.guiding && ride.nav!=following)
+            if (!tour && ride.guiding && ride.nav!=following)
             {
                 following = ride.nav;
                 Follow(following);
@@ -300,11 +335,20 @@ namespace HR.Game
                 if (corner<.8f) desired = Mathf.Min(desired,Mathf.Sqrt(Mathf.Max(0,along-3)*6+(corner<-.6f ? 4 : 15)));
             }
             float sight = Mathf.Clamp(l.edge.length-progress+1,2,40);
-            if (rider.Sweep(t.position,Vector3.up*.88f,new Vector3(rider.model.half.x,.6f,1),t.forward,t.rotation,sight,out var hit) &&
+            Vector3 probe = t.forward;
+            if (tour)
+            {
+                float offset = float.IsNaN(side) ? 0 : side-RoadMath.LaneOffset(l.edge,l.lane);
+                TourPose(routeIndex,progress,offset,out _,out probe);
+                if (progress<l.Start || progress>l.Stop) sight = Mathf.Min(sight,4);
+                gap = Walkers.Main.Gap(t.position,probe,rider.model.half,gap);
+            }
+            if (rider.Sweep(t.position,Vector3.up*.88f,new Vector3(rider.model.half.x,.6f,1),probe,
+                tour ? Quaternion.LookRotation(probe) : t.rotation,sight,out var hit) &&
                 hit.distance<gap)
             {
                 gap = hit.distance;
-                leader = Traffic.Main.Pace(hit.rigidbody,t.forward);
+                leader = Traffic.Main.Pace(hit.rigidbody,probe);
             }
             float v = Traffic.Follow(rider.state.speed,desired,gap,leader,dt);
             bool arrived = remaining<.45f && v<.4f;
@@ -325,8 +369,14 @@ namespace HR.Game
                 l = highway[routeIndex];
             }
             l.s = progress;
-            l.Pose(out var point,out var dir);
-            point += RoadMath.Right(dir)*Weave(l,t,dt);
+            float shift = Weave(l,t,dt);
+            Vector3 point,dir;
+            if (tour) TourPose(routeIndex,progress,shift,out point,out dir);
+            else
+            {
+                l.Pose(out point,out dir);
+                point += RoadMath.Right(dir)*shift;
+            }
             float turn = Mathf.Clamp(Vector3.SignedAngle(t.forward,dir,Vector3.up)/22,-1,1);
             rider.throttle = v>0 && v>=rider.state.speed ? .7f : 0;
             rider.state.Step(rider.throttle,turn,rider.throttle==0 ? 1 : 0,0,rider.auto,Handling.WetRoad,dt);
