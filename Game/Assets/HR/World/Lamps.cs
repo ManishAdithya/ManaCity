@@ -10,7 +10,9 @@ namespace HR.World
     {
         struct Spot { public Vector3 p, dir; public Color c; public float power, range, halo; public bool shop; }
         const int Pool = 44; const float Reach = 78, HaloReach = 420; readonly UnityEngine.Light[] pool = new UnityEngine.Light[Pool]; readonly Dictionary<object, Spot[]> tiles = new Dictionary<object, Spot[]>(); readonly List<(float d, Spot s)> near = new List<(float, Spot)>(256);
-        readonly Matrix4x4[] at = new Matrix4x4[400]; readonly Vector4[] tint = new Vector4[400]; Mesh card; MaterialPropertyBlock block; static readonly int GlowId = Shader.PropertyToID("_Glow"); static Lamps one; Vector3 last; float again;
+        // halos are gathered twice a second, or after a few metres, and then only drawn: walking through every lamp of the town in every frame is slow
+        sealed class Sheet { public readonly Matrix4x4[] at = new Matrix4x4[400]; public readonly Vector4[] tint = new Vector4[400]; public int n; } readonly List<Sheet> sheets = new List<Sheet>(); Vector3 gathered; float stale, shone;
+        Mesh card; MaterialPropertyBlock block; static readonly int GlowId = Shader.PropertyToID("_Glow"); static Lamps one; Vector3 last; float again;
         static readonly Color Sodium = new Color(1, .62f, .26f), Led = new Color(.86f, .93f, 1), Warm = new Color(1, .80f, .54f);
         void Awake() => one = this;
 
@@ -28,9 +30,9 @@ namespace HR.World
                 }
             }
             if (shops != null) foreach (var (p, n, w) in shops) { uint h = (uint)(Mathf.RoundToInt(p.x * 5) * 73856093 ^ Mathf.RoundToInt(p.z * 5) * 19349663); if (h % 100 < 22) continue; l.Add(new Spot { p = p, dir = (n + Vector3.down * .9f).normalized, c = h % 3 == 0 ? Warm : h % 3 == 1 ? Led : new Color(1, .93f, .82f), power = 9 + w * 2.2f, range = 8.5f, halo = 0, shop = true }); }
-            one.tiles[key] = l.ToArray(); one.again = 0;
+            one.tiles[key] = l.ToArray(); one.again = 0; one.stale = 0;
         }
-        internal static void Leave(object key) { if (one) { one.tiles.Remove(key); one.again = 0; } }
+        internal static void Leave(object key) { if (one) { one.tiles.Remove(key); one.again = 0; one.stale = 0; } }
         /// Where the arm of the pole model holds the lamp.
         const float Arm = 1.7f;
 
@@ -51,9 +53,13 @@ namespace HR.World
                 }
             }
             // halos
-            int n = 0; var rp = new RenderParams(Library.Get.glow) { worldBounds = new Bounds(e, Vector3.one * HaloReach * 2), camera = cam, matProps = block, shadowCastingMode = ShadowCastingMode.Off, receiveShadows = false, layer = 1 };
-            foreach (var t in tiles.Values) foreach (var s in t) { if (s.halo <= 0) continue; var d = s.p - e; if (d.sqrMagnitude > HaloReach * HaloReach || Vector3.Dot(d, f) < 0) continue; at[n] = Matrix4x4.Translate(s.p); var c = s.c * (1.6f * level); tint[n++] = new Vector4(c.r, c.g, c.b, s.halo); if (n == 400) { Flush(rp, n); n = 0; } } if (n > 0) Flush(rp, n);
+            stale -= Time.unscaledDeltaTime; if (stale <= 0 || (e - gathered).sqrMagnitude > 64 || Mathf.Abs(shone - level) > .01f)
+            {
+                stale = .5f; gathered = e; shone = level; foreach (var s in sheets) s.n = 0; int w = 0;
+                foreach (var t in tiles.Values) foreach (var s in t) { if (s.halo <= 0) continue; var d = s.p - e; if (d.sqrMagnitude > HaloReach * HaloReach) continue; if (w == sheets.Count) sheets.Add(new Sheet()); var q = sheets[w]; q.at[q.n] = Matrix4x4.Translate(s.p); var c = s.c * (1.6f * level); q.tint[q.n++] = new Vector4(c.r, c.g, c.b, s.halo); if (q.n == 400) w++; }
+            }
+            var rp = new RenderParams(Library.Get.glow) { worldBounds = new Bounds(e, Vector3.one * HaloReach * 2), camera = cam, matProps = block, shadowCastingMode = ShadowCastingMode.Off, receiveShadows = false, layer = 1 };
+            foreach (var s in sheets) if (s.n > 0) { block.SetVectorArray(GlowId, s.tint); Graphics.RenderMeshInstanced(rp, card, 0, s.at, s.n); }
         }
-        void Flush(RenderParams rp, int n) { block.SetVectorArray(GlowId, tint); Graphics.RenderMeshInstanced(rp, card, 0, at, n); }
     }
 }

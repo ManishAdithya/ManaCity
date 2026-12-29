@@ -26,7 +26,7 @@ namespace HR.World
                 var mode = s == 0 ? ShadowCastingMode.On : s == 2 ? ShadowCastingMode.ShadowsOnly : ShadowCastingMode.Off; foreach (var r in casters) { r.shadowCastingMode = mode; r.forceRenderingOff = s == 3; }
             }
         }
-        struct Part { public bool paint; public Mesh mesh; public Material mat; public int sub; public Matrix4x4 local; }
+        struct Part { public bool paint, bark; public Mesh mesh; public Material mat; public int sub; public Matrix4x4 local; }
 
         CityIndex index; Library lib; readonly Dictionary<long, Tile> live = new Dictionary<long, Tile>(); readonly HashSet<long> pending = new HashSet<long>(), known = new HashSet<long>(); static long Id(int x, int z) => ((long)x << 32) ^ (uint)z; readonly ConcurrentQueue<(int x, int z, TileData d, Exception e)> done = new ConcurrentQueue<(int, int, TileData, Exception)>();
         readonly List<Part>[] parts = new List<Part>[(int)Prop.Count], far1 = new List<Part>[(int)Prop.Count], far2 = new List<Part>[(int)Prop.Count]; static readonly float[] Reach = { 380, 380, 380, 380, 260, 380, 380, 380, 330, 85, 45, 230, 260, 120, 120, 150, 90, 70, 70, 80, 70, 60, 80, 70, 60, 50, 90, 80, 80, 120, 120, 120, 150, 170, 170, 170, 170, 170, 170, 170, 190, 130, 130, 75, 260, 75, 130, 220, 330, 300, 380, 380, 380, 130, 230, 170, 200, 300, 300, 300, 300, 300 };
@@ -51,7 +51,7 @@ namespace HR.World
         static List<Part> Collect(GameObject g)
         {
             var l = new List<Part>(); if (!g) return l;
-            foreach (var f in g.GetComponentsInChildren<MeshFilter>(true)) { var r = f.GetComponent<MeshRenderer>(); if (!r || f.name.StartsWith("Mirror") || f.name == "Gauge") continue; for (int s = 0; s < f.sharedMesh.subMeshCount; s++) { var m = r.sharedMaterials[Mathf.Min(s, r.sharedMaterials.Length - 1)]; if (m) l.Add(new Part { paint = m.name == "paint", mesh = f.sharedMesh, mat = m, sub = s, local = g.transform.worldToLocalMatrix * f.transform.localToWorldMatrix }); } }
+            foreach (var f in g.GetComponentsInChildren<MeshFilter>(true)) { var r = f.GetComponent<MeshRenderer>(); if (!r || f.name.StartsWith("Mirror") || f.name == "Gauge") continue; for (int s = 0; s < f.sharedMesh.subMeshCount; s++) { var m = r.sharedMaterials[Mathf.Min(s, r.sharedMaterials.Length - 1)]; if (m) l.Add(new Part { paint = m.name == "paint", bark = m.name.StartsWith("bark"), mesh = f.sharedMesh, mat = m, sub = s, local = g.transform.worldToLocalMatrix * f.transform.localToWorldMatrix }); } }
             return l;
         }
 
@@ -147,11 +147,12 @@ namespace HR.World
         List<Part> Crown(int p, int lod) => lod == 0 ? parts[p] : lod < 3 ? far1[p] : far2[p];
         void DrawProps()
         {
-            var cam = Hub.Camera; if (!cam || index == null) return; var eye = cam.transform.position; Shader.SetGlobalVector(EyeId, eye); Hide(eye); if (offProps) return; GeometryUtility.CalculateFrustumPlanes(cam, planes); foreach (var k in live2) { k.m.Clear(); k.shade.Clear(); foreach (var l in k.tint) l?.Clear(); } live2.Clear();
+            var cam = Hub.Camera; if (!cam || index == null) return; var eye = cam.transform.position; Shader.SetGlobalVector(EyeId, eye); long t2 = Cost.Start(); Hide(eye); Cost.Stop("hide", t2); if (offProps) return; GeometryUtility.CalculateFrustumPlanes(cam, planes); foreach (var k in live2) { k.m.Clear(); k.shade.Clear(); foreach (var l in k.tint) l?.Clear(); } live2.Clear();
             Vector3 n0 = planes[0].normal, n1 = planes[1].normal, n2 = planes[2].normal, n3 = planes[3].normal; float d0 = planes[0].distance, d1 = planes[1].distance, d2 = planes[2].distance, d3 = planes[3].distance;
             foreach (var t in live.Values) foreach (var (p, m, b) in t.props)
                 {
                     float reach = Reach[(int)p] * reachScale; if (b.SqrDistance(eye) > reach * reach) continue; float size = Size(p); bool tree = p <= Prop.Palm, parked = Parked(p) || p == Prop.Fruit || p == Prop.Snacks || p == Prop.Cow; float back = tree ? 95 : 48; bool tall = tree || p == Prop.Pole || p == Prop.Lamp || p >= Prop.Shelter && p != Prop.Pump && p < Prop.Hedge; bool all = Hidden(b); float rad = size * (tree ? .62f : .75f), top = tree ? 1.25f : 1; float shadeFront = tree ? 100 : tall ? 60 : parked ? 32 : 16, shadeBack = tree ? 55 : tall ? 50 : 7; if (Atmosphere.Shade < shadeFront) shadeFront = Atmosphere.Shade; if (Atmosphere.Shade < shadeBack) shadeBack = Atmosphere.Shade;
+                    if (b.SqrDistance(eye) > (back + size) * (back + size)) { var wide = b; wide.Expand(size * 4); if (!GeometryUtility.TestPlanesAABB(planes, wide)) continue; } // a whole tile of them behind the rider
                     for (int i = 0; i < m.Length; i++)
                     {
                         var c = new Vector3(m[i].m03, m[i].m13 + size * .4f, m[i].m23); float dist = Vector3.Distance(c, eye); if (dist > reach) continue; bool unseen = all || sky.Ready && dist > 12 && sky.Hidden(c.x, c.z, tree ? rad * Mathf.Max(1, m[i].m11) : rad, m[i].m13 + size * top * (tree ? Mathf.Max(1, m[i].m11) : 1)); if (unseen && dist > shadeFront) continue;
@@ -191,7 +192,7 @@ namespace HR.World
         void Send(Bucket k, Part q, Material mat, List<Matrix4x4> m, int lod, ShadowCastingMode shadow, int layer)
         {
             calls++; callsBy[(int)k.p]++;
-            var rp = new RenderParams(mat) { worldBounds = k.b, forceMeshLod = Mathf.Min(lod < 0 ? q.mat.name.StartsWith("bark") ? -2 * lod : 0 : lod, Mathf.Max(0, q.mesh.lodCount - 1)), shadowCastingMode = shadow, receiveShadows = true, layer = layer };
+            var rp = new RenderParams(mat) { worldBounds = k.b, forceMeshLod = Mathf.Min(lod < 0 ? q.bark ? -2 * lod : 0 : lod, Mathf.Max(0, q.mesh.lodCount - 1)), shadowCastingMode = shadow, receiveShadows = true, layer = layer };
             for (int a = 0; a < m.Count; a += 400) { int n = Mathf.Min(400, m.Count - a); if (q.local.isIdentity) Graphics.RenderMeshInstanced(rp, q.mesh, q.sub, m, n, a); else { for (int i = 0; i < n; i++) scratch[i] = m[a + i] * q.local; Graphics.RenderMeshInstanced(rp, q.mesh, q.sub, scratch, n); } }
         }
 
