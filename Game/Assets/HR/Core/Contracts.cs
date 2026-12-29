@@ -62,7 +62,12 @@ namespace HR.Core
         public static float Dark;
         /// 0 dry .. 1 heavy rain: sound, spray, grip.
         public static float Rain;
+        /// Every vehicle on the road with its lamps, for HR.World to light after dark.
+        public static readonly HashSet<Lit> Lamps = new HashSet<Lit>();
     }
+
+    /// Lamps of one vehicle, in the space of `at`.
+    public sealed class Lit { public Transform at; public Vector3 head, tail, half; public bool single, brake; }
 
     /// Cost of each system this frame in milliseconds, for -trace. Costs nothing when tracing is off.
     public static class Cost

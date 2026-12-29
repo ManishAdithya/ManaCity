@@ -98,7 +98,7 @@ namespace HR.World
             if (drop != null) foreach (var k in drop) { dropped++; var t = live[k]; Drop(t); live.Remove(k); changes++; index.Forget(t.data.key); }
         }
 
-        void Drop(Tile t) { foreach (var m in t.root.GetComponentsInChildren<MeshFilter>(true)) Destroy(m.sharedMesh); foreach (var c in t.root.GetComponentsInChildren<MeshCollider>(true)) Destroy(c.sharedMesh); Destroy(t.root); }
+        void Drop(Tile t) { Lamps.Leave(t); foreach (var m in t.root.GetComponentsInChildren<MeshFilter>(true)) Destroy(m.sharedMesh); foreach (var c in t.root.GetComponentsInChildren<MeshCollider>(true)) Destroy(c.sharedMesh); Destroy(t.root); }
 
         int gcWas, dropped; double spent; string step = "", what = "";
         System.Collections.IEnumerator raising;
@@ -114,7 +114,7 @@ namespace HR.World
             if (d.solid.t.Count > 0) { var mc = s.AddComponent<MeshCollider>(); mc.cookingOptions = MeshColliderCookingOptions.UseFastMidphase; var sm = d.solid.Upload("Solid", true); var id = sm.GetEntityId(); Interlocked.Increment(ref working); var bake = Task.Run(() => { try { Physics.BakeMesh(id, false, MeshColliderCookingOptions.UseFastMidphase); } finally { Interlocked.Decrement(ref working); } }); while (!bake.IsCompleted) yield return bake; mc.sharedMesh = sm; what = "posts"; yield return null; }
             int placed = 0; GameObject bin = null; foreach (var (p, r, h) in d.posts) { if (placed++ % 12 == 0) { if (placed > 1) yield return null; what = "posts"; bin = new GameObject("Posts") { layer = Layers.Static }; bin.transform.SetParent(t.root.transform, false); } var c = bin.AddComponent<CapsuleCollider>(); c.center = p - d.origin + Vector3.up * h * .5f; c.radius = r; c.height = h; }
             for (int i = 0; i < d.farCut.Length; i++) d.farCut[i] = d.nearCut[i] = null; foreach (var q in d.batches) if (parts[(int)q.p].Count > 0) t.props.Add(q);
-            long own = Id(x, z); live[own] = t; pending.Remove(own); changes++;
+            long own = Id(x, z); Lamps.Come(t, t.props, d.shops); live[own] = t; pending.Remove(own); changes++;
         }
 
         MeshRenderer Show(MeshBuf b, Mat m, Transform parent, bool shadow)

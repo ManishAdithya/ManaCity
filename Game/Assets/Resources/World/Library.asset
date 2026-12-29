@@ -128,5 +128,27 @@ MonoBehaviour:
   boards: {fileID: 2800000, guid: 07391559aec21c64aa24a95310ba50fe, type: 3}
   reflection: {fileID: 8900000, guid: d9288400dd8be744c9811e8756b8c06b, type: 3}
   sunDirection: {x: 0.9402558, y: -0.27563736, z: -0.19985732}
+  skies:
+  - {fileID: 2100000, guid: beacb357643ada741bd61ab49b51e2ef, type: 2}
+  - {fileID: 2100000, guid: a3a649fbadc0c2e4f962c466804748c6, type: 2}
+  - {fileID: 2100000, guid: e3a9ef796b7bb8748870ff3d42066829, type: 2}
+  - {fileID: 2100000, guid: 86d6cc470b80e074fad9aa9d530e166e, type: 2}
+  - {fileID: 2100000, guid: cf76b727adf4dc443886af67081af8d8, type: 2}
+  reflections:
+  - {fileID: 8900000, guid: d9288400dd8be744c9811e8756b8c06b, type: 3}
+  - {fileID: 8900000, guid: 487a6f699819d32428469c197bdc51bd, type: 3}
+  - {fileID: 8900000, guid: 7b0c623266d2f454aa65d3e9cb00a7f2, type: 3}
+  - {fileID: 8900000, guid: 51406daf14a318b4d8314bbaebe8a433, type: 3}
+  - {fileID: 8900000, guid: 2cd8e224f315f1c429fde60840ca8a71, type: 3}
+  skySun:
+  - 38
+  - 349
+  - 36
+  - 36
+  - 348
+  haze: {fileID: 2100000, guid: 7b6cb472745105f45a8e216ad8722bc2, type: 2}
+  glow: {fileID: 2100000, guid: e49e02ff338d64d42aeff3c3283174ab, type: 2}
+  rain: {fileID: 2100000, guid: e2391fe6c0062d340b6913b03ea7ffad, type: 2}
+  splash: {fileID: 2100000, guid: 849e57eee25d51642a9b6db4b1fff246, type: 2}
   signal: {fileID: 919132149155446097, guid: 55702aa204cf39f43a8f064cf47ec95a, type: 3}
   signalArm: {fileID: 919132149155446097, guid: 60f991b36b96c954db90d2df935ed2b8, type: 3}

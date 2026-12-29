@@ -6,11 +6,33 @@
 struct HA { float4 pos : POSITION; float3 n : NORMAL; float4 uv : TEXCOORD0; float4 uv1 : TEXCOORD1; half4 col : COLOR; UNITY_VERTEX_INPUT_INSTANCE_ID };
 struct HV { float4 cs : SV_POSITION; float3 ws : TEXCOORD0; half3 n : TEXCOORD1; float4 uv : TEXCOORD2; float4 uv1 : TEXCOORD3; half4 col : TEXCOORD4; half fog : TEXCOORD5; UNITY_VERTEX_INPUT_INSTANCE_ID };
 
-float _HRWet;
+float _HRWet, _HRRain, _HRDark; // puddles 0..1, falling rain 0..1, lamps and windows lit 0..1
+/// Height of the ground, on a coarse grid over the whole map: where walls meet the earth, and how deep the haze is.
+TEXTURE2D(_HRRelief); SAMPLER(sampler_HRRelief); float4 _HRReliefArea; // x0, z0, 1 / size x, 1 / size z
+float HRGround(float2 xz) { return SAMPLE_TEXTURE2D_LOD(_HRRelief, sampler_HRRelief, (xz - _HRReliefArea.xy) * _HRReliefArea.zw, 0).r; }
 
 float h21(float2 p) { p = frac(p * float2(123.34, 456.21)); p += dot(p, p + 45.32); return frac(p.x * p.y); }
 float vnoise(float2 p) { float2 i = floor(p), f = frac(p); f = f * f * (3 - 2 * f); return lerp(lerp(h21(i), h21(i + float2(1, 0)), f.x), lerp(h21(i + float2(0, 1)), h21(i + 1), f.x), f.y); }
 float fbm(float2 p) { return vnoise(p) * .5 + vnoise(p * 2.03 + 7.1) * .27 + vnoise(p * 4.1 + 3.7) * .15 + vnoise(p * 8.3) * .08; }
+/// Rings that drops make on standing water: slope of the surface.
+TEXTURE2D(_HREcho); SAMPLER(sampler_HREcho); TEXTURE2D_FLOAT(_HREchoDepth); SAMPLER(sampler_HREchoDepth); float4x4 _HREchoVP; float _HREchoOn;
+bool HREchoAt(float3 p, out float2 uv, out float behind) { float4 c = mul(_HREchoVP, float4(p, 1)); uv = c.xy / max(c.w, .01) * .5 + .5; behind = c.w - LinearEyeDepth(SAMPLE_TEXTURE2D_LOD(_HREchoDepth, sampler_HREchoDepth, uv, 0).r, _ZBufferParams); return c.w > .05 && all(uv > 0) && all(uv < 1); }
+// What a wet surface mirrors from the last picture: walks along the mirrored ray through its depth. a = how sure.
+half4 HRMirror(float3 ws, float3 r, half rough, float jitter)
+{
+    if (r.y < -.02) return 0; float t = .12 + jitter * .25, before = 0, behind; bool hit = false; float2 uv;
+    [loop] for (int k = 0; k < 18; k++) { if (!HREchoAt(ws + r * t, uv, behind)) return 0; if (behind > .02 * t && behind < .6 + t * .35) { hit = true; break; } before = t; t = t * 1.34 + .10; }
+    if (!hit) return 0; float a = before, b = t;
+    [loop] for (int j = 0; j < 4; j++) { float m = (a + b) * .5; HREchoAt(ws + r * m, uv, behind); if (behind > 0) b = m; else a = m; }
+    HREchoAt(ws + r * b, uv, behind); float2 e = min(uv, 1 - uv); float sure = saturate(min(e.x * 9, e.y * 14)) * saturate(2.4 - b / 30); if (sure <= 0) return 0;
+    half3 c = SAMPLE_TEXTURE2D_LOD(_HREcho, sampler_HREcho, uv, clamp(rough * 5.5 + b * .03, 0, 4.5)).rgb; return half4(min(c, 12), sure);
+}
+// Exchanges the sky in a wet surface for what really stands there.
+half3 HRWetLook(half3 lit, HV i, float3 n, half sm, half wet)
+{
+    [branch] if (wet < .02 || _HREchoOn < .5) return lit; float3 v = GetWorldSpaceNormalizeViewDir(i.ws), r = reflect(-v, n); half rough = 1 - sm; half f = lerp(.04, sm, pow(1 - saturate(dot(n, v)), 4)) / (rough * rough * rough * rough + 1); half4 m = HRMirror(i.ws, r, rough, InterleavedGradientNoise(i.cs.xy, (int)(_Time.y * 60) & 63)); return max(0, lit + (m.rgb - GlossyEnvironmentReflection(r, rough, 1)) * f * m.a * wet);
+}
+float2 HRDrops(float2 p, float size) { float2 g = 0; for (int k = 0; k < 2; k++) { float2 q = p / size + k * 7.31, c = floor(q); float r = h21(c + k * 3.7), t = _Time.y * (1.1 + r * .7) + r * 9, n = floor(t), f = frac(t); float2 o = float2(h21(c + n * 1.7), h21(c + n * 2.9 + 5)) * .6 + .2, d = frac(q) - o; float l = length(d) + 1e-4, w = (l - f * .42) * 38; g += d / l * sin(w) * exp(-w * w * .10) * (1 - f) * step(l, .45) * step(h21(c + n * 5.3 + 2), .42); } return g; }
 /// Anti-aliased box: 1 inside [a,b].
 float band(float x, float a, float b) { float w = max(fwidth(x), 1e-4); return saturate((x - a) / w + .5) * saturate((b - x) / w + .5); }
 

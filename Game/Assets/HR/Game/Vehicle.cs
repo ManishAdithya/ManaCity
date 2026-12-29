@@ -16,6 +16,7 @@ namespace HR.Game
         readonly Vector3 forkRest;
         readonly bool player, auto;
         readonly ArmRig arms;
+        readonly Sway sway;
         float spin, revs = .1f, shownSpeed, gas, pullF, pullC, dive;
 
         static readonly Vector3[] sizes = { new(1.42f,1.8f,2.7f), new(.68f,1.2f,1.85f),
@@ -75,6 +76,7 @@ namespace HR.Game
                 }
             if (player) arms = ArmRig.Load(id,root,steer);
             else Dress(id);
+            sway = Sway.On(root,player,auto,half);
             Ground(parent);
             foreach (var c in root.GetComponentsInChildren<Collider>(true)) c.enabled = false;
             foreach (var t in root.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = player ? Layers.Player : Layers.Traffic;
@@ -155,6 +157,7 @@ namespace HR.Game
                 whole = Object.Instantiate(prefab,root,false);
                 whole.transform.localRotation = Quaternion.identity;
                 foreach (var t in whole.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = Layers.Player;
+                sway.Find(whole.transform);
             }
             whole.SetActive(on);
             arms?.Show(!on);
@@ -188,6 +191,7 @@ namespace HR.Game
             bool braking = c.front+c.rear>.05f;
             if (brake && brake.gameObject.activeSelf!=braking) brake.gameObject.SetActive(braking);
             arms?.Follow(gas,pullF,pullC,dt);
+            sway.Hear(c.speed,c.steer,braking);
         }
         /// Steering axis: a motorcycle's leans back 26 degrees, the auto's bars turn on a steep column.
         static Vector3 Rake(bool auto) => Quaternion.Euler(auto ? -12 : -26,0,0)*Vector3.up;
@@ -205,6 +209,7 @@ namespace HR.Game
             if (steer) steer.localRotation = bars*Quaternion.Euler(0,turn*26,0);
             if (brake && brake.gameObject.activeSelf!=braking) brake.gameObject.SetActive(braking);
             if (dt>0 && speed!=0) Spin(speed,dt);
+            sway.Hear(speed,turn,braking);
         }
     }
 
