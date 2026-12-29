@@ -130,7 +130,7 @@ namespace HR.Game
         void SetClock()
         {
             hour = Hub.Hour;
-            clock = hour switch { Hour.Morning => 8*3600, Hour.Sunset => 18.5f*3600, Hour.Night => 21*3600, _ => Directions.Evening };
+            clock = hour switch { Hour.Morning => 9.5f*3600, Hour.Sunset => 18.5f*3600, Hour.Night => 21*3600, _ => Directions.Evening };
         }
 
         void LateUpdate()
