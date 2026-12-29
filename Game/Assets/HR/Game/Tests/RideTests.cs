@@ -357,6 +357,31 @@ namespace HR.Game.Tests
         }
 
         [Test]
+        public void BusUsesTheKerbGapBesideAStoppedBikeOnlyIfItFits()
+        {
+            // 3.5 m lane, 2.5 m bus, 10 cm to kerb, bike on the seam.
+            float clearance = 1.25f+.34f+.7f;
+            float offset = Traffic.PassingOffset(1.75f,clearance,-.4f,7.4f,.2f);
+            Assert.AreEqual(-.4f,offset,.001f);
+            Assert.GreaterOrEqual(1.75f-offset-1.25f-.34f,.5f);
+            Assert.Greater(Traffic.PassingOffset(1.6f,clearance,-.4f,7.4f,.2f),3.5f);
+            Assert.AreEqual(.4f,Traffic.PassingOffset(-1.75f,clearance,-7.4f,.4f,.2f),.001f);
+        }
+
+        [Test]
+        public void FilteredBikeOnTheLeftYieldsToAnAutoTurningAcrossIt()
+        {
+            var through = new Lane { forward=true,edge=new RoadEdge { a=1,b=2,lanes=1,width=8,
+                trimA=3,length=10,line=new[] { Vector3.zero,Vector3.forward*10 },dist=new[] { 0f,10f } } };
+            var left = new Lane { forward=false,edge=new RoadEdge { a=3,b=1,lanes=1,width=3.8f,
+                trimB=5,length=10,line=new[] { Vector3.left*10,Vector3.zero },dist=new[] { 0f,10f } } };
+            Assert.IsTrue(Traffic.CrossesExit(through,left,Vector3.right,-1.6f));
+            Assert.IsTrue(Traffic.CrossesExit(left,through,Vector3.right,1.6f));
+            Assert.IsFalse(Traffic.CrossesExit(through,left,Vector3.right,1.6f));
+            Assert.IsFalse(Traffic.CrossesExit(left,through,Vector3.right,-1.6f));
+        }
+
+        [Test]
         public void BusReservesItsOwnExitAndCrossingPathsButNotParallelLanes()
         {
             var road = new RoadEdge { a=1,b=2,lanes=3 };
@@ -368,6 +393,8 @@ namespace HR.Game.Tests
             Assert.IsFalse(Traffic.ConflictingMerge(bus,exit,other,next,true));
             Assert.IsTrue(Traffic.ConflictingMerge(bus,exit,other,exit,true));
             Assert.IsTrue(Traffic.ConflictingMerge(bus,next,other,exit,true));
+            Assert.IsTrue(Traffic.ConflictingMerge(bus,next,other,exit,false));
+            Assert.IsFalse(Traffic.ConflictingMerge(bus,exit,other,next,false));
             road.line = new[] { Vector3.zero, Vector3.forward*8 };
             road.dist = new[] { 0f,8f };
             road.length = 8;

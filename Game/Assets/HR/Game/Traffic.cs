@@ -959,10 +959,12 @@ namespace HR.Game
         public static bool ConflictingMerge(Lane first,Lane exit,Lane other,Lane destination,bool heavy)
         {
             if (SameLane(exit,destination)) return true;
-            if (!heavy || exit.edge!=destination.edge || first.Exit!=other.Exit) return false;
-            // A bus continuing straight need not wait for all parallel lanes
-            // to empty. Keep the wider reservation when paths can cross.
-            if (first.edge==other.edge) return (first.lane-other.lane)*(exit.lane-destination.lane)<=0;
+            if (exit.edge!=destination.edge || first.Exit!=other.Exit) return false;
+            // Swapping lanes crosses even for two small vehicles. A bus also
+            // needs room when fanning out from the same approach lane.
+            if (first.edge==other.edge)
+                return (first.lane-other.lane)*(exit.lane-destination.lane)<0 || heavy && first.lane==other.lane;
+            if (!heavy) return false;
             first.s = first.Stop;
             other.s = other.Stop;
             first.Pose(out var p,out var d);
@@ -974,14 +976,36 @@ namespace HR.Game
 
         // Filtering creates two or three lines within one numbered lane. Do
         // not let two of them swap order while fanning out in the junction.
+        public static bool CrossesExit(Lane exit,Lane other,Vector3 right,float side)
+        {
+            if (exit.edge==other.edge) return side*(exit.lane-other.lane)<=0;
+            // A filtered bike going straight can be on the inside of a left
+            // turn. Compare the two exit mouths, not their local lane numbers.
+            if (other.edge==null || (exit.forward ? exit.edge.a : exit.edge.b)!=
+                (other.forward ? other.edge.a : other.edge.b)) return false;
+            exit.s = exit.Start;
+            other.s = other.Start;
+            exit.Pose(out var p,out _);
+            other.Pose(out var q,out _);
+            return side*Vector3.Dot(p-q,right)<=0;
+        }
+
         static bool CutAcross(Agent a,Lane exit,Agent b)
         {
-            if (a.turning || !SameLane(a.path,b.path) || exit.edge!=b.next.edge) return false;
+            if (a.turning || a.path.edge!=b.path.edge || a.path.forward!=b.path.forward) return false;
+            bool same = a.path.lane==b.path.lane;
+            if (!same && exit.edge==b.next.edge) return false;
             var along = -RoadMath.DirectionFrom(a.path.edge,!a.path.forward);
             var diff = a.p-b.p;
-            if (Vector3.Dot(diff,along)< -a.Half.z-b.Half.z-4) return false;
-            float side = Vector3.Dot(diff,RoadMath.Right(along));
-            return Mathf.Abs(side)<a.Half.x+b.Half.x+.3f || side*(exit.lane-b.next.lane)<=0;
+            // Leave room for a shunt or a turn across an adjacent lane.
+            // A single file can split once the leading rear bumper clears.
+            bool shunting = same && b.turning && b.shunt>0;
+            float room = !same || exit.edge==b.next.edge || shunting ? 4 : 0;
+            if (Vector3.Dot(diff,along)< -a.Half.z-b.Half.z-room) return false;
+            if (shunting) return true;
+            var right = RoadMath.Right(along);
+            float side = Vector3.Dot(diff,right);
+            return Mathf.Abs(side)<a.Half.x+b.Half.x+.3f || CrossesExit(exit,b.next,right,side);
         }
 
         // Reserve one whole vehicle beyond the box, including space for its rear bumper.
@@ -1002,7 +1026,11 @@ namespace HR.Game
             {
                 var b = neighbours[i];
                 if (b==a || !b.active) continue;
-                if (b.committed && (ConflictingMerge(a.path,exit,b.path,b.next,a.type>=6 || b.type>=6) || CutAcross(a,exit,b)) ||
+                // A bus entering a short connector already checked the lane
+                // beyond it. Keep that lane clear while its tail spans both boxes.
+                if (b.committed && (ConflictingMerge(a.path,exit,b.path,b.next,a.type>=6 || b.type>=6) ||
+                    b.type>=6 && b.after.edge!=null && ConflictingMerge(a.path,exit,b.next,b.after,true) ||
+                    CutAcross(a,exit,b)) ||
                     SameLane(b.path,exit) && !ExitSpace(a.Half.z*2,b.path.s-exit.Start-b.Half.z))
                 {
                     obstacle = b;
@@ -1271,6 +1299,15 @@ namespace HR.Game
             return first && Hub.SignalState(b.path.Exit,b.path.edge.index)==HR.Core.Light.Green;
         }
 
+        // A wide vehicle can pass slowly with 50 cm instead of the usual
+        // 70 cm beside the rider. Keep the same margin at the kerb.
+        public static float PassingOffset(float across,float clearance,float min,float max,float allowance)
+        {
+            float left = across-clearance, right = across+clearance;
+            if (across>0) return left>=min-allowance ? Mathf.Max(left,min) : right;
+            return right<=max+allowance ? Mathf.Min(right,max) : left;
+        }
+
         // Aim from the lane centre, so the target stays put as we steer out.
         // Keep it until the rear clears. A bus needs several metres of run-up
         // even for a small correction, especially at walking speed.
@@ -1284,15 +1321,26 @@ namespace HR.Game
                 Mathf.Abs(Vector3.Dot(a.d,heading))<.8f) return false;
             float across = Vector3.Dot(rider-a.p,right)+a.offset;
             float clearance = a.Half.x+riderHalf.x+.7f;
+            bool multi = l.edge.lanes>1;
+            if (multi)
+            {
+                // Measure at the rider, not along a changing heading.
+                // A few degrees of steering can otherwise swap the chosen side.
+                var at = l;
+                at.s += front;
+                at.Pose(out var point,out var tangent);
+                var axis = RoadMath.Right(tangent);
+                across = Vector3.Dot(rider-point,axis);
+                clearance += Mathf.Abs(Vector3.Dot(heading,axis))*riderHalf.z;
+            }
             if (Mathf.Abs(across)>clearance+Mathf.Abs(a.offset)+.3f) return false;
             if (a.pickup>=0 && Mathf.Abs(a.pickup-l.s-front)<24) a.pickup = -1;
             float lane = RoadMath.LaneOffset(l.edge,l.lane);
             float limit = l.edge.width*.5f-a.Half.x-.1f;
-            float left = across-clearance, rightEdge = across+clearance;
-            float rightLimit = l.edge.oneway ? limit : -a.Half.x-.1f;
-            bool passLeft = (across>0 && lane+left>=-limit) || lane+rightEdge>rightLimit;
-            float desired = passLeft ? left : rightEdge;
-            if (lane+desired< -limit || lane+desired>rightLimit) return false;
+            float min = -limit-lane, max = (l.edge.oneway ? limit : -a.Half.x-.1f)-lane;
+            float desired = PassingOffset(across,clearance,min,max,multi && a.type>=6 ? .2f : 0);
+            if (desired<min || desired>max) return false;
+            if (Mathf.Abs(across-desired)<clearance-.001f) target = Mathf.Min(target,3);
             // Once clear, hold the line instead of chasing small changes in the
             // road tangent or steering back towards the rider from a wider lane.
             if (Mathf.Abs(across-a.offset)>=clearance-.1f)
@@ -1318,8 +1366,10 @@ namespace HR.Game
                     float runway = front-tail-Mathf.Abs(shift)/.24f;
                     if (front>tail && runway<gap)
                     {
-                        a.reason = Stop.Rider;
-                        a.blocker = null;
+                        // Waiting for a merge gap, not pinned against the rider.
+                        // Reversing here would steer into the occupied gap.
+                        a.reason = Stop.Yield;
+                        a.blocker = b;
                         gap = runway;
                         lead = 0;
                     }
@@ -1384,6 +1434,7 @@ namespace HR.Game
             if (entry && !red && nose<4) a.queued += dt;
             bool impatient = a.wait>3 || a.priority>0;
             Agent turningAcross = null;
+            bool besideBus = false;
             for (int i=0; i<count; i++)
             {
                 var b = neighbours[i];
@@ -1398,10 +1449,20 @@ namespace HR.Game
                     b.path.forward==a.path.forward && b.next.edge==b.path.edge &&
                     (b.committed || b.path.s>a.path.s && b.path.Stop-b.path.s<10 && b.blocker!=a))
                     turningAcross = b;
-                if (ahead<=0) continue;
+                if (ahead<=0)
+                {
+                    // The centre of a stopped bus can be behind us while its
+                    // front corner is still in the path of our turn.
+                    if (b.type>=6 && b.speed<.5f && ahead> -b.Half.z-a.Half.z && diff.sqrMagnitude<100)
+                        besideBus = true;
+                    continue;
+                }
                 float lateral = Mathf.Abs(Vector3.Dot(diff,right));
                 float alignment = Vector3.Dot(b.d,a.d);
-                if (alignment<.998f && lateral<10 && ahead<22 && !impatient)
+                // A filtering bike still needs to clear the rear corner of a
+                // queued truck after the normal three-second yield expires.
+                if (alignment<.998f && lateral<10 && ahead<22 && (!impatient ||
+                    a.priority<=0 && b.type>=6 && alignment>.8f && b.standing>0 && b.blocker!=a))
                 {
                     float closing = Mathf.Max(1.2f,a.speed);
                     float when = ConflictTime(diff,a.d*closing-b.d*b.speed,a.d,a.Half,b.d,b.Half);
@@ -1426,9 +1487,9 @@ namespace HR.Game
                 if (alignment<.45f && (a.turning || impatient || alignment<-.8f)) continue;
                 float free = ahead-a.Half.z-b.Half.z;
                 // A vehicle already alongside another is not following its rear.
-                // Check the full oriented body on every step as usual.
-                if (free<0 && alignment>.97f &&
-                    Mathf.Abs(Vector3.Dot(diff,right))>a.Half.x+b.Half.x+.09f) continue;
+                // Use the same clearance as the footprint check so two
+                // parallel bikes can still roll forward at the tightest gap.
+                if (free<0 && alignment>.97f && lateral>a.Half.x+b.Half.x+.08f) continue;
                 if (free<gap) { a.reason = Stop.Leader; a.blocker = b; gap = free; lead = Mathf.Max(0,b.speed*alignment); }
             }
 
@@ -1542,7 +1603,13 @@ namespace HR.Game
             bool busFollowing = a.type==6 && a.reason==Stop.Leader && Vector3.Dot(a.d,a.blocker.d)>.95f;
             a.speed = Cruise(old,a.reaction>0 ? 0 : target,busFollowing ? gap-.55f : gap,lead,dt,
                 RainGap(a.headway,Hub.Rain),ref a.acceleration);
-            if (a.reaction>0 && old==0) { a.speed = 0; a.acceleration = 0; }
+            // Hold the brake at the line. Chasing the final centimetres of the
+            // 1.1 m stopping gap can pin two bikes side by side until green.
+            if (a.reaction>0 && old==0 || a.reason==Stop.Red && old<.1f && nose<1.35f)
+            {
+                a.speed = 0;
+                a.acceleration = 0;
+            }
             if (a.reason==Stop.Red || a.reason==Stop.Exit || a.reason==Stop.Yield && a.blocker==priority && !a.committed)
                 a.speed = Mathf.Min(a.speed,Mathf.Max(0,nose-.05f)/dt);
             a.stalled = old<.1f ? a.stalled+dt : 0;
@@ -1591,22 +1658,25 @@ namespace HR.Game
             }
             if (d.sqrMagnitude<.5f) d = a.d;
             Track(a,ref p,ref d,step,dt);
-            if (a.Small && !a.turning && a.passing>0)
+            bool filtering = a.Small && a.passing>0;
+            if (!a.turning && (filtering || besideBus && a.type<6))
             {
-                // Match a long vehicle's tangent while the rear of the bike is
-                // still alongside it. Steering in even a few degrees too early
-                // otherwise pins the front wheel against the side of the bus.
+                // Stay parallel until the rear clears. Leave extra steering
+                // room across the nose of a bus stopped on an oblique road.
                 for (int i=0; i<count; i++)
                 {
                     var b = neighbours[i];
-                    if (b.type<6 || b.turning || Vector3.Dot(a.d,b.d)<.94f) continue;
+                    if (b.type<6 || b.turning) continue;
                     var diff = b.p-a.p;
+                    bool corner = b.speed<.5f && Vector3.Dot(diff,a.d)<=0;
+                    if (!corner && !filtering || Vector3.Dot(a.d,b.d)<(corner ? .8f : .94f)) continue;
                     var across = RoadMath.Right(b.d);
                     float space = Vector3.Dot(diff,across);
                     if (Mathf.Abs(Vector3.Dot(diff,b.d))>a.Half.z+b.Half.z+1 ||
-                        Mathf.Abs(space)>a.Half.x+b.Half.x+.45f || space*Vector3.Dot(d,across)<=0) continue;
-                    d = Vector3.RotateTowards(a.d,b.d,dt*1.6f,0);
-                    p = a.p+d*step;
+                        Mathf.Abs(space)>a.Half.x+b.Half.x+(corner ? 1.2f : .45f) || space*Vector3.Dot(d,across)<=0) continue;
+                    float rateLimit = Mathf.Min(1.6f,a.speed/Mathf.Max(.8f,a.Half.z*.78f));
+                    d = Vector3.RotateTowards(a.d,b.d,dt*rateLimit,0);
+                    if (!corner) p = a.p+d*step;
                     a.steerRate = 0;
                     break;
                 }
