@@ -202,6 +202,44 @@ namespace HR.Game.Tests
         }
 
         [Test]
+        public void ProgressiveBrakingAndAStableQueueGap()
+        {
+            float v = 11, gap = 32, acceleration = 0;
+            for (int i=0; i<750; i++)
+            {
+                float old = v, previous = acceleration;
+                v = Traffic.Cruise(old,14,gap,0,.02f,1,ref acceleration);
+                gap -= v*.02f;
+                Assert.That(old-v,Is.LessThanOrEqualTo(.14f));
+                Assert.Greater(gap,.85f);
+                if (i<10) Assert.LessOrEqual(Mathf.Abs(previous-acceleration),.161f);
+            }
+            Assert.Less(v,.01f);
+            Assert.That(gap,Is.InRange(1f,1.2f));
+        }
+
+        [Test]
+        public void KerbAndSeamFilteringRemainOnTheLeftCarriageway()
+        {
+            var l = new Lane { edge=new RoadEdge { width=14,lanes=2 } };
+            float kerb = Traffic.FilterLine(l,.37f,-1);
+            Assert.Less(kerb,-1);
+            Assert.GreaterOrEqual(kerb+RoadMath.LaneOffset(l.edge,0)-.37f,-7);
+            Assert.AreEqual(1.75f,Traffic.FilterLine(l,.37f,1),.001f);
+            l.lane = 1;
+            Assert.Less(Traffic.FilterLine(l,.37f,1)+RoadMath.LaneOffset(l.edge,1)+.37f,0);
+        }
+
+        [TestCase(true,8,20)]
+        [TestCase(false,5,25)]
+        public void KerbWaitRange(bool bus,int first,int last)
+        {
+            Assert.AreEqual(first,Traffic.Dwell(bus,0));
+            Assert.AreEqual(last,Traffic.Dwell(bus,1));
+            Assert.That(Traffic.Dwell(bus,.55f),Is.InRange((float)first,(float)last));
+        }
+
+        [Test]
         public void LongerHeadwayBrakesEarlier()
         {
             Assert.Greater(Traffic.Follow(8,12,9,7,.02f,.6f),Traffic.Follow(8,12,9,7,.02f,1.2f));
