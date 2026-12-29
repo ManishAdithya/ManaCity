@@ -906,6 +906,7 @@ namespace HR.Game
         bool CanRejoin(Agent a,Vector3 right)
         {
             float shift = a.sway-a.offset;
+            if (shift<0) { shift = -shift; right = -right; }
             if (shift<.15f) return true;
             for (int i=0; i<count; i++)
             {
@@ -913,12 +914,13 @@ namespace HR.Game
                 if (a==b || Vector3.Dot(a.d,b.d)<.5f) continue;
                 var diff = b.p-a.p;
                 float side = Vector3.Dot(diff,right);
-                if (side<=0 || side>shift+a.Half.x+b.Half.x+.3f) continue;
+                float corner = b.Half.z*Mathf.Abs(Vector3.Dot(b.d,right));
+                if (side<=0 || side>shift+a.Half.x+b.Half.x+corner+.3f) continue;
                 float along = Vector3.Dot(diff,a.d);
                 float free = Mathf.Abs(along)-a.Half.z-b.Half.z;
                 // A stopped follower in our original lane is already yielding.
                 if (along<0 && b.speed<.3f && free>.25f) continue;
-                if (along>=0 ? free<.6f : !MergeSpace(free,0,b.speed)) return false;
+                if (along>=0 ? !MergeSpace(free,b.speed,a.speed) : !MergeSpace(free,a.speed,b.speed)) return false;
             }
             return true;
         }
@@ -1440,7 +1442,24 @@ namespace HR.Game
                 Divert(a);
                 a.change = 3;
             }
-            a.passing -= dt;
+            if (a.passing>0 && (a.passing-=dt)<=0 && !CanRejoin(a,right))
+            {
+                // A queue may have barely moved since the first gap opened.
+                // Stay on the seam until the whole bike has passed the bus,
+                // even when it waits for another pickup in front of it.
+                a.passing = .6f;
+                a.change = Mathf.Max(a.change,a.passing);
+            }
+            // A bus can pull alongside after the initial shoulder check. Pause
+            // the inward steering as well as the original merge in that case.
+            if (a.Small && !a.turning && !detour && a.passing<=0 && Mathf.Abs(a.offset-a.sway)>.25f &&
+                a.adjust<=0 && !CanRejoin(a,right))
+            {
+                a.filter = a.offset;
+                a.passing = .4f;
+                a.passSpeed = Mathf.Max(3.5f,old);
+                a.lateralSpeed = 0;
+            }
             // Leave the adjacent lane available for the detour. Filtering into
             // this gap forces a second steering reversal a few metres later.
             bool passingRider = Hub.PlayerSpeed<=.5f && front> -10 && front<45 && front<=remain && side<6 &&
@@ -1553,6 +1572,26 @@ namespace HR.Game
             }
             if (d.sqrMagnitude<.5f) d = a.d;
             Track(a,ref p,ref d,step,dt);
+            if (a.Small && !a.turning && a.passing>0)
+            {
+                // Match a long vehicle's tangent while the rear of the bike is
+                // still alongside it. Steering in even a few degrees too early
+                // otherwise pins the front wheel against the side of the bus.
+                for (int i=0; i<count; i++)
+                {
+                    var b = neighbours[i];
+                    if (b.type<6 || b.turning || Vector3.Dot(a.d,b.d)<.94f) continue;
+                    var diff = b.p-a.p;
+                    var across = RoadMath.Right(b.d);
+                    float space = Vector3.Dot(diff,across);
+                    if (Mathf.Abs(Vector3.Dot(diff,b.d))>a.Half.z+b.Half.z+1 ||
+                        Mathf.Abs(space)>a.Half.x+b.Half.x+.45f || space*Vector3.Dot(d,across)<=0) continue;
+                    d = Vector3.RotateTowards(a.d,b.d,dt*1.6f,0);
+                    p = a.p+d*step;
+                    a.steerRate = 0;
+                    break;
+                }
+            }
             bool nudge = false, refit = false;
             if (!Clear(a,p,d,.08f))
             {
@@ -1722,10 +1761,12 @@ namespace HR.Game
                 var b = neighbours[i];
                 if (b==a || !b.active || Vector3.Dot(a.d,b.d)<.75f) continue;
                 var diff = b.p-target;
-                if (Mathf.Abs(Vector3.Dot(diff,right))>a.Half.x+b.Half.x+.15f) continue;
+                float corner = b.Half.z*Mathf.Abs(Vector3.Dot(right,b.d));
+                if (Mathf.Abs(Vector3.Dot(diff,right))>a.Half.x+b.Half.x+corner+.15f) continue;
                 float along = Vector3.Dot(diff,a.d);
                 float free = Mathf.Abs(along)-a.Half.z-b.Half.z;
-                if (along>=0 ? free<Mathf.Max(5,a.speed*1.2f) || b==a.blocker : !MergeSpace(free,a.speed,b.speed)) return false;
+                if (along>=0 ? free<Mathf.Max(b.type>=6 ? 12 : 5,a.speed*1.2f) || b==a.blocker :
+                    !MergeSpace(free,a.speed,b.speed)) return false;
             }
             a.filter = seam;
             a.passSpeed = lead+2.4f+a.headway*1.45f;
