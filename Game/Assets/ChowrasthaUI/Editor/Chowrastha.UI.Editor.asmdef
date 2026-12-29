@@ -1,0 +1,1 @@
+{ "name": "Chowrastha.UI.Editor", "references": ["Chowrastha.UI"], "includePlatforms": ["Editor"], "autoReferenced": false }

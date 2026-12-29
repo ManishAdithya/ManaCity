@@ -1,0 +1,1005 @@
+{
+ "pixelsPerUnit": 200,
+ "sprites": [
+  {
+   "name": "Buttons/primary-default",
+   "width": 120,
+   "height": 84,
+   "left": 52,
+   "bottom": 52,
+   "right": 52,
+   "top": 52,
+   "note": "10 px of empty edge for the shade and focus ring"
+  },
+  {
+   "name": "Buttons/primary-disabled",
+   "width": 120,
+   "height": 84,
+   "left": 52,
+   "bottom": 52,
+   "right": 52,
+   "top": 52,
+   "note": "10 px of empty edge for the shade and focus ring"
+  },
+  {
+   "name": "Buttons/primary-focus",
+   "width": 120,
+   "height": 84,
+   "left": 52,
+   "bottom": 52,
+   "right": 52,
+   "top": 52,
+   "note": "10 px of empty edge for the shade and focus ring"
+  },
+  {
+   "name": "Buttons/primary-hover",
+   "width": 120,
+   "height": 84,
+   "left": 52,
+   "bottom": 52,
+   "right": 52,
+   "top": 52,
+   "note": "10 px of empty edge for the shade and focus ring"
+  },
+  {
+   "name": "Buttons/primary-pressed",
+   "width": 120,
+   "height": 84,
+   "left": 52,
+   "bottom": 52,
+   "right": 52,
+   "top": 52,
+   "note": "10 px of empty edge for the shade and focus ring"
+  },
+  {
+   "name": "Buttons/quiet-default",
+   "width": 120,
+   "height": 84,
+   "left": 52,
+   "bottom": 52,
+   "right": 52,
+   "top": 52,
+   "note": "10 px of empty edge for the shade and focus ring"
+  },
+  {
+   "name": "Buttons/quiet-disabled",
+   "width": 120,
+   "height": 84,
+   "left": 52,
+   "bottom": 52,
+   "right": 52,
+   "top": 52,
+   "note": "10 px of empty edge for the shade and focus ring"
+  },
+  {
+   "name": "Buttons/quiet-focus",
+   "width": 120,
+   "height": 84,
+   "left": 52,
+   "bottom": 52,
+   "right": 52,
+   "top": 52,
+   "note": "10 px of empty edge for the shade and focus ring"
+  },
+  {
+   "name": "Buttons/quiet-hover",
+   "width": 120,
+   "height": 84,
+   "left": 52,
+   "bottom": 52,
+   "right": 52,
+   "top": 52,
+   "note": "10 px of empty edge for the shade and focus ring"
+  },
+  {
+   "name": "Buttons/quiet-pressed",
+   "width": 120,
+   "height": 84,
+   "left": 52,
+   "bottom": 52,
+   "right": 52,
+   "top": 52,
+   "note": "10 px of empty edge for the shade and focus ring"
+  },
+  {
+   "name": "Buttons/secondary-default",
+   "width": 120,
+   "height": 84,
+   "left": 52,
+   "bottom": 52,
+   "right": 52,
+   "top": 52,
+   "note": "10 px of empty edge for the shade and focus ring"
+  },
+  {
+   "name": "Buttons/secondary-disabled",
+   "width": 120,
+   "height": 84,
+   "left": 52,
+   "bottom": 52,
+   "right": 52,
+   "top": 52,
+   "note": "10 px of empty edge for the shade and focus ring"
+  },
+  {
+   "name": "Buttons/secondary-focus",
+   "width": 120,
+   "height": 84,
+   "left": 52,
+   "bottom": 52,
+   "right": 52,
+   "top": 52,
+   "note": "10 px of empty edge for the shade and focus ring"
+  },
+  {
+   "name": "Buttons/secondary-hover",
+   "width": 120,
+   "height": 84,
+   "left": 52,
+   "bottom": 52,
+   "right": 52,
+   "top": 52,
+   "note": "10 px of empty edge for the shade and focus ring"
+  },
+  {
+   "name": "Buttons/secondary-pressed",
+   "width": 120,
+   "height": 84,
+   "left": 52,
+   "bottom": 52,
+   "right": 52,
+   "top": 52,
+   "note": "10 px of empty edge for the shade and focus ring"
+  },
+  {
+   "name": "Fields/search-field",
+   "width": 48,
+   "height": 48,
+   "left": 28,
+   "bottom": 28,
+   "right": 28,
+   "top": 28,
+   "note": ""
+  },
+  {
+   "name": "Fields/search-field-focus",
+   "width": 48,
+   "height": 48,
+   "left": 28,
+   "bottom": 28,
+   "right": 28,
+   "top": 28,
+   "note": ""
+  },
+  {
+   "name": "HUD/fuel-6-of-10",
+   "width": 257,
+   "height": 18,
+   "left": 0,
+   "bottom": 0,
+   "right": 0,
+   "top": 0,
+   "note": "Example"
+  },
+  {
+   "name": "HUD/fuel-low",
+   "width": 257,
+   "height": 18,
+   "left": 0,
+   "bottom": 0,
+   "right": 0,
+   "top": 0,
+   "note": "Example, two blocks or fewer"
+  },
+  {
+   "name": "HUD/gear-box",
+   "width": 58,
+   "height": 56,
+   "left": 28,
+   "bottom": 28,
+   "right": 28,
+   "top": 28,
+   "note": ""
+  },
+  {
+   "name": "Icons/auto",
+   "width": 48,
+   "height": 48,
+   "left": 0,
+   "bottom": 0,
+   "right": 0,
+   "top": 0,
+   "note": "White, tint in Unity"
+  },
+  {
+   "name": "Icons/back",
+   "width": 48,
+   "height": 48,
+   "left": 0,
+   "bottom": 0,
+   "right": 0,
+   "top": 0,
+   "note": "White, tint in Unity"
+  },
+  {
+   "name": "Icons/bank",
+   "width": 48,
+   "height": 48,
+   "left": 0,
+   "bottom": 0,
+   "right": 0,
+   "top": 0,
+   "note": "White, tint in Unity"
+  },
+  {
+   "name": "Icons/bus",
+   "width": 48,
+   "height": 48,
+   "left": 0,
+   "bottom": 0,
+   "right": 0,
+   "top": 0,
+   "note": "White, tint in Unity"
+  },
+  {
+   "name": "Icons/car",
+   "width": 48,
+   "height": 48,
+   "left": 0,
+   "bottom": 0,
+   "right": 0,
+   "top": 0,
+   "note": "White, tint in Unity"
+  },
+  {
+   "name": "Icons/chai",
+   "width": 48,
+   "height": 48,
+   "left": 0,
+   "bottom": 0,
+   "right": 0,
+   "top": 0,
+   "note": "White, tint in Unity"
+  },
+  {
+   "name": "Icons/close",
+   "width": 48,
+   "height": 48,
+   "left": 0,
+   "bottom": 0,
+   "right": 0,
+   "top": 0,
+   "note": "White, tint in Unity"
+  },
+  {
+   "name": "Icons/display",
+   "width": 48,
+   "height": 48,
+   "left": 0,
+   "bottom": 0,
+   "right": 0,
+   "top": 0,
+   "note": "White, tint in Unity"
+  },
+  {
+   "name": "Icons/fuel",
+   "width": 48,
+   "height": 48,
+   "left": 0,
+   "bottom": 0,
+   "right": 0,
+   "top": 0,
+   "note": "White, tint in Unity"
+  },
+  {
+   "name": "Icons/horn",
+   "width": 48,
+   "height": 48,
+   "left": 0,
+   "bottom": 0,
+   "right": 0,
+   "top": 0,
+   "note": "White, tint in Unity"
+  },
+  {
+   "name": "Icons/hospital",
+   "width": 48,
+   "height": 48,
+   "left": 0,
+   "bottom": 0,
+   "right": 0,
+   "top": 0,
+   "note": "White, tint in Unity"
+  },
+  {
+   "name": "Icons/junction",
+   "width": 48,
+   "height": 48,
+   "left": 0,
+   "bottom": 0,
+   "right": 0,
+   "top": 0,
+   "note": "White, tint in Unity"
+  },
+  {
+   "name": "Icons/keyboard",
+   "width": 48,
+   "height": 48,
+   "left": 0,
+   "bottom": 0,
+   "right": 0,
+   "top": 0,
+   "note": "White, tint in Unity"
+  },
+  {
+   "name": "Icons/location",
+   "width": 48,
+   "height": 48,
+   "left": 0,
+   "bottom": 0,
+   "right": 0,
+   "top": 0,
+   "note": "White, tint in Unity"
+  },
+  {
+   "name": "Icons/lock",
+   "width": 48,
+   "height": 48,
+   "left": 0,
+   "bottom": 0,
+   "right": 0,
+   "top": 0,
+   "note": "White, tint in Unity"
+  },
+  {
+   "name": "Icons/minus",
+   "width": 48,
+   "height": 48,
+   "left": 0,
+   "bottom": 0,
+   "right": 0,
+   "top": 0,
+   "note": "White, tint in Unity"
+  },
+  {
+   "name": "Icons/monsoon",
+   "width": 48,
+   "height": 48,
+   "left": 0,
+   "bottom": 0,
+   "right": 0,
+   "top": 0,
+   "note": "White, tint in Unity"
+  },
+  {
+   "name": "Icons/motorcycle",
+   "width": 48,
+   "height": 48,
+   "left": 0,
+   "bottom": 0,
+   "right": 0,
+   "top": 0,
+   "note": "White, tint in Unity"
+  },
+  {
+   "name": "Icons/parking",
+   "width": 48,
+   "height": 48,
+   "left": 0,
+   "bottom": 0,
+   "right": 0,
+   "top": 0,
+   "note": "White, tint in Unity"
+  },
+  {
+   "name": "Icons/pause",
+   "width": 48,
+   "height": 48,
+   "left": 0,
+   "bottom": 0,
+   "right": 0,
+   "top": 0,
+   "note": "White, tint in Unity"
+  },
+  {
+   "name": "Icons/photo",
+   "width": 48,
+   "height": 48,
+   "left": 0,
+   "bottom": 0,
+   "right": 0,
+   "top": 0,
+   "note": "White, tint in Unity"
+  },
+  {
+   "name": "Icons/plus",
+   "width": 48,
+   "height": 48,
+   "left": 0,
+   "bottom": 0,
+   "right": 0,
+   "top": 0,
+   "note": "White, tint in Unity"
+  },
+  {
+   "name": "Icons/quit",
+   "width": 48,
+   "height": 48,
+   "left": 0,
+   "bottom": 0,
+   "right": 0,
+   "top": 0,
+   "note": "White, tint in Unity"
+  },
+  {
+   "name": "Icons/recentre",
+   "width": 48,
+   "height": 48,
+   "left": 0,
+   "bottom": 0,
+   "right": 0,
+   "top": 0,
+   "note": "White, tint in Unity"
+  },
+  {
+   "name": "Icons/restart",
+   "width": 48,
+   "height": 48,
+   "left": 0,
+   "bottom": 0,
+   "right": 0,
+   "top": 0,
+   "note": "White, tint in Unity"
+  },
+  {
+   "name": "Icons/route",
+   "width": 48,
+   "height": 48,
+   "left": 0,
+   "bottom": 0,
+   "right": 0,
+   "top": 0,
+   "note": "White, tint in Unity"
+  },
+  {
+   "name": "Icons/scooter",
+   "width": 48,
+   "height": 48,
+   "left": 0,
+   "bottom": 0,
+   "right": 0,
+   "top": 0,
+   "note": "White, tint in Unity"
+  },
+  {
+   "name": "Icons/search",
+   "width": 48,
+   "height": 48,
+   "left": 0,
+   "bottom": 0,
+   "right": 0,
+   "top": 0,
+   "note": "White, tint in Unity"
+  },
+  {
+   "name": "Icons/settings",
+   "width": 48,
+   "height": 48,
+   "left": 0,
+   "bottom": 0,
+   "right": 0,
+   "top": 0,
+   "note": "White, tint in Unity"
+  },
+  {
+   "name": "Icons/signal",
+   "width": 48,
+   "height": 48,
+   "left": 0,
+   "bottom": 0,
+   "right": 0,
+   "top": 0,
+   "note": "White, tint in Unity"
+  },
+  {
+   "name": "Icons/sound",
+   "width": 48,
+   "height": 48,
+   "left": 0,
+   "bottom": 0,
+   "right": 0,
+   "top": 0,
+   "note": "White, tint in Unity"
+  },
+  {
+   "name": "Icons/time",
+   "width": 48,
+   "height": 48,
+   "left": 0,
+   "bottom": 0,
+   "right": 0,
+   "top": 0,
+   "note": "White, tint in Unity"
+  },
+  {
+   "name": "Icons/warning",
+   "width": 48,
+   "height": 48,
+   "left": 0,
+   "bottom": 0,
+   "right": 0,
+   "top": 0,
+   "note": "White, tint in Unity"
+  },
+  {
+   "name": "Keys/arrow-down",
+   "width": 32,
+   "height": 32,
+   "left": 0,
+   "bottom": 0,
+   "right": 0,
+   "top": 0,
+   "note": "White, tint in Unity"
+  },
+  {
+   "name": "Keys/arrow-left",
+   "width": 32,
+   "height": 32,
+   "left": 0,
+   "bottom": 0,
+   "right": 0,
+   "top": 0,
+   "note": "White, tint in Unity"
+  },
+  {
+   "name": "Keys/arrow-right",
+   "width": 32,
+   "height": 32,
+   "left": 0,
+   "bottom": 0,
+   "right": 0,
+   "top": 0,
+   "note": "White, tint in Unity"
+  },
+  {
+   "name": "Keys/arrow-up",
+   "width": 32,
+   "height": 32,
+   "left": 0,
+   "bottom": 0,
+   "right": 0,
+   "top": 0,
+   "note": "White, tint in Unity"
+  },
+  {
+   "name": "Keys/key-conflict",
+   "width": 48,
+   "height": 48,
+   "left": 28,
+   "bottom": 28,
+   "right": 28,
+   "top": 28,
+   "note": "Stretch to fit the key name"
+  },
+  {
+   "name": "Keys/key-default",
+   "width": 48,
+   "height": 48,
+   "left": 28,
+   "bottom": 28,
+   "right": 28,
+   "top": 28,
+   "note": "Stretch to fit the key name"
+  },
+  {
+   "name": "Keys/key-empty",
+   "width": 48,
+   "height": 48,
+   "left": 28,
+   "bottom": 28,
+   "right": 28,
+   "top": 28,
+   "note": "No second key set"
+  },
+  {
+   "name": "Keys/key-listening",
+   "width": 48,
+   "height": 48,
+   "left": 28,
+   "bottom": 28,
+   "right": 28,
+   "top": 28,
+   "note": "Stretch to fit the key name"
+  },
+  {
+   "name": "Keys/key-locked",
+   "width": 48,
+   "height": 48,
+   "left": 28,
+   "bottom": 28,
+   "right": 28,
+   "top": 28,
+   "note": "Stretch to fit the key name"
+  },
+  {
+   "name": "Keys/key-on-amber",
+   "width": 48,
+   "height": 48,
+   "left": 28,
+   "bottom": 28,
+   "right": 28,
+   "top": 28,
+   "note": "Stretch to fit the key name"
+  },
+  {
+   "name": "Menu/selected-bar",
+   "width": 120,
+   "height": 92,
+   "left": 32,
+   "bottom": 52,
+   "right": 72,
+   "top": 40,
+   "note": "Runs off the left edge of the screen"
+  },
+  {
+   "name": "Menu/tab-underline",
+   "width": 16,
+   "height": 7,
+   "left": 0,
+   "bottom": 0,
+   "right": 0,
+   "top": 0,
+   "note": "Under the open tab"
+  },
+  {
+   "name": "Navigation/destination",
+   "width": 60,
+   "height": 76,
+   "left": 0,
+   "bottom": 0,
+   "right": 0,
+   "top": 0,
+   "note": "Pivot at the tip"
+  },
+  {
+   "name": "Navigation/fuel-stop",
+   "width": 28,
+   "height": 28,
+   "left": 0,
+   "bottom": 0,
+   "right": 0,
+   "top": 0,
+   "note": ""
+  },
+  {
+   "name": "Navigation/map-button",
+   "width": 64,
+   "height": 64,
+   "left": 28,
+   "bottom": 28,
+   "right": 28,
+   "top": 28,
+   "note": ""
+  },
+  {
+   "name": "Navigation/name-tag",
+   "width": 48,
+   "height": 52,
+   "left": 24,
+   "bottom": 24,
+   "right": 24,
+   "top": 24,
+   "note": ""
+  },
+  {
+   "name": "Navigation/north",
+   "width": 40,
+   "height": 40,
+   "left": 0,
+   "bottom": 0,
+   "right": 0,
+   "top": 0,
+   "note": ""
+  },
+  {
+   "name": "Navigation/player",
+   "width": 56,
+   "height": 56,
+   "left": 0,
+   "bottom": 0,
+   "right": 0,
+   "top": 0,
+   "note": ""
+  },
+  {
+   "name": "Navigation/turn-arrive",
+   "width": 96,
+   "height": 96,
+   "left": 0,
+   "bottom": 0,
+   "right": 0,
+   "top": 0,
+   "note": "White, tint amber for the next turn"
+  },
+  {
+   "name": "Navigation/turn-keep-left",
+   "width": 96,
+   "height": 96,
+   "left": 0,
+   "bottom": 0,
+   "right": 0,
+   "top": 0,
+   "note": "White, tint amber for the next turn"
+  },
+  {
+   "name": "Navigation/turn-keep-right",
+   "width": 96,
+   "height": 96,
+   "left": 0,
+   "bottom": 0,
+   "right": 0,
+   "top": 0,
+   "note": "White, tint amber for the next turn"
+  },
+  {
+   "name": "Navigation/turn-left",
+   "width": 96,
+   "height": 96,
+   "left": 0,
+   "bottom": 0,
+   "right": 0,
+   "top": 0,
+   "note": "White, tint amber for the next turn"
+  },
+  {
+   "name": "Navigation/turn-right",
+   "width": 96,
+   "height": 96,
+   "left": 0,
+   "bottom": 0,
+   "right": 0,
+   "top": 0,
+   "note": "White, tint amber for the next turn"
+  },
+  {
+   "name": "Navigation/turn-straight",
+   "width": 96,
+   "height": 96,
+   "left": 0,
+   "bottom": 0,
+   "right": 0,
+   "top": 0,
+   "note": "White, tint amber for the next turn"
+  },
+  {
+   "name": "Navigation/turn-u-turn",
+   "width": 96,
+   "height": 96,
+   "left": 0,
+   "bottom": 0,
+   "right": 0,
+   "top": 0,
+   "note": "White, tint amber for the next turn"
+  },
+  {
+   "name": "Panels/divider",
+   "width": 16,
+   "height": 2,
+   "left": 0,
+   "bottom": 0,
+   "right": 0,
+   "top": 0,
+   "note": "Line between rows"
+  },
+  {
+   "name": "Panels/minimap-mask",
+   "width": 64,
+   "height": 64,
+   "left": 32,
+   "bottom": 32,
+   "right": 32,
+   "top": 32,
+   "note": "Use on a Mask, not visible"
+  },
+  {
+   "name": "Panels/panel",
+   "width": 64,
+   "height": 64,
+   "left": 32,
+   "bottom": 32,
+   "right": 32,
+   "top": 32,
+   "note": "HUD and info panels, charcoal at 80%"
+  },
+  {
+   "name": "Panels/panel-solid",
+   "width": 64,
+   "height": 64,
+   "left": 32,
+   "bottom": 32,
+   "right": 32,
+   "top": 32,
+   "note": "Route planner, settings notes"
+  },
+  {
+   "name": "Panels/scrim-bottom",
+   "width": 16,
+   "height": 320,
+   "left": 0,
+   "bottom": 0,
+   "right": 0,
+   "top": 0,
+   "note": "Stretch along the bottom"
+  },
+  {
+   "name": "Panels/scrim-left",
+   "width": 480,
+   "height": 16,
+   "left": 0,
+   "bottom": 0,
+   "right": 0,
+   "top": 0,
+   "note": "Stretch behind menus"
+  },
+  {
+   "name": "Settings/block",
+   "width": 16,
+   "height": 24,
+   "left": 8,
+   "bottom": 8,
+   "right": 8,
+   "top": 8,
+   "note": "White. Tint amber, ivory or off. Used for sliders and fuel"
+  },
+  {
+   "name": "Settings/next",
+   "width": 24,
+   "height": 40,
+   "left": 0,
+   "bottom": 0,
+   "right": 0,
+   "top": 0,
+   "note": ""
+  },
+  {
+   "name": "Settings/previous",
+   "width": 24,
+   "height": 40,
+   "left": 0,
+   "bottom": 0,
+   "right": 0,
+   "top": 0,
+   "note": ""
+  },
+  {
+   "name": "Settings/slider-55",
+   "width": 380,
+   "height": 38,
+   "left": 0,
+   "bottom": 0,
+   "right": 0,
+   "top": 0,
+   "note": "Example of a filled slider"
+  },
+  {
+   "name": "Settings/slider-handle",
+   "width": 10,
+   "height": 38,
+   "left": 6,
+   "bottom": 6,
+   "right": 6,
+   "top": 6,
+   "note": ""
+  },
+  {
+   "name": "Settings/switch-off",
+   "width": 80,
+   "height": 40,
+   "left": 0,
+   "bottom": 0,
+   "right": 0,
+   "top": 0,
+   "note": ""
+  },
+  {
+   "name": "Settings/switch-on",
+   "width": 80,
+   "height": 40,
+   "left": 0,
+   "bottom": 0,
+   "right": 0,
+   "top": 0,
+   "note": ""
+  },
+  {
+   "name": "Telugu-names/alwal",
+   "width": 170,
+   "height": 84,
+   "left": 0,
+   "bottom": 0,
+   "right": 0,
+   "top": 0,
+   "note": "White, tint in Unity. అల్వాల్"
+  },
+  {
+   "name": "Telugu-names/bolarum",
+   "width": 198,
+   "height": 84,
+   "left": 0,
+   "bottom": 0,
+   "right": 0,
+   "top": 0,
+   "note": "White, tint in Unity. బొల్లారం"
+  },
+  {
+   "name": "Telugu-names/bowenpally",
+   "width": 252,
+   "height": 84,
+   "left": 0,
+   "bottom": 0,
+   "right": 0,
+   "top": 0,
+   "note": "White, tint in Unity. బోయిన్‌పల్లి"
+  },
+  {
+   "name": "Telugu-names/jeedimetla",
+   "width": 185,
+   "height": 84,
+   "left": 0,
+   "bottom": 0,
+   "right": 0,
+   "top": 0,
+   "note": "White, tint in Unity. జీడిమెట్ల"
+  },
+  {
+   "name": "Telugu-names/kompally",
+   "width": 169,
+   "height": 84,
+   "left": 0,
+   "bottom": 0,
+   "right": 0,
+   "top": 0,
+   "note": "White, tint in Unity. కొంపల్లి"
+  },
+  {
+   "name": "Telugu-names/pet-basheerabad",
+   "width": 335,
+   "height": 84,
+   "left": 0,
+   "bottom": 0,
+   "right": 0,
+   "top": 0,
+   "note": "White, tint in Unity. పేట్ బషీరాబాద్"
+  },
+  {
+   "name": "Telugu-names/quthbullapur",
+   "width": 298,
+   "height": 84,
+   "left": 0,
+   "bottom": 0,
+   "right": 0,
+   "top": 0,
+   "note": "White, tint in Unity. కుత్బుల్లాపూర్"
+  },
+  {
+   "name": "Telugu-names/ramaraju-nagar",
+   "width": 337,
+   "height": 84,
+   "left": 0,
+   "bottom": 0,
+   "right": 0,
+   "top": 0,
+   "note": "White, tint in Unity. రామరాజు నగర్"
+  },
+  {
+   "name": "Telugu-names/suchitra-circle",
+   "width": 287,
+   "height": 84,
+   "left": 0,
+   "bottom": 0,
+   "right": 0,
+   "top": 0,
+   "note": "White, tint in Unity. సుచిత్ర సర్కిల్"
+  }
+ ]
+}

@@ -1,0 +1,2015 @@
+{
+ "referenceResolution": [
+  1920,
+  1080
+ ],
+ "screens": {
+  "main-menu": [
+   {
+    "name": "logo",
+    "anchor": [
+     0,
+     1
+    ],
+    "pivot": [
+     0,
+     1
+    ],
+    "anchoredPosition": [
+     95.9,
+     -84.0
+    ],
+    "sizeDelta": [
+     560.2,
+     160.6
+    ]
+   },
+   {
+    "name": "menu",
+    "anchor": [
+     0,
+     0.5
+    ],
+    "pivot": [
+     0,
+     0.5
+    ],
+    "anchoredPosition": [
+     -20,
+     18.0
+    ],
+    "sizeDelta": [
+     548,
+     384
+    ]
+   },
+   {
+    "name": "menu/item-free-roam",
+    "anchor": [
+     0,
+     1
+    ],
+    "pivot": [
+     0,
+     1
+    ],
+    "anchoredPosition": [
+     -20,
+     -330
+    ],
+    "sizeDelta": [
+     548,
+     80
+    ]
+   },
+   {
+    "name": "menu/item-rush-hour",
+    "anchor": [
+     0,
+     0.5
+    ],
+    "pivot": [
+     0,
+     0.5
+    ],
+    "anchoredPosition": [
+     96.0,
+     90.0
+    ],
+    "sizeDelta": [
+     155.9,
+     72
+    ]
+   },
+   {
+    "name": "menu/item-map",
+    "anchor": [
+     0,
+     0.5
+    ],
+    "pivot": [
+     0,
+     0.5
+    ],
+    "anchoredPosition": [
+     96.0,
+     14.0
+    ],
+    "sizeDelta": [
+     66.3,
+     72
+    ]
+   },
+   {
+    "name": "menu/item-settings",
+    "anchor": [
+     0,
+     0.5
+    ],
+    "pivot": [
+     0,
+     0.5
+    ],
+    "anchoredPosition": [
+     96.0,
+     -62.0
+    ],
+    "sizeDelta": [
+     123.8,
+     72
+    ]
+   },
+   {
+    "name": "menu/item-quit",
+    "anchor": [
+     0,
+     0
+    ],
+    "pivot": [
+     0,
+     0
+    ],
+    "anchoredPosition": [
+     96.0,
+     366
+    ],
+    "sizeDelta": [
+     65.1,
+     72
+    ]
+   },
+   {
+    "name": "description",
+    "anchor": [
+     0,
+     0
+    ],
+    "pivot": [
+     0,
+     0
+    ],
+    "anchoredPosition": [
+     96.0,
+     290
+    ],
+    "sizeDelta": [
+     488.7,
+     53
+    ]
+   },
+   {
+    "name": "ride-setup",
+    "anchor": [
+     0,
+     0
+    ],
+    "pivot": [
+     0,
+     0
+    ],
+    "anchoredPosition": [
+     96.0,
+     144
+    ],
+    "sizeDelta": [
+     510.5,
+     111
+    ]
+   },
+   {
+    "name": "ride-setup/setup-start",
+    "anchor": [
+     0,
+     0
+    ],
+    "pivot": [
+     0,
+     0
+    ],
+    "anchoredPosition": [
+     96.0,
+     202
+    ],
+    "sizeDelta": [
+     510.5,
+     53
+    ]
+   },
+   {
+    "name": "ride-setup/setup-vehicle",
+    "anchor": [
+     0,
+     0
+    ],
+    "pivot": [
+     0,
+     0
+    ],
+    "anchoredPosition": [
+     96.0,
+     144
+    ],
+    "sizeDelta": [
+     462.5,
+     53
+    ]
+   },
+   {
+    "name": "hints",
+    "anchor": [
+     0,
+     0
+    ],
+    "pivot": [
+     0,
+     0
+    ],
+    "anchoredPosition": [
+     97.5,
+     45
+    ],
+    "sizeDelta": [
+     381.1,
+     47
+    ]
+   },
+   {
+    "name": "hints/key-up",
+    "anchor": [
+     0,
+     0
+    ],
+    "pivot": [
+     0,
+     0
+    ],
+    "anchoredPosition": [
+     97.5,
+     53.5
+    ],
+    "sizeDelta": [
+     43,
+     37
+    ]
+   },
+   {
+    "name": "hints/key-down",
+    "anchor": [
+     0,
+     0
+    ],
+    "pivot": [
+     0,
+     0
+    ],
+    "anchoredPosition": [
+     149.5,
+     53.5
+    ],
+    "sizeDelta": [
+     43,
+     37
+    ]
+   },
+   {
+    "name": "hints/key-enter",
+    "anchor": [
+     0,
+     0
+    ],
+    "pivot": [
+     0,
+     0
+    ],
+    "anchoredPosition": [
+     321.9,
+     46
+    ],
+    "sizeDelta": [
+     77.4,
+     46
+    ]
+   }
+  ],
+  "riding-hud": [
+   {
+    "name": "navigation",
+    "anchor": [
+     0,
+     1
+    ],
+    "pivot": [
+     0,
+     1
+    ],
+    "anchoredPosition": [
+     48,
+     -48
+    ],
+    "sizeDelta": [
+     476,
+     136
+    ]
+   },
+   {
+    "name": "locality-and-time",
+    "anchor": [
+     1,
+     1
+    ],
+    "pivot": [
+     1,
+     1
+    ],
+    "anchoredPosition": [
+     -48,
+     -48
+    ],
+    "sizeDelta": [
+     430,
+     100
+    ]
+   },
+   {
+    "name": "minimap",
+    "anchor": [
+     0,
+     0
+    ],
+    "pivot": [
+     0,
+     0
+    ],
+    "anchoredPosition": [
+     48,
+     48
+    ],
+    "sizeDelta": [
+     288,
+     344
+    ]
+   },
+   {
+    "name": "minimap/north",
+    "anchor": [
+     0,
+     0
+    ],
+    "pivot": [
+     0,
+     0
+    ],
+    "anchoredPosition": [
+     285,
+     341
+    ],
+    "sizeDelta": [
+     38,
+     38
+    ]
+   },
+   {
+    "name": "speed-gear-fuel",
+    "anchor": [
+     1,
+     0
+    ],
+    "pivot": [
+     1,
+     0
+    ],
+    "anchoredPosition": [
+     -48,
+     48
+    ],
+    "sizeDelta": [
+     356,
+     188
+    ]
+   },
+   {
+    "name": "speed-gear-fuel/gear",
+    "anchor": [
+     1,
+     0
+    ],
+    "pivot": [
+     1,
+     0
+    ],
+    "anchoredPosition": [
+     -72,
+     103
+    ],
+    "sizeDelta": [
+     58,
+     109
+    ]
+   },
+   {
+    "name": "speed-gear-fuel/fuel",
+    "anchor": [
+     1,
+     0
+    ],
+    "pivot": [
+     1,
+     0
+    ],
+    "anchoredPosition": [
+     -75.0,
+     72.8
+    ],
+    "sizeDelta": [
+     302.2,
+     26.9
+    ]
+   },
+   {
+    "name": "contextual-hint",
+    "anchor": [
+     1,
+     0
+    ],
+    "pivot": [
+     1,
+     0
+    ],
+    "anchoredPosition": [
+     -48.0,
+     252
+    ],
+    "sizeDelta": [
+     191.3,
+     64
+    ]
+   },
+   {
+    "name": "contextual-hint/h",
+    "anchor": [
+     1,
+     0
+    ],
+    "pivot": [
+     1,
+     0
+    ],
+    "anchoredPosition": [
+     -63.6,
+     257
+    ],
+    "sizeDelta": [
+     158.2,
+     47
+    ]
+   }
+  ],
+  "map-route-planner": [
+   {
+    "name": "planner",
+    "anchor": [
+     0,
+     0.5
+    ],
+    "pivot": [
+     0,
+     0.5
+    ],
+    "anchoredPosition": [
+     0,
+     0.0
+    ],
+    "sizeDelta": [
+     580,
+     1080
+    ]
+   },
+   {
+    "name": "planner/search",
+    "anchor": [
+     0,
+     1
+    ],
+    "pivot": [
+     0,
+     1
+    ],
+    "anchoredPosition": [
+     57.5,
+     -141.5
+    ],
+    "sizeDelta": [
+     473,
+     61
+    ]
+   },
+   {
+    "name": "planner/route-stops",
+    "anchor": [
+     0,
+     1
+    ],
+    "pivot": [
+     0,
+     1
+    ],
+    "anchoredPosition": [
+     60.8,
+     -239
+    ],
+    "sizeDelta": [
+     345.7,
+     186
+    ]
+   },
+   {
+    "name": "planner/totals",
+    "anchor": [
+     0,
+     0.5
+    ],
+    "pivot": [
+     0,
+     0.5
+    ],
+    "anchoredPosition": [
+     56.0,
+     37.5
+    ],
+    "sizeDelta": [
+     391.7,
+     115
+    ]
+   },
+   {
+    "name": "planner/directions",
+    "anchor": [
+     0,
+     0
+    ],
+    "pivot": [
+     0,
+     0
+    ],
+    "anchoredPosition": [
+     56,
+     281
+    ],
+    "sizeDelta": [
+     476,
+     219
+    ]
+   },
+   {
+    "name": "planner/ride-this-route",
+    "anchor": [
+     0,
+     0
+    ],
+    "pivot": [
+     0,
+     0
+    ],
+    "anchoredPosition": [
+     48,
+     154
+    ],
+    "sizeDelta": [
+     492,
+     88
+    ]
+   },
+   {
+    "name": "planner/clear-route",
+    "anchor": [
+     0,
+     0
+    ],
+    "pivot": [
+     0,
+     0
+    ],
+    "anchoredPosition": [
+     57.5,
+     79.0
+    ],
+    "sizeDelta": [
+     227,
+     57.5
+    ]
+   },
+   {
+    "name": "planner/back-to-ride",
+    "anchor": [
+     0,
+     0
+    ],
+    "pivot": [
+     0,
+     0
+    ],
+    "anchoredPosition": [
+     303.5,
+     79.0
+    ],
+    "sizeDelta": [
+     227,
+     57.5
+    ]
+   },
+   {
+    "name": "map-controls",
+    "anchor": [
+     1,
+     1
+    ],
+    "pivot": [
+     1,
+     1
+    ],
+    "anchoredPosition": [
+     -49,
+     -49
+    ],
+    "sizeDelta": [
+     62,
+     294
+    ]
+   },
+   {
+    "name": "map-controls/north",
+    "anchor": [
+     1,
+     1
+    ],
+    "pivot": [
+     1,
+     1
+    ],
+    "anchoredPosition": [
+     -49,
+     -49
+    ],
+    "sizeDelta": [
+     62,
+     62
+    ]
+   },
+   {
+    "name": "map-controls/zoom-in",
+    "anchor": [
+     1,
+     1
+    ],
+    "pivot": [
+     1,
+     1
+    ],
+    "anchoredPosition": [
+     -49,
+     -137
+    ],
+    "sizeDelta": [
+     62,
+     62
+    ]
+   },
+   {
+    "name": "map-controls/zoom-out",
+    "anchor": [
+     1,
+     1
+    ],
+    "pivot": [
+     1,
+     1
+    ],
+    "anchoredPosition": [
+     -49,
+     -209
+    ],
+    "sizeDelta": [
+     62,
+     62
+    ]
+   },
+   {
+    "name": "map-controls/recentre",
+    "anchor": [
+     1,
+     1
+    ],
+    "pivot": [
+     1,
+     1
+    ],
+    "anchoredPosition": [
+     -49,
+     -281
+    ],
+    "sizeDelta": [
+     62,
+     62
+    ]
+   },
+   {
+    "name": "scale",
+    "anchor": [
+     0,
+     0
+    ],
+    "pivot": [
+     0,
+     0
+    ],
+    "anchoredPosition": [
+     620.0,
+     49
+    ],
+    "sizeDelta": [
+     252.2,
+     42
+    ]
+   },
+   {
+    "name": "hints",
+    "anchor": [
+     1,
+     0
+    ],
+    "pivot": [
+     1,
+     0
+    ],
+    "anchoredPosition": [
+     -47.2,
+     31
+    ],
+    "sizeDelta": [
+     837.3,
+     47
+    ]
+   },
+   {
+    "name": "hints/key-click",
+    "anchor": [
+     0.5,
+     0
+    ],
+    "pivot": [
+     0.5,
+     0
+    ],
+    "anchoredPosition": [
+     111.3,
+     32
+    ],
+    "sizeDelta": [
+     71.6,
+     46
+    ]
+   },
+   {
+    "name": "hints/key-drag",
+    "anchor": [
+     1,
+     0
+    ],
+    "pivot": [
+     1,
+     0
+    ],
+    "anchoredPosition": [
+     -533.1,
+     32
+    ],
+    "sizeDelta": [
+     70.1,
+     46
+    ]
+   },
+   {
+    "name": "hints/key-scroll",
+    "anchor": [
+     1,
+     0
+    ],
+    "pivot": [
+     1,
+     0
+    ],
+    "anchoredPosition": [
+     -344.4,
+     32
+    ],
+    "sizeDelta": [
+     77.5,
+     46
+    ]
+   },
+   {
+    "name": "hints/key-f",
+    "anchor": [
+     1,
+     0
+    ],
+    "pivot": [
+     1,
+     0
+    ],
+    "anchoredPosition": [
+     -194.9,
+     32
+    ],
+    "sizeDelta": [
+     37,
+     46
+    ]
+   }
+  ],
+  "pause": [
+   {
+    "name": "menu",
+    "anchor": [
+     0,
+     0.5
+    ],
+    "pivot": [
+     0,
+     0.5
+    ],
+    "anchoredPosition": [
+     -20,
+     58.0
+    ],
+    "sizeDelta": [
+     548,
+     460
+    ]
+   },
+   {
+    "name": "menu/item-resume",
+    "anchor": [
+     0,
+     1
+    ],
+    "pivot": [
+     0,
+     1
+    ],
+    "anchoredPosition": [
+     -20,
+     -252
+    ],
+    "sizeDelta": [
+     548,
+     80
+    ]
+   },
+   {
+    "name": "menu/item-restart-ride",
+    "anchor": [
+     0,
+     1
+    ],
+    "pivot": [
+     0,
+     1
+    ],
+    "anchoredPosition": [
+     96.0,
+     -336
+    ],
+    "sizeDelta": [
+     181.9,
+     72
+    ]
+   },
+   {
+    "name": "menu/item-map",
+    "anchor": [
+     0,
+     0.5
+    ],
+    "pivot": [
+     0,
+     0.5
+    ],
+    "anchoredPosition": [
+     96.0,
+     92.0
+    ],
+    "sizeDelta": [
+     66.3,
+     72
+    ]
+   },
+   {
+    "name": "menu/item-settings",
+    "anchor": [
+     0,
+     0.5
+    ],
+    "pivot": [
+     0,
+     0.5
+    ],
+    "anchoredPosition": [
+     96.0,
+     16.0
+    ],
+    "sizeDelta": [
+     123.8,
+     72
+    ]
+   },
+   {
+    "name": "menu/item-change-start",
+    "anchor": [
+     0,
+     0.5
+    ],
+    "pivot": [
+     0,
+     0.5
+    ],
+    "anchoredPosition": [
+     96.0,
+     -60.0
+    ],
+    "sizeDelta": [
+     192.9,
+     72
+    ]
+   },
+   {
+    "name": "menu/item-quit-to-menu",
+    "anchor": [
+     0,
+     0
+    ],
+    "pivot": [
+     0,
+     0
+    ],
+    "anchoredPosition": [
+     96.0,
+     368
+    ],
+    "sizeDelta": [
+     199.5,
+     72
+    ]
+   },
+   {
+    "name": "this-ride",
+    "anchor": [
+     1,
+     0.5
+    ],
+    "pivot": [
+     1,
+     0.5
+    ],
+    "anchoredPosition": [
+     -96,
+     110.0
+    ],
+    "sizeDelta": [
+     520,
+     356
+    ]
+   },
+   {
+    "name": "hints",
+    "anchor": [
+     0,
+     0
+    ],
+    "pivot": [
+     0,
+     0
+    ],
+    "anchoredPosition": [
+     97.5,
+     45
+    ],
+    "sizeDelta": [
+     569.4,
+     47
+    ]
+   },
+   {
+    "name": "hints/key-up",
+    "anchor": [
+     0,
+     0
+    ],
+    "pivot": [
+     0,
+     0
+    ],
+    "anchoredPosition": [
+     97.5,
+     53.5
+    ],
+    "sizeDelta": [
+     43,
+     37
+    ]
+   },
+   {
+    "name": "hints/key-down",
+    "anchor": [
+     0,
+     0
+    ],
+    "pivot": [
+     0,
+     0
+    ],
+    "anchoredPosition": [
+     149.5,
+     53.5
+    ],
+    "sizeDelta": [
+     43,
+     37
+    ]
+   },
+   {
+    "name": "hints/key-enter",
+    "anchor": [
+     0,
+     0
+    ],
+    "pivot": [
+     0,
+     0
+    ],
+    "anchoredPosition": [
+     321.9,
+     46
+    ],
+    "sizeDelta": [
+     77.4,
+     46
+    ]
+   },
+   {
+    "name": "hints/key-esc",
+    "anchor": [
+     0,
+     0
+    ],
+    "pivot": [
+     0,
+     0
+    ],
+    "anchoredPosition": [
+     515.1,
+     46
+    ],
+    "sizeDelta": [
+     54.3,
+     46
+    ]
+   }
+  ],
+  "settings": [
+   {
+    "name": "tabs",
+    "anchor": [
+     0,
+     1
+    ],
+    "pivot": [
+     0,
+     1
+    ],
+    "anchoredPosition": [
+     97.5,
+     -93
+    ],
+    "sizeDelta": [
+     560.1,
+     72
+    ]
+   },
+   {
+    "name": "tabs/key-q",
+    "anchor": [
+     0,
+     1
+    ],
+    "pivot": [
+     0,
+     1
+    ],
+    "anchoredPosition": [
+     97.5,
+     -98
+    ],
+    "sizeDelta": [
+     38.2,
+     46
+    ]
+   },
+   {
+    "name": "tabs/tab-display",
+    "anchor": [
+     0,
+     1
+    ],
+    "pivot": [
+     0,
+     1
+    ],
+    "anchoredPosition": [
+     160.0,
+     -93
+    ],
+    "sizeDelta": [
+     112.6,
+     72
+    ]
+   },
+   {
+    "name": "tabs/tab-sound",
+    "anchor": [
+     0,
+     1
+    ],
+    "pivot": [
+     0,
+     1
+    ],
+    "anchoredPosition": [
+     319.6,
+     -93
+    ],
+    "sizeDelta": [
+     96.0,
+     72
+    ]
+   },
+   {
+    "name": "tabs/tab-controls",
+    "anchor": [
+     0,
+     1
+    ],
+    "pivot": [
+     0,
+     1
+    ],
+    "anchoredPosition": [
+     461.9,
+     -93
+    ],
+    "sizeDelta": [
+     125.8,
+     72
+    ]
+   },
+   {
+    "name": "tabs/key-e",
+    "anchor": [
+     0,
+     1
+    ],
+    "pivot": [
+     0,
+     1
+    ],
+    "anchoredPosition": [
+     620.6,
+     -98
+    ],
+    "sizeDelta": [
+     37,
+     46
+    ]
+   },
+   {
+    "name": "rows",
+    "anchor": [
+     0,
+     0.5
+    ],
+    "pivot": [
+     0,
+     0.5
+    ],
+    "anchoredPosition": [
+     -20,
+     -9.0
+    ],
+    "sizeDelta": [
+     1228,
+     620
+    ]
+   },
+   {
+    "name": "rows/row-picture-quality",
+    "anchor": [
+     0,
+     1
+    ],
+    "pivot": [
+     0,
+     1
+    ],
+    "anchoredPosition": [
+     96,
+     -239
+    ],
+    "sizeDelta": [
+     1080,
+     60
+    ]
+   },
+   {
+    "name": "rows/row-frame-pace",
+    "anchor": [
+     0,
+     1
+    ],
+    "pivot": [
+     0,
+     1
+    ],
+    "anchoredPosition": [
+     96,
+     -319
+    ],
+    "sizeDelta": [
+     1080,
+     60
+    ]
+   },
+   {
+    "name": "rows/row-brightness",
+    "anchor": [
+     0,
+     1
+    ],
+    "pivot": [
+     0,
+     1
+    ],
+    "anchoredPosition": [
+     96,
+     -399
+    ],
+    "sizeDelta": [
+     1080,
+     60
+    ]
+   },
+   {
+    "name": "rows/row-camera-shake",
+    "anchor": [
+     0,
+     0.5
+    ],
+    "pivot": [
+     0,
+     0.5
+    ],
+    "anchoredPosition": [
+     -20,
+     34.0
+    ],
+    "sizeDelta": [
+     1228,
+     80
+    ]
+   },
+   {
+    "name": "rows/row-interface-size",
+    "anchor": [
+     0,
+     0.5
+    ],
+    "pivot": [
+     0,
+     0.5
+    ],
+    "anchoredPosition": [
+     96,
+     -49.0
+    ],
+    "sizeDelta": [
+     1080,
+     60
+    ]
+   },
+   {
+    "name": "rows/row-key-hints",
+    "anchor": [
+     0,
+     0
+    ],
+    "pivot": [
+     0,
+     0
+    ],
+    "anchoredPosition": [
+     96,
+     381
+    ],
+    "sizeDelta": [
+     1080,
+     60
+    ]
+   },
+   {
+    "name": "rows/row-minimap-turns-with-the-bike",
+    "anchor": [
+     0,
+     0
+    ],
+    "pivot": [
+     0,
+     0
+    ],
+    "anchoredPosition": [
+     96,
+     301
+    ],
+    "sizeDelta": [
+     1080,
+     60
+    ]
+   },
+   {
+    "name": "rows/row-place-names-in-telugu",
+    "anchor": [
+     0,
+     0
+    ],
+    "pivot": [
+     0,
+     0
+    ],
+    "anchoredPosition": [
+     96,
+     221
+    ],
+    "sizeDelta": [
+     1080,
+     60
+    ]
+   },
+   {
+    "name": "about",
+    "anchor": [
+     1,
+     1
+    ],
+    "pivot": [
+     1,
+     1
+    ],
+    "anchoredPosition": [
+     -170.4,
+     -226
+    ],
+    "sizeDelta": [
+     389.6,
+     220
+    ]
+   },
+   {
+    "name": "hints",
+    "anchor": [
+     0,
+     0
+    ],
+    "pivot": [
+     0,
+     0
+    ],
+    "anchoredPosition": [
+     97.5,
+     45
+    ],
+    "sizeDelta": [
+     611.3,
+     47
+    ]
+   },
+   {
+    "name": "hints/key-left",
+    "anchor": [
+     0,
+     0
+    ],
+    "pivot": [
+     0,
+     0
+    ],
+    "anchoredPosition": [
+     97.5,
+     53.5
+    ],
+    "sizeDelta": [
+     43,
+     37
+    ]
+   },
+   {
+    "name": "hints/key-right",
+    "anchor": [
+     0,
+     0
+    ],
+    "pivot": [
+     0,
+     0
+    ],
+    "anchoredPosition": [
+     149.5,
+     53.5
+    ],
+    "sizeDelta": [
+     43,
+     37
+    ]
+   },
+   {
+    "name": "hints/key-f5",
+    "anchor": [
+     0,
+     0
+    ],
+    "pivot": [
+     0,
+     0
+    ],
+    "anchoredPosition": [
+     323.4,
+     46
+    ],
+    "sizeDelta": [
+     44.2,
+     46
+    ]
+   },
+   {
+    "name": "hints/key-esc",
+    "anchor": [
+     0,
+     0
+    ],
+    "pivot": [
+     0,
+     0
+    ],
+    "anchoredPosition": [
+     589.9,
+     46
+    ],
+    "sizeDelta": [
+     54.3,
+     46
+    ]
+   }
+  ],
+  "controls": [
+   {
+    "name": "tabs",
+    "anchor": [
+     0,
+     1
+    ],
+    "pivot": [
+     0,
+     1
+    ],
+    "anchoredPosition": [
+     97.5,
+     -93
+    ],
+    "sizeDelta": [
+     560.1,
+     72
+    ]
+   },
+   {
+    "name": "tabs/key-q",
+    "anchor": [
+     0,
+     1
+    ],
+    "pivot": [
+     0,
+     1
+    ],
+    "anchoredPosition": [
+     97.5,
+     -98
+    ],
+    "sizeDelta": [
+     38.2,
+     46
+    ]
+   },
+   {
+    "name": "tabs/tab-display",
+    "anchor": [
+     0,
+     1
+    ],
+    "pivot": [
+     0,
+     1
+    ],
+    "anchoredPosition": [
+     160.0,
+     -93
+    ],
+    "sizeDelta": [
+     112.6,
+     72
+    ]
+   },
+   {
+    "name": "tabs/tab-sound",
+    "anchor": [
+     0,
+     1
+    ],
+    "pivot": [
+     0,
+     1
+    ],
+    "anchoredPosition": [
+     319.6,
+     -93
+    ],
+    "sizeDelta": [
+     96.0,
+     72
+    ]
+   },
+   {
+    "name": "tabs/tab-controls",
+    "anchor": [
+     0,
+     1
+    ],
+    "pivot": [
+     0,
+     1
+    ],
+    "anchoredPosition": [
+     461.9,
+     -93
+    ],
+    "sizeDelta": [
+     125.9,
+     72
+    ]
+   },
+   {
+    "name": "tabs/key-e",
+    "anchor": [
+     0,
+     1
+    ],
+    "pivot": [
+     0,
+     1
+    ],
+    "anchoredPosition": [
+     620.6,
+     -98
+    ],
+    "sizeDelta": [
+     37,
+     46
+    ]
+   },
+   {
+    "name": "riding",
+    "anchor": [
+     0,
+     0.5
+    ],
+    "pivot": [
+     0,
+     0.5
+    ],
+    "anchoredPosition": [
+     76,
+     -21.5
+    ],
+    "sizeDelta": [
+     868,
+     683
+    ]
+   },
+   {
+    "name": "riding/row-throttle",
+    "anchor": [
+     0,
+     1
+    ],
+    "pivot": [
+     0,
+     1
+    ],
+    "anchoredPosition": [
+     96,
+     -297
+    ],
+    "sizeDelta": [
+     832,
+     60
+    ]
+   },
+   {
+    "name": "riding/row-front-brake",
+    "anchor": [
+     0,
+     1
+    ],
+    "pivot": [
+     0,
+     1
+    ],
+    "anchoredPosition": [
+     96,
+     -375
+    ],
+    "sizeDelta": [
+     832,
+     60
+    ]
+   },
+   {
+    "name": "riding/row-rear-brake",
+    "anchor": [
+     0,
+     0.5
+    ],
+    "pivot": [
+     0,
+     0.5
+    ],
+    "anchoredPosition": [
+     96,
+     57.0
+    ],
+    "sizeDelta": [
+     832,
+     60
+    ]
+   },
+   {
+    "name": "riding/row-steer-left",
+    "anchor": [
+     0,
+     0.5
+    ],
+    "pivot": [
+     0,
+     0.5
+    ],
+    "anchoredPosition": [
+     96,
+     -21.0
+    ],
+    "sizeDelta": [
+     832,
+     60
+    ]
+   },
+   {
+    "name": "riding/row-steer-right",
+    "anchor": [
+     0,
+     0.5
+    ],
+    "pivot": [
+     0,
+     0.5
+    ],
+    "anchoredPosition": [
+     96,
+     -99.0
+    ],
+    "sizeDelta": [
+     832,
+     60
+    ]
+   },
+   {
+    "name": "riding/row-roll-back-or-reverse",
+    "anchor": [
+     0,
+     0
+    ],
+    "pivot": [
+     0,
+     0
+    ],
+    "anchoredPosition": [
+     96,
+     333
+    ],
+    "sizeDelta": [
+     832,
+     60
+    ]
+   },
+   {
+    "name": "riding/row-horn",
+    "anchor": [
+     0,
+     0
+    ],
+    "pivot": [
+     0,
+     0
+    ],
+    "anchoredPosition": [
+     76,
+     256
+    ],
+    "sizeDelta": [
+     868,
+     72
+    ]
+   },
+   {
+    "name": "riding/row-reset-to-lane",
+    "anchor": [
+     0,
+     0
+    ],
+    "pivot": [
+     0,
+     0
+    ],
+    "anchoredPosition": [
+     96,
+     177
+    ],
+    "sizeDelta": [
+     832,
+     60
+    ]
+   },
+   {
+    "name": "view-and-menus",
+    "anchor": [
+     1,
+     0.5
+    ],
+    "pivot": [
+     1,
+     0.5
+    ],
+    "anchoredPosition": [
+     -96,
+     56.5
+    ],
+    "sizeDelta": [
+     832,
+     527
+    ]
+   },
+   {
+    "name": "view-and-menus/row-look-back",
+    "anchor": [
+     1,
+     1
+    ],
+    "pivot": [
+     1,
+     1
+    ],
+    "anchoredPosition": [
+     -96,
+     -297
+    ],
+    "sizeDelta": [
+     832,
+     60
+    ]
+   },
+   {
+    "name": "view-and-menus/row-map",
+    "anchor": [
+     1,
+     1
+    ],
+    "pivot": [
+     1,
+     1
+    ],
+    "anchoredPosition": [
+     -96,
+     -375
+    ],
+    "sizeDelta": [
+     832,
+     60
+    ]
+   },
+   {
+    "name": "view-and-menus/row-switch-vehicle",
+    "anchor": [
+     1,
+     0.5
+    ],
+    "pivot": [
+     1,
+     0.5
+    ],
+    "anchoredPosition": [
+     -96,
+     57.0
+    ],
+    "sizeDelta": [
+     832,
+     60
+    ]
+   },
+   {
+    "name": "view-and-menus/row-replay-last-minute",
+    "anchor": [
+     1,
+     0.5
+    ],
+    "pivot": [
+     1,
+     0.5
+    ],
+    "anchoredPosition": [
+     -96,
+     -21.0
+    ],
+    "sizeDelta": [
+     832,
+     60
+    ]
+   },
+   {
+    "name": "view-and-menus/row-cinematic-camera",
+    "anchor": [
+     1,
+     0.5
+    ],
+    "pivot": [
+     1,
+     0.5
+    ],
+    "anchoredPosition": [
+     -96,
+     -99.0
+    ],
+    "sizeDelta": [
+     832,
+     60
+    ]
+   },
+   {
+    "name": "view-and-menus/row-pause",
+    "anchor": [
+     1,
+     0
+    ],
+    "pivot": [
+     1,
+     0
+    ],
+    "anchoredPosition": [
+     -96,
+     333
+    ],
+    "sizeDelta": [
+     832,
+     60
+    ]
+   },
+   {
+    "name": "listening-note",
+    "anchor": [
+     1,
+     0
+    ],
+    "pivot": [
+     1,
+     0
+    ],
+    "anchoredPosition": [
+     -96,
+     150
+    ],
+    "sizeDelta": [
+     832,
+     150
+    ]
+   },
+   {
+    "name": "hints",
+    "anchor": [
+     0,
+     0
+    ],
+    "pivot": [
+     0,
+     0
+    ],
+    "anchoredPosition": [
+     97.5,
+     45
+    ],
+    "sizeDelta": [
+     832.6,
+     47
+    ]
+   },
+   {
+    "name": "hints/key-enter",
+    "anchor": [
+     0,
+     0
+    ],
+    "pivot": [
+     0,
+     0
+    ],
+    "anchoredPosition": [
+     97.5,
+     46
+    ],
+    "sizeDelta": [
+     77.4,
+     46
+    ]
+   },
+   {
+    "name": "hints/key-delete",
+    "anchor": [
+     0,
+     0
+    ],
+    "pivot": [
+     0,
+     0
+    ],
+    "anchoredPosition": [
+     349.1,
+     46
+    ],
+    "sizeDelta": [
+     89.5,
+     46
+    ]
+   },
+   {
+    "name": "hints/key-f5",
+    "anchor": [
+     0,
+     0
+    ],
+    "pivot": [
+     0,
+     0
+    ],
+    "anchoredPosition": [
+     544.6,
+     46
+    ],
+    "sizeDelta": [
+     44.2,
+     46
+    ]
+   },
+   {
+    "name": "hints/key-esc",
+    "anchor": [
+     0.5,
+     0
+    ],
+    "pivot": [
+     0.5,
+     0
+    ],
+    "anchoredPosition": [
+     -121.8,
+     46
+    ],
+    "sizeDelta": [
+     54.3,
+     46
+    ]
+   }
+  ]
+ }
+}
