@@ -8,7 +8,7 @@ namespace HR.World
     /// The time of day and the weather: sun or moon, sky, haze, exposure, wet ground. The player picks one of four hours and may add the monsoon; nothing here runs by the clock.
     public sealed class Atmosphere : MonoBehaviour, IGameSystem
     {
-        public int Order => -880; UnityEngine.Light sun; Volume volume; ColorAdjustments grade; WhiteBalance white; Bloom bloom; int quality = 2; Camera main; readonly bool offPost = Hub.Off("post"); Library lib; Air now; Lamps lamps; Downpour rain;
+        public int Order => -880; UnityEngine.Light sun; Volume volume; ColorAdjustments grade; WhiteBalance white; Bloom bloom; DepthOfField soft; int quality = 2; Camera main; readonly bool offPost = Hub.Off("post"); Library lib; Air now; Lamps lamps; Downpour rain;
         static readonly int Wet = Shader.PropertyToID("_HRWet"), RainId = Shader.PropertyToID("_HRRain"), DarkId = Shader.PropertyToID("_HRDark");
 
         /// One look of the sky and everything that follows from it.
@@ -37,8 +37,8 @@ namespace HR.World
             Terrain(); lib = Library.Get; if (!lib) return; sun = new GameObject("Sun").AddComponent<UnityEngine.Light>(); sun.type = LightType.Directional; sun.shadows = LightShadows.Soft; RenderSettings.sun = sun; sun.shadowBias = .6f; sun.shadowNormalBias = .5f;
             RenderSettings.ambientMode = AmbientMode.Trilight; RenderSettings.defaultReflectionMode = DefaultReflectionMode.Custom; RenderSettings.fog = false; // HR/Haze does this in one pass
             volume = new GameObject("Post").AddComponent<Volume>(); volume.isGlobal = true; var p = volume.profile = ScriptableObject.CreateInstance<VolumeProfile>();
-            var tone = p.Add<Tonemapping>(true); tone.mode.value = TonemappingMode.ACES; bloom = p.Add<Bloom>(true); bloom.threshold.value = 1.25f; bloom.scatter.value = .68f; grade = p.Add<ColorAdjustments>(true); grade.contrast.value = 5; grade.saturation.value = -4; white = p.Add<WhiteBalance>(true); var vig = p.Add<Vignette>(true); vig.intensity.value = .2f; vig.smoothness.value = .5f; var grain = p.Add<FilmGrain>(true); grain.intensity.value = .08f;
-            lamps = gameObject.AddComponent<Lamps>(); gameObject.AddComponent<Beams>(); rain = gameObject.AddComponent<Downpour>(); Hub.ApplyQuality += Apply; Hub.ApplyAir += Change; var arg = System.Environment.GetCommandLineArgs(); int hi = System.Array.IndexOf(arg, "-hour"); if (hi >= 0 && System.Enum.TryParse<Hour>(arg[hi + 1], true, out var hh)) Hub.Hour = hh; if (System.Array.IndexOf(arg, "-monsoon") >= 0) Hub.Monsoon = true; Apply(2); Change();
+            var tone = p.Add<Tonemapping>(true); tone.mode.value = TonemappingMode.ACES; bloom = p.Add<Bloom>(true); bloom.threshold.value = 1.25f; bloom.scatter.value = .68f; grade = p.Add<ColorAdjustments>(true); grade.contrast.value = 5; grade.saturation.value = -4; white = p.Add<WhiteBalance>(true); var vig = p.Add<Vignette>(true); vig.intensity.value = .2f; vig.smoothness.value = .5f; var grain = p.Add<FilmGrain>(true); grain.intensity.value = .08f; soft = p.Add<DepthOfField>(true); soft.mode.value = DepthOfFieldMode.Bokeh; soft.active = false;
+            lamps = gameObject.AddComponent<Lamps>(); gameObject.AddComponent<Beams>(); rain = gameObject.AddComponent<Downpour>(); Hub.ApplyQuality += Apply; Hub.ApplyAir += Change; Apply(2); Change();
         }
         void OnDestroy() { Hub.ApplyQuality -= Apply; Hub.ApplyAir -= Change; }
 
@@ -67,7 +67,7 @@ namespace HR.World
 
         void LateUpdate()
         {
-            if (!lib) return; Shader.SetGlobalFloat(Wet, Hub.Wetness); grade.postExposure.value = now.exposure + Hub.Brightness; var c = Hub.Camera; if (!c || c == main) return; main = c; Setup(c);
+            if (!lib) return; Shader.SetGlobalFloat(Wet, Hub.Wetness); grade.postExposure.value = now.exposure + Hub.Brightness; bool blur = Photo.On && Photo.Blur > .05f; if (soft.active != blur) soft.active = blur; if (blur) { soft.focusDistance.value = Mathf.Max(.3f, Photo.Focus); soft.focalLength.value = Mathf.Lerp(70, 160, Photo.Blur); soft.aperture.value = Mathf.Lerp(4, 2, Photo.Blur); } var c = Hub.Camera; if (!c || c == main) return; main = c; Setup(c);
         }
     }
 }

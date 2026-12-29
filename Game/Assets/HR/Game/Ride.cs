@@ -5,21 +5,13 @@ using UnityEngine;
 
 namespace HR.Game
 {
-    public enum ScreenMode { Start, Playing, Paused, Finished, Failed }
+    public enum ScreenMode { Start, Playing, Paused }
 
     public sealed class Ride : MonoBehaviour, IGameSystem
     {
         public int Order => 100;
         public static Ride Main;
         public ScreenMode screen;
-        // Compatibility for the old screens while the free-roam UI lands.
-        public bool rush => false;
-        public int score => 0;
-        public int combo => 0;
-        public int goal => 0;
-        public int collisions => 0;
-        public int reds => 0;
-        public float remaining => 0;
 
         public bool wrong, automation;
         public float distance;

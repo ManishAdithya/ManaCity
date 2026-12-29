@@ -20,7 +20,7 @@ namespace HR.EditorTools
         const string Src = "Assets/HR/World/Source/", Mats = "Assets/HR/World/Materials/", Res = "Assets/Resources/", Scene = "Assets/Scenes/Main.unity";
         static Shader Lit => Shader.Find("Universal Render Pipeline/Lit");
 
-        [MenuItem("Hyderabad Rush/Set up project")]
+        [MenuItem("Chowrastha/Set up project")]
         public static void Run()
         {
             foreach (var d in new[] { Mats, Res + "World", "Assets/Scenes", "Assets/Settings" }) Directory.CreateDirectory(d); AssetDatabase.Refresh();
@@ -37,7 +37,7 @@ namespace HR.EditorTools
                 EditorUtility.SetDirty(data); a = UniversalRenderPipelineAsset.Create(data); AssetDatabase.CreateAsset(a, path);
             }
             // ambient occlusion from depth after the opaque pass: no second trip through the geometry
-            var ao = AssetDatabase.LoadAllAssetsAtPath("Assets/Settings/Renderer.asset").FirstOrDefault(x => x && x.name == "SSAO"); if (ao) { var aq = new SerializedObject(ao); aq.FindProperty("m_Settings.AfterOpaque").boolValue = true; aq.FindProperty("m_Settings.Source").intValue = 0; aq.FindProperty("m_Settings.Downsample").boolValue = true; aq.FindProperty("m_Settings.Intensity").floatValue = 1.1f; aq.FindProperty("m_Settings.Radius").floatValue = .4f; aq.ApplyModifiedPropertiesWithoutUndo(); }
+            var ao = AssetDatabase.LoadAllAssetsAtPath("Assets/Settings/Renderer.asset").FirstOrDefault(x => x && x.name == "SSAO"); if (ao) { var aq = new SerializedObject(ao); aq.FindProperty("m_Settings.AfterOpaque").boolValue = true; aq.FindProperty("m_Settings.Source").intValue = 0; aq.FindProperty("m_Settings.Downsample").boolValue = true; aq.FindProperty("m_Settings.Intensity").floatValue = .8f; aq.FindProperty("m_Settings.Radius").floatValue = .4f; aq.ApplyModifiedPropertiesWithoutUndo(); }
             // haze pass for the rider's camera, and a bare second renderer for mirrors and puddle reflections
             var full = AssetDatabase.LoadAssetAtPath<UniversalRendererData>("Assets/Settings/Renderer.asset"); var haze = M("W_Haze", Shader.Find("HR/Haze")); haze.SetFloat("_Density", .0009f); haze.SetFloat("_Height", 70); haze.SetFloat("_Shaft", .8f); haze.SetColor("_Ambient", new Color(.76f, .72f, .67f)); haze.SetColor("_SunHaze", new Color(.90f, .89f, .87f));
             if (!full.rendererFeatures.Any(x => x && x.name == "Haze")) { var h = ScriptableObject.CreateInstance<FullScreenPassRendererFeature>(); h.name = "Haze"; AssetDatabase.AddObjectToAsset(h, full); full.rendererFeatures.Add(h); }
@@ -158,7 +158,7 @@ namespace HR.EditorTools
             var so = new SerializedObject(AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/GraphicsSettings.asset")[0]); var arr = so.FindProperty("m_AlwaysIncludedShaders"); foreach (var n in new[] { "Universal Render Pipeline/Unlit", "Universal Render Pipeline/Lit" }) { var sh = Shader.Find(n); bool has = false; for (int i = 0; i < arr.arraySize; i++) has |= arr.GetArrayElementAtIndex(i).objectReferenceValue == sh; if (!has && n.EndsWith("Unlit")) { arr.InsertArrayElementAtIndex(arr.arraySize); arr.GetArrayElementAtIndex(arr.arraySize - 1).objectReferenceValue = sh; } } so.ApplyModifiedPropertiesWithoutUndo();
         }
 
-        [MenuItem("Hyderabad Rush/Build Windows game")]
+        [MenuItem("Chowrastha/Build Windows game")]
         public static void Build()
         {
             var r = BuildPipeline.BuildPlayer(new BuildPlayerOptions { scenes = new[] { Scene }, locationPathName = "../Builds/V3/Chowrastha.exe", target = BuildTarget.StandaloneWindows64, options = BuildOptions.CompressWithLz4 });

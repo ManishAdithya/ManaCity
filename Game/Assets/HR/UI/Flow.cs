@@ -74,6 +74,7 @@ namespace HR.UI
             pause = Spawn<PauseView>("PauseMenu");
             settings = Spawn<SettingsView>("Settings");
             keys = Spawn<ControlsKey>("ControlsKey");
+            Spawn<PhotoView>("PhotoMode");
             keys.fade.Show(false,true);
             keys.area.click = Controls;
             if (!loading) First();
@@ -117,7 +118,7 @@ namespace HR.UI
         {
             if (busy || covered) return;
             if (Top==settings) { if (!settings.ShowsKeys) settings.ShowKeys(); else if (!settings.Listening) Back(); return; }
-            settings.first = 2;
+            settings.first = 3;
             if (ride.screen!=ScreenMode.Playing) { Go(settings); return; }
             held = true;
             ride.Show(ScreenMode.Paused);
@@ -146,12 +147,12 @@ namespace HR.UI
             hud.Show();
             Veil();
         }
-        public void Ride(bool rush)
+        public void Ride()
         {
             changeAt = -1;
             foreach (var v in stack) v.Hide();
             stack.Clear();
-            ride.StartRide(rush);
+            ride.StartRide();
             was = ride.screen;
             stack.Push(hud);
             hud.Show();
@@ -259,23 +260,25 @@ namespace HR.UI
             if (ride.screen!=was)
             {
                 was = ride.screen;
-                if (ride.screen==ScreenMode.Finished || ride.screen==ScreenMode.Failed) { pause.Fresh(); StartCoroutine(Freeze(pause)); }
-                else if (ride.screen==ScreenMode.Playing && Top!=hud && Top!=map) BackToRide();
+                if (ride.screen==ScreenMode.Playing && Top!=hud && Top!=map) BackToRide();
             }
             // while riding the pointer shows itself only when the mouse is moved
             if ((Input.mousePosition-mouse).sqrMagnitude>4) { mouse = Input.mousePosition; mouseAt = Time.unscaledTime; }
-            Cursor.visible = Top!=hud || Time.unscaledTime-mouseAt<2.5f || keys.area.Over;
+            if (!Photo.On) Cursor.visible = Top!=hud || Time.unscaledTime-mouseAt<2.5f || keys.area.Over;
             Button();
-            if (busy) return;
+            // photo mode has its own keys; the one that closes it must not pause the ride as well
+            if (Photo.On) photoAt = Time.frameCount;
+            if (busy || Time.frameCount-photoAt<2) return;
             if (Keys.Down(Act.Controls) && !(Top==settings && settings.Listening)) { Controls(); return; }
             Top?.Tick();
         }
         Vector3 mouse;
         float mouseAt = -9;
+        int photoAt = -9;
         void Button()
         {
             bool riding = Top==hud;
-            bool on = !busy && !covered && !(Top==settings && settings.ShowsKeys) && (!riding || ride.screen==ScreenMode.Playing && HR.Game.Settings.Get(Setting.Display)>0 && !RiderView.Cinematic && !Replay.Showing);
+            bool on = !busy && !covered && !Photo.On && !(Top==settings && settings.ShowsKeys) && (!riding || ride.screen==ScreenMode.Playing && HR.Game.Settings.Get(Setting.Display)>0 && !RiderView.Cinematic && !Replay.Showing);
             // under the name of the place while riding, left of the round buttons on the map, in the corner otherwise
             float right = riding ? 48 : Top==map ? 200 : 96, top = riding ? HR.Game.Settings.Get(Setting.Display)>1 ? 160 : 48 : Top==map ? 50 : 84;
             keys.Place(on,right,top,riding ? HR.Game.Settings.Size : 1);

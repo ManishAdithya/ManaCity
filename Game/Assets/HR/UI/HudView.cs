@@ -12,7 +12,7 @@ namespace HR.UI
     public sealed class HudView : View
     {
         public CanvasScaler scaler;
-        public Fade way, where, map, dial, hint, race, message;
+        public Fade way, where, map, dial, hint, message;
         public Image arrow;
         public TextMeshProUGUI turnDistance, turnText, turnMore;
         public TextMeshProUGUI area, towards, clock;
@@ -26,7 +26,6 @@ namespace HR.UI
         public TextMeshProUGUI speed, gear, gearName;
         public HintRow hints;
         public RectTransform hintBox;
-        public TextMeshProUGUI timer, score, combo;
         public Image messageIcon;
         public TextMeshProUGUI messageTitle, messageText;
         public Sprite[] turns; // in the order of Turn
@@ -75,13 +74,12 @@ namespace HR.UI
         {
             if (!Open || !ride) return;
             int level = HR.Game.Settings.Get(Setting.Display);
-            bool on = ride.screen==ScreenMode.Playing && !ride.browsing && level>0, film = RiderView.Cinematic;
+            bool on = ride.screen==ScreenMode.Playing && !ride.browsing && !Photo.On && level>0, film = RiderView.Cinematic;
             bool playing = Replay.Showing;
             way.Show(on && !film && !playing && ride.guiding && ride.nav.steps.Count>0);
             where.Show(on && !film && level>1);
             map.Show(on && !film && level>1);
             dial.Show(on && !film);
-            race.Show(on && !film && ride.rush);
             if (!film) cinematicSince = Time.unscaledTime;
             if (!on) { hint.Show(false); message.Show(false); return; }
             Dial();
@@ -163,11 +161,6 @@ namespace HR.UI
             bool back = c.reverse;
             Say(gear,back ? Rider.Main.auto ? "R" : "–" : RideAudio.Gear.ToString());
             Say(gearName,back && !Rider.Main.auto ? "Rolling" : "Gear");
-            if (!ride.rush) return;
-            Say(timer,PauseView.Time(ride.remaining));
-            timer.color = ride.remaining<15 ? Palette.Warning : Palette.Amber;
-            Say(score,ride.score.ToString());
-            Say(combo,ride.combo>0 ? "x"+ride.combo : "–");
         }
 
         void Tell(string icon,Color tint,string title,string text,float seconds)
@@ -189,7 +182,7 @@ namespace HR.UI
             if (ride.guiding) lastTarget = ride.targetName;
             if (ride.arrivals!=arrivals) { arrivals = ride.arrivals; Tell("location",Palette.Amber,"You have arrived",lastTarget ?? "",6); }
             else if (ride.reroutes!=reroutes) { reroutes = ride.reroutes; if (!wrong) Tell("route",Palette.Amber,"New route","You left the old one",4); }
-            else if (ride.guiding && !routed && !ride.rush) Tell("route",Palette.Amber,ride.targetName,Directions.Distance(ride.distance)+", there at "+Directions.Clock(ride.clock+ride.SecondsLeft),4);
+            else if (ride.guiding && !routed) Tell("route",Palette.Amber,ride.targetName,Directions.Distance(ride.distance)+", there at "+Directions.Clock(ride.clock+ride.SecondsLeft),4);
             routed = ride.guiding;
             message.Show(Time.unscaledTime<messageUntil && !Replay.Showing);
         }
@@ -210,7 +203,7 @@ namespace HR.UI
             {
                 if (still>1.2f) want = "stuck";
                 else if (moved<started) want = now-started>1.2f ? "go" : "";
-                else if (!mapUsed && !ride.guiding && !ride.rush && now-started>14 && now-started<30) want = "map";
+                else if (!mapUsed && !ride.guiding && now-started>14 && now-started<30) want = "map";
                 else if (mode==2) want = "all";
             }
             if (mode==0 && !playing) want = "";
@@ -226,7 +219,7 @@ namespace HR.UI
                     case "stuck": hints.Set((new[] { K(Act.Reverse) },Rider.Main.auto ? "Reverse" : "Roll back"),(new[] { K(Act.Reset) },"Reset to lane")); break;
                     case "go": hints.Set((new[] { K(Act.Throttle) },"Throttle"),(new[] { K(Act.FrontBrake) },"Brake")); break;
                     case "map": hints.Set((new[] { K(Act.Map) },"Map")); break;
-                    case "all": hints.Set((new[] { K(Act.Map) },"Map"),(new[] { K(Act.LookBack) },"Look back")); break;
+                    case "all": hints.Set((new[] { K(Act.Map) },"Map"),(new[] { K(Act.LookBack) },"Look back"),(new[] { KeyCode.P },"Photo")); break;
                 }
                 hintBox.sizeDelta = new Vector2(hints.Width+32,64);
             }

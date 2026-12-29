@@ -25,12 +25,12 @@ namespace HR.UI
             entry = e;
             label.text = e.label;
             if (stepper) stepper.step = by => HR.Game.Settings.Step(e.id,by);
-            if (slider) slider.clickAt = x => HR.Game.Settings.Set(e.id,Mathf.RoundToInt(x*HR.Game.Settings.Steps));
+            if (slider) slider.clickAt = x => HR.Game.Settings.Set(e.id,Mathf.RoundToInt(Mathf.Lerp(e.Bottom,e.Top,x)));
             if (toggleArea) toggleArea.click = () => HR.Game.Settings.Step(e.id,1);
         }
         public void Draw(bool chosen)
         {
-            int v = HR.Game.Settings.Get(entry.id);
+            int v = entry.kind==Kind.Slider ? Mathf.RoundToInt(HR.Game.Settings.Part(entry.id)*HR.Game.Settings.Steps) : HR.Game.Settings.Get(entry.id);
             label.color = chosen ? Palette.Asphalt : Palette.Ivory;
             line.SetActive(!chosen);
             if (stepper) { stepper.value.text = HR.Game.Settings.Text(entry); stepper.Tint(chosen ? Palette.Asphalt : Palette.Ivory); }

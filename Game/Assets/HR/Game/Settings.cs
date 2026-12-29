@@ -41,10 +41,10 @@ namespace HR.Game
 
         public static readonly Entry[] Air =
         {
-            new() { id=Setting.Hour, label="Time of day", choices=new[] { "Morning","Evening","Sunset","Night" }, normal=1 },
-            new() { id=Setting.Monsoon, label="Monsoon", kind=Kind.Switch },
-            new() { id=Setting.Crowd, label="Traffic", choices=new[] { "Quiet","Usual","Rush hour" }, normal=1 },
-            new() { id=Setting.PhotoFov, label="Photo field of view", kind=Kind.Slider, normal=55 }
+            new() { id=Setting.Hour, label="Time of day", choices=new[] { "Morning","Evening","Sunset","Night" }, normal=1, about="When you ride. It changes at once, also in the middle of a ride. At night the street lamps, shops and head lights are on." },
+            new() { id=Setting.Monsoon, label="Monsoon rain", kind=Kind.Switch, about="Rain, standing water and far thunder, at any time of day. Wet roads need a little more room to stop." },
+            new() { id=Setting.Crowd, label="Traffic", choices=new[] { "Quiet","Usual","Rush hour" }, normal=1, about="How many vehicles share the road with you. There is no clock in any of them." },
+            new() { id=Setting.PhotoFov, label="Photo lens", kind=Kind.Slider, normal=55, about="The lens photo mode starts with, from a long lens on the left to a wide one on the right. Press P while riding to open photo mode." }
         };
 
         static int[] values;

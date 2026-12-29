@@ -25,7 +25,7 @@ namespace HR.EditorTools
         public static void Run()
         {
             Directory.CreateDirectory(Out); AssetDatabase.Refresh(); Import(); MakeKit();
-            Loading(); Menu(); Hud(); Map(); Pause(); SettingsScreen(); KeysButton(); Backdrop(); Check(); Icons();
+            Loading(); Menu(); Hud(); Map(); Pause(); SettingsScreen(); KeysButton(); PhotoMode(); Backdrop(); Check(); Icons();
             AssetDatabase.SaveAssets(); Debug.Log("HR SETUP interface done");
         }
 
@@ -152,10 +152,10 @@ namespace HR.EditorTools
         {
             var v = Screen<MenuView>("MainMenu", 20, out var root); Scrims(root, 1150); BottomScrim(root);
             var logo = Make.Pin(Make.Node(root, "Logo", 96, 84, 560, 161), 0, 1); Logo(logo, 560, out _, out _, out _);
-            v.list = Words(root, "Menu", 330, 5); v.about = Make.Text(Make.Pin(Make.Node(root, "Description", 96, 737, 900, 53), 0, 0), "", 0, 31, 28, Face.Body, Ivory, 900);
-            var set = Make.Pin(Make.Node(root, "Ride setup", 96, 828, 620, 100), 0, 0);
-            void Row(string name, float y, out Stepper step, out HintRow keys) { var r = Make.Node(set, name, 0, y, 620, 42); Make.Text(r, name, 0, 28, 24, Face.Body, Granite); step = Step(r, 104, 1, 145, 270, 28); var k = Make.Node(r, "Keys", 424, -1, 100, 40); keys = k.gameObject.AddComponent<HintRow>(); }
-            Row("Start", 0, out v.start, out v.startKeys); Row("Vehicle", 58, out v.vehicle, out v.vehicleKeys);
+            v.list = Words(root, "Menu", 368, 4); v.about = Make.Text(Make.Pin(Make.Node(root, "Description", 96, 737, 900, 53), 0, 0), "", 0, 31, 28, Face.Body, Ivory, 900);
+            var set = Make.Pin(Make.Node(root, "Ride setup", 96, 828, 1240, 100), 0, 0);
+            void Row(string name, float y, out Stepper step, out HintRow keys, float x = 0) { var r = Make.Node(set, name, x, y, 560, 42); Make.Text(r, name, 0, 28, 24, Face.Body, Granite); step = Step(r, 104, 1, 145, 270, 28); var k = Make.Node(r, "Keys", 424, -1, 100, 40); keys = k.gameObject.AddComponent<HintRow>(); }
+            Row("Start", 0, out v.start, out v.startKeys); Row("Vehicle", 58, out v.vehicle, out v.vehicleKeys); Row("Time", 0, out v.hour, out v.hourKeys, 600); Row("Weather", 58, out v.weather, out v.weatherKeys, 600);
             v.hints = Hints(root, 96, 988); Make.Text(Make.Pin(Make.Node(root, "Credit", 1224, 988, 600, 40), 1, 0), Credit, 600, 28, 20, Face.Body, Granite, 600, 1); Save(v);
         }
 
@@ -181,9 +181,6 @@ namespace HR.EditorTools
             Make.Picture(dial, "HUD/gear-box", 274, 22, 58, 56, Color.white); v.gear = Make.Text(dial, "1", 303, 65, 42, Face.Headline, Ivory, 0, .5f); v.gearName = Make.Text(dial, "Gear", 303, 112, 24, Face.Body, Granite, 0, .5f);
             // one quiet hint
             var hint = Panel(root, "Contextual hint", 1680, 816, 192, 64, 1, 0); v.hint = Fading(hint, 0, -12); v.hintBox = hint; var row = Make.Node(hint, "Keys", 16, 12, 160, 40); v.hints = row.gameObject.AddComponent<HintRow>();
-            // rush hour
-            var race = Panel(root, "Rush hour", 700, 48, 520, 100, .5f, 1); v.race = Fading(race, 0, 30); v.timer = Make.Text(race, "0:00", 260, 70, 60, Face.Headline, Amber, 0, .5f);
-            void Small(string word, float x, out TextMeshProUGUI value) { value = Make.Text(race, "0", x, 50, 34, Face.Headline, Ivory, 0, .5f); Make.Text(race, word, x, 80, 22, Face.Body, Granite, 0, .5f); } Small("Score", 86, out v.score); Small("Near misses", 432, out v.combo);
             // messages
             var note = Panel(root, "Message", 700, 164, 520, 96, .5f, 1, true); v.message = Fading(note, 0, 24); v.messageIcon = Make.Picture(note, "Icons/warning", 24, 24, 48, 48, Amber); v.messageTitle = Make.Text(note, "", 92, 47, 32, Face.Headline, Ivory, 400); v.messageText = Make.Text(note, "", 92, 77, 24, Face.Body, Granite, 400);
             Save(v);
@@ -231,7 +228,7 @@ namespace HR.EditorTools
         static void Pause()
         {
             var v = Screen<PauseView>("PauseMenu", 20, out var root); Scrims(root, 1500); v.title = Make.Text(Make.Pin(Make.Node(root, "Title", 96, 80, 1000, 120), 0, 1), "", 0, 96, 96, Face.Headline, Ivory);
-            v.list = Words(root, "Menu", 252, 6); var card = Panel(root, "This ride", 1304, 252, 520, 356, 1, .5f); card.pivot = new Vector2(1, 1); card.anchoredPosition = new Vector2(-96, 540 - 252); v.card = card; v.cardFade = Fading(card, 40, 0); v.cardTitle = Make.Text(card, "", 36, 66, 40, Face.Headline, Ivory);
+            v.list = Words(root, "Menu", 252, 7); var card = Panel(root, "This ride", 1304, 252, 520, 356, 1, .5f); card.pivot = new Vector2(1, 1); card.anchoredPosition = new Vector2(-96, 540 - 252); v.card = card; v.cardFade = Fading(card, 40, 0); v.cardTitle = Make.Text(card, "", 36, 66, 40, Face.Headline, Ivory);
             const int rows = 6; v.names = new TextMeshProUGUI[rows]; v.values = new TextMeshProUGUI[rows]; v.lines = new GameObject[rows];
             for (int i = 0; i < rows; i++) { float y = 96 + 62 * i; v.lines[i] = Make.Block(card, "Line", 36, y, 448, 2, Make.Alpha(Ivory, .16f)).gameObject; v.names[i] = Make.Text(card, "", 36, y + 41, 26, Face.Body, Granite); v.values[i] = Make.Text(card, "", 484, y + 41, 26, Face.Button, Ivory, 290, 1); }
             var pick = Panel(root, "Change start", 1304, 172, 520, 736, 1, .5f); v.startsFade = Fading(pick, 40, 0); Make.Text(pick, "Start from", 36, 66, 40, Face.Headline, Ivory); v.starts = List(pick, 8);
@@ -247,12 +244,22 @@ namespace HR.EditorTools
 
         static void SettingsScreen()
         {
-            var v = Screen<SettingsView>("Settings", 30, out var root); Scrims(root, 1500); var tabs = Make.Pin(Make.Node(root, "Tabs", 96, 72, 700, 80), 0, 1); v.left = Make.Key(tabs, 0, 6); v.right = Make.Key(tabs, 523, 6); v.tabs = new TextMeshProUGUI[3]; v.tabAreas = new Press[3]; float[] at = { 64, 223.6f, 365.9f }; string[] words = { "Display", "Sound", "Controls" };
-            v.underline = Make.Picture(tabs, "Menu/tab-underline", 64, 60, 112, 7, Color.white).rectTransform; for (int i = 0; i < 3; i++) { v.tabs[i] = Make.Text(tabs, words[i], at[i], 44, 48, Face.Menu, Ivory); v.tabAreas[i] = Make.Area(Make.Node(tabs, "Tab " + words[i], at[i] - 8, -4, i == 1 ? 112 : 142, 74)); }
-            v.pages = new Fade[3]; RectTransform Page(int i, string n) { var p = Make.Pin(Make.Node(root, n, 0, 0, 1920, 1080), 0, .5f); v.pages[i] = Fading(p, 0, 0); return p; }
-            var one = Page(0, "Display"); v.bar = Bar(one); v.display = Rows(one, HR.Game.Settings.Display); var two = Page(1, "Sound"); v.soundBar = Bar(two); v.sound = Rows(two, HR.Game.Settings.Sound);
-            var about = Make.Pin(Make.Node(root, "About", 1360, 200, 464, 400), 1, .5f); v.aboutBox = about.gameObject; v.aboutTitle = Make.Text(about, "", 0, 34, 38, Face.Headline, Ivory, 464); v.about = Make.Note(about, 0, 84, 440, 26, 38, Ivory); var three = Page(2, "Controls"); v.controls = Controls(three);
+            var v = Screen<SettingsView>("Settings", 30, out var root); Scrims(root, 1500); var tabs = Make.Pin(Make.Node(root, "Tabs", 96, 72, 800, 80), 0, 1); v.left = Make.Key(tabs, 0, 6); v.right = Make.Key(tabs, 623, 6); v.tabs = new TextMeshProUGUI[4]; v.tabAreas = new Press[4]; float[] at = { 64, 164, 323.6f, 465.9f }; string[] words = { "City", "Display", "Sound", "Controls" };
+            v.underline = Make.Picture(tabs, "Menu/tab-underline", 64, 60, 112, 7, Color.white).rectTransform; for (int i = 0; i < 4; i++) { v.tabs[i] = Make.Text(tabs, words[i], at[i], 44, 48, Face.Menu, Ivory); v.tabAreas[i] = Make.Area(Make.Node(tabs, "Tab " + words[i], at[i] - 8, -4, i == 0 ? 90 : i == 2 ? 112 : 142, 74)); }
+            v.pages = new Fade[4]; RectTransform Page(int i, string n) { var p = Make.Pin(Make.Node(root, n, 0, 0, 1920, 1080), 0, .5f); v.pages[i] = Fading(p, 0, 0); return p; }
+            var zero = Page(0, "City"); v.cityBar = Bar(zero); v.city = Rows(zero, HR.Game.Settings.Air); var one = Page(1, "Display"); v.bar = Bar(one); v.display = Rows(one, HR.Game.Settings.Display); var two = Page(2, "Sound"); v.soundBar = Bar(two); v.sound = Rows(two, HR.Game.Settings.Sound);
+            var about = Make.Pin(Make.Node(root, "About", 1360, 200, 464, 400), 1, .5f); v.aboutBox = about.gameObject; v.aboutTitle = Make.Text(about, "", 0, 34, 38, Face.Headline, Ivory, 464); v.about = Make.Note(about, 0, 84, 440, 26, 38, Ivory); var three = Page(3, "Controls"); v.controls = Controls(three);
             v.hints = Hints(root, 96, 1000); Save(v);
+        }
+        /// Photo mode: thin corners round the picture, the keys below, and what is set on the right.
+        static void PhotoMode()
+        {
+            var c = new GameObject("PhotoMode", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler)); var canvas = c.GetComponent<Canvas>(); canvas.renderMode = RenderMode.ScreenSpaceOverlay; canvas.sortingOrder = 45; canvas.additionalShaderChannels = (AdditionalCanvasShaderChannels)~0;
+            var s = c.GetComponent<CanvasScaler>(); s.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize; s.referenceResolution = new Vector2(1920, 1080); s.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand; var v = c.AddComponent<PhotoView>();
+            var root = Make.Fill(c.transform, "Around"); v.fade = Fading(root, 0, 0); BottomScrim(root); v.corners = new Image[8]; for (int i = 0; i < 4; i++) { float ax = i % 2, ay = i / 2; for (int k = 0; k < 2; k++) { var line = Make.Block(root, "Corner", 0, 0, k == 0 ? 56 : 3, k == 0 ? 3 : 56, Make.Alpha(Ivory, .7f)); var r = line.rectTransform; r.anchorMin = r.anchorMax = r.pivot = new Vector2(ax, ay); r.anchoredPosition = new Vector2(ax == 0 ? 40 : -40, ay == 0 ? 40 : -40); v.corners[i * 2 + k] = line; } }
+            var card = Panel(root, "Picture", 1512, 72, 336, 256, 1, 1); TextMeshProUGUI Line(string word, int i) { float y = 24 + i * 54; if (i > 0) Make.Block(card, "Line", 28, y - 3, 280, 2, Make.Alpha(Ivory, .16f)); Make.Text(card, word, 28, y + 34, 24, Face.Body, Granite); return Make.Text(card, "", 308, y + 34, 26, Face.Button, Ivory, 180, 1); }
+            v.lens = Line("Lens", 0); v.hour = Line("Time", 1); v.weather = Line("Weather", 2); v.blur = Line("Soft background", 3); v.move = Hints(root, 72, 936, 0, 0, "Moving"); v.look = Hints(root, 72, 990, 0, 0, "Picture keys");
+            var note = Panel(c.transform, "Saved", 700, 72, 520, 72, .5f, 1, true); v.saved = Fading(note, 0, 24); v.savedText = Make.Text(note, "", 260, 46, 28, Face.Button, Ivory, 480, .5f); Save(v);
         }
         /// The way to the list of keys, on top of every screen.
         static void KeysButton()

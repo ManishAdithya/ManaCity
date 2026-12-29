@@ -109,7 +109,6 @@ namespace HR.UI
             Label_();
         }
 
-        bool Fixed => game.rush && game.screen!=ScreenMode.Start; // rush hour gives the destination
 
         void Search()
         {
@@ -144,7 +143,7 @@ namespace HR.UI
 
         void Take(int i)
         {
-            if (i<0 || i>=found.Count || Fixed) return;
+            if (i<0 || i>=found.Count) return;
             var f = found[i];
             field.SetTextWithoutNotify("");
             field.DeactivateInputField();
@@ -155,7 +154,6 @@ namespace HR.UI
 
         void Try(Lane lane,string name)
         {
-            if (Fixed) return;
             var p = game.Plan(lane);
             if (p==null) { empty.text = "No road goes there"; Debug.Log($"HR MAP no route to {name}"); return; }
             plan = p;
@@ -174,7 +172,7 @@ namespace HR.UI
             bool have = plan!=null && plan.points.Count>0;
             if (!have) plan = null;
             ride.usable = have;
-            clear.usable = have && !Fixed;
+            clear.usable = have;
             pin.gameObject.SetActive(have);
             Search();
             if (!have) return;
@@ -225,13 +223,13 @@ namespace HR.UI
             if (own) { Leave(); return; }
             var lane = target;
             string name = targetName;
-            if (game.screen==ScreenMode.Start) { Flow.Main.Ride(false); game.Navigate(lane,name); }
+            if (game.screen==ScreenMode.Start) { Flow.Main.Ride(); game.Navigate(lane,name); }
             else { game.Navigate(lane,name); Flow.Main.BackToRide(); }
             Debug.Log($"HR MAP riding to {name} {game.distance:F0} m, arrival {Directions.Clock(game.clock+game.SecondsLeft)}");
         }
         void Clear()
         {
-            if (plan==null || Fixed) return;
+            if (plan==null) return;
             if (own) game.Clear();
             plan = null;
             own = false;
@@ -273,7 +271,7 @@ namespace HR.UI
                 return;
             }
             if (Nav.Back || Keys.Down(Act.Map)) { Leave(); return; }
-            if (Streets.Down(KeyCode.Tab) || Streets.Down(KeyCode.Slash)) { if (!Fixed) field.ActivateInputField(); return; }
+            if (Streets.Down(KeyCode.Tab) || Streets.Down(KeyCode.Slash)) { field.ActivateInputField(); return; }
             if (plan==null)
             {
                 if (Streets.Down(KeyCode.DownArrow)) { chosen = (chosen+1)%found.Count; Mark(); }
