@@ -405,7 +405,7 @@ namespace HR.UI
                 {
                     if (!e.Major || names.Contains(e.name) || e.name.StartsWith("Towards ") || road.zoom<.45f && e.cls.StartsWith("tertiary")) continue;
                     RoadMath.Sample(e,e.length*.5f,out var mid,out _);
-                    if (Put(mid,Title(e.name),20,Face.Body,Make.Label,false)) names.Add(e.name);
+                    if (Put(mid,Areas.Road(e.name),20,Face.Body,Make.Label,false)) names.Add(e.name);
                 }
             }
             if (road.zoom>.42f) foreach (var p in map.places) if (map.areas.all.Find(a => a.name==p.name)==null) Put(new Vector3(p.x,0,p.z),p.name,20,Face.Body,Palette.Granite,false);
@@ -413,7 +413,6 @@ namespace HR.UI
             for (int i=used; i<pool.Count; i++) pool[i].at.gameObject.SetActive(false);
         }
         /// Some roads are written without capitals on the map.
-        static string Title(string s) => char.IsLower(s[0]) ? System.Globalization.CultureInfo.InvariantCulture.TextInfo.ToTitleCase(s) : s;
         readonly Dictionary<Face,Material> outlines = new();
         Material Outline(Face f)
         {

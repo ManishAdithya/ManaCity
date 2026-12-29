@@ -22,6 +22,8 @@ namespace HR.Game
         StreamWriter tour;
         readonly char[] number = new char[64];
         int minute;
+        // The first seconds after a start are not part of the usual figures. -traceFrom 0 shows them.
+        readonly float warm = float.TryParse(Streets.Arg("-traceFrom"),NumberStyles.Float,CultureInfo.InvariantCulture,out float w) ? w : 3;
 
         public void Begin(WorldData w)
         {
@@ -80,7 +82,7 @@ namespace HR.Game
             FrameTimingManager.CaptureFrameTimings();
             bool have = FrameTimingManager.GetLatestTimings(1,timing)>0;
             int gc = GC.CollectionCount(0);
-            if (t>3) // the first seconds are loading
+            if (t>warm)
             {
                 float ms = Time.unscaledDeltaTime*1000; string note = "";
                 Cost.Now.TryGetValue("street",out double cost);

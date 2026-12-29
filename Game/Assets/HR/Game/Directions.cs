@@ -121,7 +121,7 @@ namespace HR.Game
             if (s.turn==Turn.Arrive) return what;
             if (!string.IsNullOrEmpty(s.near)) return what+(s.near=="Suchitra Junction" ? " at " : " near ")+s.near;
             if (!string.IsNullOrEmpty(s.toward)) return what+" towards "+s.toward;
-            return string.IsNullOrEmpty(s.street) ? what : what+" onto "+s.street;
+            return string.IsNullOrEmpty(s.street) ? what : what+(s.street.StartsWith("Towards ") ? " t"+s.street.Substring(1) : " onto "+s.street);
         }
         /// The smaller second line: where it leads and the road's own name.
         public static string Detail(Step s)
@@ -130,6 +130,7 @@ namespace HR.Game
             string road = s.street ?? "";
             if (string.IsNullOrEmpty(s.near)) return string.IsNullOrEmpty(s.toward) ? "" : road;
             string way = string.IsNullOrEmpty(s.toward) ? "" : "Towards "+s.toward;
+            if (road.StartsWith("Towards ")) return way.Length>0 ? way : road; // the map calls a few roads by where they lead
             return way.Length>0 && road.Length>0 ? way+", "+road : way+road;
         }
 

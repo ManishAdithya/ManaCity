@@ -55,7 +55,7 @@ namespace HR.Game
         // Only bridge a short gap between matching, unbranched continuations.
         public static string Street(WorldData w,RoadEdge e)
         {
-            if (!string.IsNullOrWhiteSpace(e.name)) return e.name;
+            if (!string.IsNullOrWhiteSpace(e.name)) return Areas.Road(e.name);
             if (e.length>180) return "";
             string End(int node)
             {
@@ -64,7 +64,7 @@ namespace HR.Game
                 var other = w.edges[links[0]==e.index ? links[1] : links[0]];
                 if (other.cls!=e.cls || other.layer!=e.layer || other.oneway!=e.oneway ||
                     Vector3.Dot(RoadMath.DirectionFrom(e,e.a==node),RoadMath.DirectionFrom(other,other.a==node))>-.94f) return "";
-                return other.name ?? "";
+                return Areas.Road(other.name);
             }
             string name = End(e.a);
             return name==End(e.b) ? name : "";

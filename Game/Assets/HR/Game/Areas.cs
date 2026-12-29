@@ -26,6 +26,28 @@ namespace HR.Game
                 all.Add(new Area { name=p[0].Trim(), at=new Vector3(N(1),0,N(2)), reach=N(3), main=p[4].Trim()=="main" });
             }
         }
+        /// A road's name from the map, written the way a sign would write it: "colony main rd" is Colony Main Road. The name itself stays the map's.
+        public static string Road(string name)
+        {
+            if (string.IsNullOrWhiteSpace(name)) return "";
+            if (written.TryGetValue(name,out string done)) return done;
+            var words = new List<string>();
+            foreach (string word in name.Split(' ',System.StringSplitOptions.RemoveEmptyEntries))
+            {
+                string w = word.ToLowerInvariant().TrimEnd('.');
+                if (w is "rd") words.Add("Road");
+                else if (w is "st") words.Add("Street");
+                else if (w is "no" or "no:") { if (words.Count==0 || words[^1]!="Number") words.Add("Number"); }
+                else if (w is "to" && words.Count>0) words.Add("to");
+                else if (w is "umcc" or "idpl" or "hmt" or "cdm") words.Add(w.ToUpperInvariant());
+                else if (w is "slum") continue;
+                else if (word.Length>3 && word==word.ToUpperInvariant() && name==name.ToUpperInvariant()) words.Add(word[0]+w.Substring(1));
+                else words.Add(char.ToUpperInvariant(word[0])+word.Substring(1));
+            }
+            return written[name] = string.Join(" ",words);
+        }
+        static readonly Dictionary<string,string> written = new();
+
         public static Areas Read(WorldData world)
         {
             string file = Path.Combine(WorldData.Root,"areas.txt");

@@ -629,6 +629,11 @@ namespace HR.Game.Tests
             Assert.AreEqual("",Streets.Street(w,w.edges[0]));
             w.edges[2].name = "A";
             Assert.AreEqual("A",Streets.Street(w,w.edges[0]));
+            Assert.AreEqual("Colony Main Road",Areas.Road("colony main rd"));
+            Assert.AreEqual("Towards Alwal",Areas.Road("towards alwal"));
+            Assert.AreEqual("NH 44",Areas.Road("NH 44"));
+            Assert.AreEqual("Dairy Farm Road",Areas.Road("DAIRY FARM ROAD"));
+            Assert.AreEqual("",Areas.Road(null));
         }
 
         [Test]

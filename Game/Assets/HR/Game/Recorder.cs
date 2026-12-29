@@ -32,7 +32,7 @@ namespace HR.Game
     internal sealed class Recorder : MonoBehaviour
     {
         const int Rate = 30;
-        readonly BlockingCollection<(byte[] data, int copies)> queue = new(12);
+        readonly BlockingCollection<(byte[] data, int copies)> queue = new(75); // two and a half seconds, longer than the encoder takes to start
         readonly ConcurrentBag<byte[]> spare = new();
         Process film;
         Thread writer;
@@ -71,6 +71,7 @@ namespace HR.Game
             tap = Hub.Camera.gameObject.AddComponent<Tap>();
             UnityEngine.Debug.Log($"HR RECORD listens {Hub.Camera.GetComponent<AudioListener>()} filter {tap} rate {AudioSettings.outputSampleRate} volume {AudioListener.volume}");
             tap.file = new System.IO.FileStream(sound,System.IO.FileMode.Create,System.IO.FileAccess.Write,System.IO.FileShare.Read,1<<20);
+            Streets.Zero = Time.unscaledTime; // scripted keys count from the first picture
             var end = new WaitForEndOfFrame();
             float begin = Time.realtimeSinceStartup;
             int last = -1, total = Mathf.RoundToInt(seconds*Rate);

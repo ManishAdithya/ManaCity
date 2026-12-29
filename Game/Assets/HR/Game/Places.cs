@@ -27,8 +27,9 @@ namespace HR.Game
             var roads = new Dictionary<string,Found>();
             foreach (var e in map.world.edges)
             {
-                if (string.IsNullOrWhiteSpace(e.name) || roads.ContainsKey(e.name)) continue;
-                roads[e.name] = Put(e.name,"Road",e.line[e.line.Length/2],3);
+                string name = Areas.Road(e.name);
+                if (name.Length==0 || roads.ContainsKey(name)) continue;
+                roads[name] = Put(name,"Road",e.line[e.line.Length/2],3);
             }
             foreach (var r in roads.Values) if (r!=null) r.road = map.world.edges[0]; // marks it as a road; the nearest piece is looked up when chosen
         }
@@ -113,7 +114,7 @@ namespace HR.Game
             float best = float.PositiveInfinity;
             Vector3 to = f.at;
             foreach (var e in map.world.edges)
-                if (e.name==f.name)
+                if (Areas.Road(e.name)==f.name)
                 {
                     RoadMath.Sample(e,e.length*.5f,out var mid,out _);
                     float d = (mid-near).sqrMagnitude;
