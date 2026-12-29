@@ -131,7 +131,7 @@ namespace HR.Game
             public float priorSpeed, lateralRun, lastMove, unexplained;
             public int lastSide;
             public float pickup, dwell, pause, reaction, stalled, animationTime, passSpeed;
-            public float headway, passing, steering, lean, yaw, travel, acceleration;
+            public float headway, passing, steering, lean, yaw, travel, acceleration, cornerSpeed;
             public bool braking;
             public bool held, reversing;
             public Vehicle model;
@@ -897,6 +897,12 @@ namespace HR.Game
             a.after = default;
             a.backed = 0;
             if (exit.edge==null) return;
+            var enter = -RoadMath.DirectionFrom(a.path.edge,!a.path.forward);
+            var leave = RoadMath.DirectionFrom(exit.edge,exit.forward);
+            float deflection = Mathf.Acos(Mathf.Clamp(Vector3.Dot(enter,leave),-1,1));
+            float trim = a.path.edge.length-a.path.Stop+exit.Start;
+            a.cornerSpeed = deflection<.22f ? float.PositiveInfinity :
+                Mathf.Clamp(Mathf.Sqrt(2.8f*trim/deflection),2,8);
             // Check through a median opening into the lane beyond it. Keep that route
             // when the turn ends so the space we checked is the space we actually use.
             if (exit.Stop-exit.Start<a.Half.z*2+2) a.after = Choose(a,exit);
@@ -1138,7 +1144,7 @@ namespace HR.Game
             }
             if (!a.turning)
             {
-                if (Mathf.Abs(lane+a.offset+shift)>limit)
+                if (lane+a.offset+shift< -limit || lane+a.offset+shift>(l.edge.oneway ? limit : -a.Half.x-.08f))
                 {
                     shift = 0;
                     if (contact) roll = Mathf.Sign(roll)*dt*.55f;
@@ -1225,9 +1231,10 @@ namespace HR.Game
             float lane = RoadMath.LaneOffset(l.edge,l.lane);
             float limit = l.edge.width*.5f-a.Half.x-.1f;
             float left = across-clearance, rightEdge = across+clearance;
-            bool passLeft = (across>0 && lane+left>=-limit) || lane+rightEdge>limit;
+            float rightLimit = l.edge.oneway ? limit : -a.Half.x-.1f;
+            bool passLeft = (across>0 && lane+left>=-limit) || lane+rightEdge>rightLimit;
             float desired = passLeft ? left : rightEdge;
-            if (Mathf.Abs(lane+desired)>limit) return false;
+            if (lane+desired< -limit || lane+desired>rightLimit) return false;
             // Once clear, hold the line instead of chasing small changes in the
             // road tangent or steering back towards the rider from a wider lane.
             if (Mathf.Abs(across-a.offset)>=clearance-.1f)
@@ -1408,6 +1415,8 @@ namespace HR.Game
                 lead = 0;
             }
             float target = targetSpeed;
+            if (a.next.edge!=null && !float.IsInfinity(a.cornerSpeed))
+                target = Mathf.Min(target,Mathf.Sqrt(a.cornerSpeed*a.cornerSpeed+4*Mathf.Max(0,remain-3)));
             if (a.turning || remain<8) target = Mathf.Min(target,a.next.edge==a.path.edge ? 2 : 8);
             if (a.committed && shared && Hub.PlayerSpeed<=.5f && rel.sqrMagnitude<64) target = Mathf.Min(target,2);
             if (a.reaction>0) { a.reason = Stop.Reaction; a.blocker = null; }
@@ -1451,15 +1460,8 @@ namespace HR.Game
                 if (a.pickup>=0 && a.pickup-l.s<26)
                     a.filter = Mathf.Min(0,-l.edge.width*.5f-RoadMath.LaneOffset(l.edge,0)+a.Half.x+.18f);
                 float targetOffset = a.filter;
-                // Keep an emergency detour on a narrow street until the rear
-                // clears the rider. Snapping back to the left half wedges it again.
-                if (a.adjust<=0 || l.edge.oneway) targetOffset = RoadOffset(l,a.Half.x,targetOffset);
-                else
-                {
-                    float lane = RoadMath.LaneOffset(l.edge,l.lane);
-                    float limit = l.edge.width*.5f-a.Half.x-.08f;
-                    targetOffset = Mathf.Clamp(lane+targetOffset,-limit,limit)-lane;
-                }
+                // Even on a painted divider, stay on the left while passing.
+                targetOffset = RoadOffset(l,a.Half.x,targetOffset);
                 // A stationary driver cannot translate sideways to change lanes.
                 float wanted = detour ? aim : targetOffset;
                 float lateralRate = Mathf.Clamp((wanted-offset)*2.8f,-1.4f,1.4f);
