@@ -86,6 +86,24 @@ namespace HR.Game.Tests
             Assert.IsTrue(float.IsPositiveInfinity(lane.BreakerSpeed(middle,1)));
         }
 
+        [TestCase(5)]
+        [TestCase(8)]
+        [TestCase(12)]
+        public void ApproachingTrafficActuallySlowsBeforeTheFrontWheelClimbs(float cruise)
+        {
+            var l = new Lane { edge=new RoadEdge { hump=46,length=100 },forward=true };
+            float speed = cruise, acceleration = 0, peak = 0;
+            for (int i=0; l.s<48 && i<800; i++)
+            {
+                float desired = Mathf.Min(cruise,l.BreakerSpeed(l.s,1));
+                speed = Traffic.Cruise(speed,desired,80,0,.02f,.95f,ref acceleration);
+                l.s += .02f*speed;
+                if (Mathf.Abs(l.s-46)<1.6f) peak = Mathf.Max(peak,speed);
+            }
+            Assert.GreaterOrEqual(l.s,48);
+            Assert.That(peak*3.6f,Is.InRange(12f,15f));
+        }
+
         [Test]
         public void BreakerKickFollowsWheelRiseAndSpeed()
         {
@@ -199,6 +217,21 @@ namespace HR.Game.Tests
             Assert.AreEqual(1.75f,Traffic.RoadOffset(l,.4f,1.75f),.001f);
             l.lane = 1;
             Assert.AreEqual(1.26f,Traffic.RoadOffset(l,.4f,4),.001f);
+        }
+
+        [Test]
+        public void SweptCornersWarnBeforeContactButIgnoreClearingTraffic()
+        {
+            var car = new Vector3(.9f,.8f,2);
+            var bus = new Vector3(1.25f,1.6f,5.25f);
+            float Crossing(float along,float across,float closing) =>
+                Traffic.ConflictTime(new Vector3(across,0,along),new Vector3(-closing,0,8),
+                    Vector3.forward,car,Vector3.right,bus);
+            Assert.That(Crossing(10,-7,6),Is.InRange(.7f,1.2f));
+            Assert.IsTrue(float.IsPositiveInfinity(Crossing(10,7,6)));
+            Assert.IsTrue(float.IsPositiveInfinity(Crossing(10,-20,3)));
+            Assert.IsTrue(float.IsPositiveInfinity(Traffic.ConflictTime(Vector3.right*3,
+                Vector3.forward*6,Vector3.forward,car,Vector3.forward,car)));
         }
 
         [Test]
