@@ -12,6 +12,7 @@ namespace HR.Game
         internal static float TimeOffset;
         internal static float Clock => ReplayTime>=0 ? ReplayTime : Time.time-TimeOffset;
         readonly Dictionary<(int,int),float> offsets = new();
+        internal static Signals Main;
         readonly List<int> group = new();
 
         public static Light Phase(float time)
@@ -22,6 +23,10 @@ namespace HR.Game
 
         Light State(int node,int edge) => offsets.TryGetValue((node,edge),out float offset)
             ? Phase(Clock+offset) : Light.Green;
+
+        // Seconds to amber for a driver who still has room to brake before the zebra.
+        internal float GreenLeft(int node,int edge) => offsets.TryGetValue((node,edge),out float offset)
+            ? Mathf.Max(0,15-Mathf.Repeat(Clock+offset,40)) : float.PositiveInfinity;
 
         // A short connector between parallel carriageways is often just a median opening.
         public static bool Junction(WorldData w,int node)
@@ -46,6 +51,7 @@ namespace HR.Game
 
         public void Begin(WorldData w)
         {
+            Main = this;
             ReplayTime = -1;
             TimeOffset = 0;
             Hub.Signals.Clear();

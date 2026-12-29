@@ -16,9 +16,10 @@ namespace HR.Game
             public Transform body;
             public Animation gait;
             public AnimationState walk, idle;
-            public Lane lane;
+            public Lane lane, destination;
+            public Walker second, third;
             public Vector3 pos, target, facing;
-            public float speed, phase, wait, inset, crossAt, elapsed;
+            public float speed, phase, wait, inset, crossAt, elapsed, span;
             public int sign;
             public bool active, crossing, returning, stands, walking, started, displayedWalk;
             public void Animate(bool moving)
@@ -42,11 +43,12 @@ namespace HR.Game
         readonly Walker[] people = new Walker[104];
         readonly List<Walker> crossing = new(104);
         readonly List<Lane> frontage = new(256), stops = new(32);
+        readonly HashSet<RoadEdge> nearby = new();
         readonly System.Random rng = new(521);
         Vector3 centre;
         int capacity, tick, crowd = -1;
         bool changing;
-        internal int crossed, waitingAtStops, groups;
+        internal int crossed, waitingAtStops, groups, together, divided;
         internal long allocated;
         float Random01() => (float)rng.NextDouble();
 
@@ -190,12 +192,36 @@ namespace HR.Game
                 l.lane = 0;
                 if (l.edge.level>0 || l.edge.bridge || l.Stop-l.Start<10) continue;
                 l.s = Mathf.Clamp(l.s+(Random01()-.5f)*(waiting ? 10 : 34),l.Start+3,l.Stop-4);
+                bool companions = group && index+1<capacity && !people[index+1].active && attempt<2;
+                if (companions) l.s = l.Stop-3.8f;
                 float inset = l.edge.Major ? .52f+Random01()*.78f : .38f+Random01()*.32f;
                 var at = Kerb(l,inset);
                 float range = (at-rider).sqrMagnitude;
                 if (range<9*9 || range>145*145 || changing && !Traffic.Hidden(at,rider) || Occupied(at)) continue;
                 l.Pose(out _,out var d);
                 var right = RoadMath.Right(d);
+                if (companions)
+                {
+                    var pair = l;
+                    pair.s += 1.05f;
+                    var two = Kerb(pair,inset);
+                    if (Occupied(two) || Blocked(at,two,Static)) continue;
+                    var first = people[index];
+                    StartAt(first,l,inset,at,right,false);
+                    first.crossAt = l.s;
+                    first.second = people[index+1];
+                    StartAt(first.second,pair,inset,two,right,true);
+                    pair.s += 1.05f;
+                    var three = Kerb(pair,inset);
+                    if (index+2<capacity && !people[index+2].active && rng.Next(2)==0 &&
+                        !Occupied(three) && !Blocked(two,three,Static))
+                    {
+                        first.third = people[index+2];
+                        StartAt(first.third,pair,inset,three,right,true);
+                    }
+                    groups++;
+                    return;
+                }
                 if (group && index+1<capacity && !people[index+1].active)
                 {
                     var other = at+d*1.08f;
@@ -221,6 +247,7 @@ namespace HR.Game
         void StartAt(Walker p,Lane l,float inset,Vector3 pos,Vector3 facing,bool stands)
         {
             p.active = true;
+            p.second = p.third = null;
             p.stands = stands;
             p.inset = inset;
             p.wait = p.elapsed = 0;
@@ -246,27 +273,96 @@ namespace HR.Game
             p.crossAt = p.sign>0 ? p.lane.Stop-2.7f : p.lane.Start+2.7f;
         }
 
+        // A divided road has two separate lane records. Only accept an opening
+        // with a matching opposite carriageway and a clear path to its far kerb.
+        bool Opposite(Walker p,out Lane destination)
+        {
+            var l = p.lane;
+            destination = l;
+            if (CanCross(l.edge))
+            {
+                destination.forward = !l.forward;
+                destination.s = l.edge.length-l.s;
+                return true;
+            }
+            if (!l.forward || l.s<l.Stop-4 || l.edge.level!=0 || l.edge.bridge) return false;
+            l.Pose(out _,out var d);
+            var right = RoadMath.Right(d);
+            Streets.Map.Nearby(p.pos,32,nearby);
+            float best = 31;
+            foreach (var e in nearby)
+            {
+                if (e==l.edge || !e.oneway || !e.Major || e.level!=0 || e.bridge) continue;
+                for (int i=1; i<e.line.Length; i++)
+                {
+                    var f = (e.line[i]-e.line[i-1]).normalized;
+                    if (Vector3.Dot(f,d)>-.93f) continue;
+                    float s = Vector3.Dot(p.pos-e.line[i-1],f);
+                    if (s<0 || s>e.dist[i]-e.dist[i-1]) continue;
+                    var other = new Lane { edge=e, forward=true, s=e.dist[i-1]+s };
+                    if (other.s<other.Start || other.s>other.Stop) continue;
+                    var delta = Kerb(other,p.inset)-p.pos;
+                    float width = Vector3.Dot(delta,right);
+                    if (width<l.edge.width+e.width+2*p.inset-.6f || width>=best || Mathf.Abs(Vector3.Dot(delta,d))>3) continue;
+                    destination = other;
+                    best = width;
+                }
+            }
+            return destination.edge!=l.edge;
+        }
+
+        bool Ready(Walker p,out Vector3 across)
+        {
+            across = default;
+            if (!Opposite(p,out p.destination)) return false;
+            across = Kerb(p.destination,p.inset);
+            var span = across-p.pos;
+            float size = span.magnitude;
+            for (int s=0; s<=Mathf.CeilToInt(size); s++)
+                if (Ramp(Vector3.Lerp(p.pos,across,s/size))) return false;
+            if (Blocked(p.pos,across,Static|Moving) || Blocked(new Vector3(p.pos.x,0,p.pos.z),
+                new Vector3(across.x,0,across.z),Static)) return false;
+            foreach (var other in crossing)
+            {
+                var delta = other.pos-p.pos;
+                if (Mathf.Abs(Vector3.Dot(delta,RoadMath.Right(span.normalized)))<.85f &&
+                    Vector3.Dot(delta,span)>0 && Vector3.Dot(delta,span)<span.sqrMagnitude) return false;
+            }
+            return Traffic.Main.SafeToCross(p.pos,across);
+        }
+
+        void SetOff(Walker p,Vector3 across)
+        {
+            p.target = across;
+            p.span = Vector3.Distance(p.pos,across);
+            p.stands = p.returning = false;
+            p.crossing = true;
+            p.wait = 0;
+            crossing.Add(p);
+            if (p.destination.edge!=p.lane.edge) divided++;
+        }
+
+        static bool Companion(Walker p,Walker other) => other!=null && other.active && other.stands &&
+            p.lane.edge==other.lane.edge && (other.pos-p.pos).sqrMagnitude<6;
+
         void AtEnd(Walker p,float dt)
         {
             p.Animate(false);
             p.wait += dt;
             if (p.wait<.8f+p.phase) return;
             var l = p.lane;
-            if (p.sign<0 || !CanCross(l.edge) || p.wait>12) { TurnBack(p); return; }
+            if (p.sign<0 || p.wait>12) { p.second = p.third = null; TurnBack(p); return; }
             if (Hub.Signalled(l.Exit,l.edge.index) && Hub.SignalState(l.Exit,l.edge.index)!=HR.Core.Light.Red) return;
-            l.Pose(out _,out var d);
-            var across = p.pos+RoadMath.Right(d)*(l.edge.width+2*p.inset);
-            for (float s=0; s<=l.edge.width+2*p.inset+1; s++)
-                if (Ramp(p.pos+RoadMath.Right(d)*s)) { TurnBack(p); return; }
-            // Include the descent from the pavement to road level in the sweep.
-            if (Blocked(p.pos,across,Static) || Blocked(new Vector3(p.pos.x,0,p.pos.z),
-                new Vector3(across.x,0,across.z),Static)) { TurnBack(p); return; }
-            if (Blocked(p.pos,across,Moving) || !Traffic.Main.SafeToCross(p.pos,across)) return;
-            p.target = across;
-            p.crossing = true;
-            p.returning = false;
-            p.wait = 0;
-            crossing.Add(p);
+            // Retry a gap four times per second, even in a busy queue.
+            if (Mathf.FloorToInt((p.wait-dt)*4)==Mathf.FloorToInt(p.wait*4)) return;
+            if (!Ready(p,out var across)) return;
+            bool pair = Companion(p,p.second), trio = pair && Companion(p,p.third);
+            Vector3 two = default, three = default;
+            if (pair && !Ready(p.second,out two) || trio && !Ready(p.third,out three)) return;
+            SetOff(p,across);
+            if (pair) { SetOff(p.second,two); together++; }
+            if (trio) SetOff(p.third,three);
+            p.second = p.third = null;
         }
 
         void Move(Walker p,float dt)
@@ -285,10 +381,10 @@ namespace HR.Game
             if (p.crossing && l.edge.Major)
             {
                 float left = Vector3.Distance(next,aim);
-                float edge = Mathf.Min(left,l.edge.width+2*p.inset-left);
+                float edge = Mathf.Min(left,p.span-left);
                 next.y = .165f*Mathf.Clamp01((p.inset+.15f-edge)*3);
             }
-            if (!p.crossing && Ramp(next) || Blocked(p.pos,next,p.crossing ? Moving : Static|Moving))
+            if (!p.crossing && Ramp(next) || Blocked(p.pos,next,Static|Moving))
             {
                 p.Animate(false);
                 p.wait += dt;
@@ -298,7 +394,7 @@ namespace HR.Game
                     // The rider can enter a crossing after we have set off.
                     // Retrace the checked route if the original kerb is clear.
                     var back = Kerb(l,p.inset);
-                    if (!Blocked(p.pos,back,Moving))
+                    if (!Blocked(p.pos,back,Moving|Static))
                     {
                         p.target = back;
                         p.returning = true;
@@ -319,8 +415,7 @@ namespace HR.Game
             p.crossing = false;
             crossing.Remove(p);
             if (p.returning) { TurnBack(p); return; }
-            p.lane.forward = !l.forward;
-            p.lane.s = l.edge.length-l.s;
+            p.lane = p.destination;
             p.crossAt = p.lane.Stop-2.7f;
             crossed++;
         }
