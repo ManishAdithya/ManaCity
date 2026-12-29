@@ -12,6 +12,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: canvas
+    second: {fileID: 2100000, guid: 8a7b207d31a9eee4ea67ed6e7091ddce, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: gap
     second: {fileID: 2100000, guid: ca7b93d4a8bcc6a4aa9e10728b7a87c7, type: 2}
   - first:
@@ -22,6 +27,16 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: helmet_black
+    second: {fileID: 2100000, guid: 7701e27c4855fb3418d9f61753428fbb, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: helmet_grey
+    second: {fileID: 2100000, guid: de1281782c191024b8d07a1af7720f7a, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: m025_body
     second: {fileID: 2100000, guid: 5dd0ffa0ef62bdf4bab2bf2bf1764a09, type: 2}
   - first:
@@ -29,6 +44,21 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: m025_head
     second: {fileID: 2100000, guid: aeb5a2d21ff40494081aae6ba01f12ca, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: rubber
+    second: {fileID: 2100000, guid: 195623a2be1b1b44189baa0a38094bb3, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: steel
+    second: {fileID: 2100000, guid: d43ca45736468a3448ae0c7523d1fbbf, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: visor
+    second: {fileID: 2100000, guid: b6e421cbed0ae4f48858d33de09f1e7d, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0
@@ -131,6 +161,6 @@ ModelImporter:
   importBlendShapeDeformPercent: 1
   remapMaterialsIfMaterialImportModeIsNone: 0
   additionalBone: 0
-  userData: hr4 202060
+  userData: hr4 288668
   assetBundleName: 
   assetBundleVariant: 

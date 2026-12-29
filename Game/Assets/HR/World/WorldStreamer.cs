@@ -29,7 +29,7 @@ namespace HR.World
         struct Part { public bool paint; public Mesh mesh; public Material mat; public int sub; public Matrix4x4 local; }
 
         CityIndex index; Library lib; readonly Dictionary<long, Tile> live = new Dictionary<long, Tile>(); readonly HashSet<long> pending = new HashSet<long>(), known = new HashSet<long>(); static long Id(int x, int z) => ((long)x << 32) ^ (uint)z; readonly ConcurrentQueue<(int x, int z, TileData d, Exception e)> done = new ConcurrentQueue<(int, int, TileData, Exception)>();
-        readonly List<Part>[] parts = new List<Part>[(int)Prop.Count], far1 = new List<Part>[(int)Prop.Count], far2 = new List<Part>[(int)Prop.Count]; static readonly float[] Reach = { 380, 380, 380, 380, 260, 380, 380, 380, 330, 85, 45, 230, 260, 120, 120, 150, 90, 70, 70, 80, 70, 60, 80, 70, 60, 50, 90, 80, 80, 120, 120, 120, 150, 170, 170, 170, 170, 170, 170, 170, 190, 130, 130, 75, 260, 75, 130, 220, 330, 300, 380, 380, 380, 130, 230, 170, 200 };
+        readonly List<Part>[] parts = new List<Part>[(int)Prop.Count], far1 = new List<Part>[(int)Prop.Count], far2 = new List<Part>[(int)Prop.Count]; static readonly float[] Reach = { 380, 380, 380, 380, 260, 380, 380, 380, 330, 85, 45, 230, 260, 120, 120, 150, 90, 70, 70, 80, 70, 60, 80, 70, 60, 50, 90, 80, 80, 120, 120, 120, 150, 170, 170, 170, 170, 170, 170, 170, 190, 130, 130, 75, 260, 75, 130, 220, 330, 300, 380, 380, 380, 130, 230, 170, 200, 300, 300, 300, 300, 300 };
         static bool Parked(Prop p) => p == Prop.Scooter || p == Prop.Bike || p >= Prop.ScooterB && p <= Prop.Van;
         int radius = 3; float detail = 150, reachScale = 1; SemaphoreSlim gate; Transform boards; float S;
         Material[] paints; readonly bool offProps = Hub.Off("props");
@@ -126,7 +126,7 @@ namespace HR.World
         /// Every object picks its own detail level. What the rider sees and what only the mirrors or shadows need are drawn separately, so each camera can skip the other half.
         sealed class Bucket { public Prop p; public int lod; public bool front; public readonly List<Matrix4x4> m = new List<Matrix4x4>(64), shade = new List<Matrix4x4>(16); public readonly List<Matrix4x4>[] tint = new List<Matrix4x4>[Hues]; public Bounds b; public float near; }
         const int Lods = 9, Hues = 4; readonly Bucket[] buckets = new Bucket[(int)Prop.Count * Lods * 2]; readonly List<Bucket> live2 = new List<Bucket>(); readonly Plane[] planes = new Plane[6]; readonly Matrix4x4[] scratch = new Matrix4x4[400];
-        static float Size(Prop p) => p <= Prop.Palm ? 9 : p == Prop.Pole || p == Prop.Lamp ? 5 : p == Prop.Shelter ? 4 : p > Prop.Shelter ? p == Prop.Pump || p >= Prop.Hedge ? 2.4f : 8 : 2.4f;
+        static float Size(Prop p) => p <= Prop.Palm ? 9 : p == Prop.Pole || p == Prop.Lamp ? 5 : p == Prop.Shelter ? 4 : p > Prop.Shelter ? p == Prop.Pump || p >= Prop.Hedge ? 2.6f : 8 : 2.4f;
         void LateUpdate() { long t1 = Cost.Start(); DrawProps(); Cost.Stop("props", t1); }
         readonly Skyline sky = new Skyline(); readonly bool noHiding = Hub.Off("hiding"); const float ShadowReach = 105, DetailShadow = 48;
         /// Works out what the buildings hide, then switches whole parts of tiles off. Parts that are out of sight but close still throw their shadows.

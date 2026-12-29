@@ -12,6 +12,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: canvas
+    second: {fileID: 2100000, guid: 8a7b207d31a9eee4ea67ed6e7091ddce, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: f201_body
     second: {fileID: 2100000, guid: ace70bc10e36158498838ab6009b5ef6, type: 2}
   - first:
@@ -37,8 +42,33 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: helmet_grey
+    second: {fileID: 2100000, guid: de1281782c191024b8d07a1af7720f7a, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: helmet_white
+    second: {fileID: 2100000, guid: 60ad6b01687c5ac4da4e32eb92f3ea3c, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: paint2
     second: {fileID: 2100000, guid: e51d5a33af4234a4d93afd406bf9bed7, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: rubber
+    second: {fileID: 2100000, guid: 195623a2be1b1b44189baa0a38094bb3, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: steel
+    second: {fileID: 2100000, guid: d43ca45736468a3448ae0c7523d1fbbf, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: visor_clear
+    second: {fileID: 2100000, guid: 335ece833204ea64ebca9ac6c19427c1, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0
@@ -141,6 +171,6 @@ ModelImporter:
   importBlendShapeDeformPercent: 1
   remapMaterialsIfMaterialImportModeIsNone: 0
   additionalBone: 0
-  userData: hr4 212908
+  userData: hr4 285404
   assetBundleName: 
   assetBundleVariant: 

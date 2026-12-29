@@ -6,7 +6,7 @@ using UnityEngine;
 namespace HR.World
 {
     enum Mat { Road, Ground, Paver, Kerb, Concrete, Facade, Roof, Shutter, Metal, Paint, Sign, Water, Grass, Cable, Tank, Yard, Block, Iron, Place, Contact, Name0, Name1, Name2, Name3, Ads, Mark, Mark2, Mark3, Stone, Count }
-    enum Prop { Rain, Neem, Ficus, Gulmohar, Young, Thorn, Euca, Open, Palm, Shrub, Weed, Pole, Lamp, Scooter, Bike, CoveredCar, Cart, Crate, CrateB, Trash, Cement, Box, Bench, Tyre, Lpg, Bottle, UtilityBox, PowerBox, Bin, ScooterB, BikeB, BikeC, Auto, Hatch, HatchB, Sedan, Suv, HatchC, SedanB, SuvC, Van, Fruit, Snacks, Chair, Tanks, Aircon, Cow, Shelter, Vimana, Shrine, Dome, Minaret, Steeple, Pump, Mast, Hedge, Ball, Count }
+    enum Prop { Rain, Neem, Ficus, Gulmohar, Young, Thorn, Euca, Open, Palm, Shrub, Weed, Pole, Lamp, Scooter, Bike, CoveredCar, Cart, Crate, CrateB, Trash, Cement, Box, Bench, Tyre, Lpg, Bottle, UtilityBox, PowerBox, Bin, ScooterB, BikeB, BikeC, Auto, Hatch, HatchB, Sedan, Suv, HatchC, SedanB, SuvC, Van, Fruit, Snacks, Chair, Tanks, Aircon, Cow, Shelter, Vimana, Shrine, Dome, Minaret, Steeple, Pump, Mast, Hedge, Ball, Lady, Leader, Speaker, Gandhi, Thalli, Count }
 
     sealed class TileData
     {
@@ -254,7 +254,7 @@ namespace HR.World
             for (int i = 0; i <= n; i++)
             {
                 float s = e.trimA + i * step; Frame(e, s, out var p, out var r); r *= side; var kerb = p + r * (hw + .02f); RoadMath.Sample(e, s, out _, out var dir);
-                float strip = major ? Strip(p, r, hw, e.index) : 14, half = Half(strip); var kind = median ? Divide(e, p) : default; bool works = median && kind == Divider.Works, quiet = Quiet(p), between = !median && strip > 1.6f && strip < (Peepals(p) ? 13.5f : 7.5f); float wide = between ? strip - .22f : kom && !median && strip < 1.7f ? Mathf.Max(.05f, strip - .12f) : walk; bool alley = !kom || p.z > 5440 || p.z > 925 && p.z < 2090; if (kom && !median && strip < 7.5f) wide = Mathf.Max(.05f, strip - .15f);
+                float strip = major ? Strip(p, r, hw, e.index) : 14, half = Half(strip); var kind = median ? Divide(e, p) : default; bool works = median && kind == Divider.Works, quiet = Quiet(p), between = !median && strip > 1.6f && strip < (Peepals(p) ? 13.5f : 7.5f); float wide = between ? strip - .22f : kom && !median && strip < 1.7f ? Mathf.Max(.05f, strip - .12f) : walk; bool alley = !kom || p.z > 5440 || p.z > 925 && p.z < 2090; if (kom && !median && strip < 7.5f) wide = Mathf.Max(.05f, strip - .15f); if (p.x > 2868 && p.x < 2902 && p.z > 987 && p.z < 1019) { between = false; wide = .05f; } /* the island of the Indira Gandhi statue is built by hand */
                 bool open = ix.RoadGap(new Vector2(kerb.x + r.x * .4f, kerb.z + r.z * .4f), e.index) > .15f || kom && trunk && !median && e.cls == "trunk" && r.x < 0 && PaleKerb(p.z) && ix.RoadGap(new Vector2(kerb.x, kerb.z), e.index) > -.35f;
                 if (major)
                 {

@@ -71,17 +71,116 @@ def textures():
     for f in glob.glob(f'{SRC}/*/*_normal.jpg'): shutil.copy(f, f'{RES}/People/Textures/')
     print('TEXTURES', len(os.listdir(f'{RES}/People/Textures')))
 
-def helmet(p, colour, visor=True):
-    c = (p.head('Head') + Vector((0, .025, .115))); h = ball(colour, c, (.135, .16, .15), seg=28); paint_region(h, 'gap', (-.105, c.y + .05, c.z - .085), (.105, None, c.z + .045)); paint_region(h, 'black', (None, None, None), (None, None, c.z - .115))
-    return [h, ball('glass', c + Vector((0, .012, -.018)), (.128, .158, .085), seg=24)] if visor else [h]
+HELMETS = {'black': 0, 'white': 1, 'red': 2, 'blue': 3, 'grey': 4}
+MATS.update({**{f'helmet_{k}': ((.3, .3, .3), 0, .16 if k != 'grey' else .42, {'coat': 1 if k != 'grey' else 0}) for k in HELMETS}, 'visor': ((.10, .115, .125), 0, .03, {'alpha': .72}), 'visor_clear': ((.5, .55, .58), 0, .03, {'alpha': .20})})
+
+def helmet_paint():
+    """The painted shells: u runs round the head with the face in the middle, v from the lower rim to the crown. Invented graphics, no brand."""
+    W, H = 1024, 512; x, y = np.meshgrid((np.arange(W) + .5) / W, (np.arange(H) + .5) / H); a = np.abs(x - .5) * 360; v = 1 - y
+    def ramp(q, w=.004): return np.clip(q / w + .5, 0, 1)
+    def sweep(a0, a1, v0, v1, bow, w, sharp=1.3):  # a brush stroke that swells and runs out again
+        t = np.clip((a - a0) / (a1 - a0), 0, 1); mid = v0 + (v1 - v0) * t + bow * np.sin(np.pi * t); half = w * np.sin(np.pi * np.clip(t, .001, .999) ** .7) ** sharp; return ramp(half - np.abs(v - mid)) * ((a > a0) & (a < a1))
+    c = lambda *k: np.array(k, 'f'); white, black, red = c(236, 236, 232), c(16, 16, 18), c(190, 24, 26)
+    plans = {
+     'black': (black, [(sweep(84, 176, .30, .62, .05, .050), c(150, 152, 156)), (sweep(90, 170, .24, .50, .05, .022), red), (sweep(24, 120, .78, .84, .06, .020), c(150, 152, 156))]),
+     'white': (white, [(sweep(80, 178, .24, .56, .07, .075), c(28, 52, 96)), (sweep(92, 172, .40, .70, .06, .026), red), (sweep(20, 130, .80, .80, .08, .030), c(28, 52, 96))]),
+     'red': (c(172, 18, 20), [(sweep(78, 180, .26, .58, .08, .085), black), (sweep(88, 172, .43, .72, .06, .024), white), (sweep(18, 128, .80, .82, .07, .034), black)]),
+     'blue': (c(18, 44, 112), [(sweep(82, 176, .22, .52, .07, .060), white), (sweep(88, 170, .17, .42, .07, .026), red), (sweep(26, 122, .74, .84, .08, .036), white), (sweep(34, 112, .75, .84, .08, .014), red)]),
+     'grey': (c(66, 68, 72), [(sweep(80, 178, .26, .60, .06, .070), c(28, 29, 31)), (sweep(90, 170, .42, .70, .05, .018), c(214, 190, 20)), (sweep(20, 126, .80, .82, .07, .028), c(28, 29, 31))])}
+    for k, (base, marks) in plans.items():
+        im = np.broadcast_to(base, (H, W, 3)).copy()
+        for m, col in marks: im = im * (1 - m[..., None]) + col * m[..., None]
+        band = ramp(v - .045) * ramp(.062 - v); im = im * (1 - band[..., None] * .8) + c(150, 150, 150) * band[..., None] * .8  # the thin line above the rubber edge
+        tag = ramp(22 - (180 - a), 1) * ramp(v - .15) * ramp(.21 - v); im = im * (1 - tag[..., None]) + c(206, 206, 200) * tag[..., None]  # reflector at the back
+        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{W}x{H}', '-i', '-', '-q:v', '2', f'{RES}/World/helmet_{k}.jpg'], input=np.clip(im, 0, 255).astype('u1').tobytes(), check=True)
+
+def helmet(p, kind):
+    """Full-face or open-face helmet after photographs of real ones: an egg about 33 x 25 x 28 cm with nearly straight cheeks and a chin bar well ahead of the face, a tear-shaped visor on round side plates,
+    brow and chin vents, rubber edges, padding and a strap. kind is '<colour>' or 'open <colour>'."""
+    opened = kind.startswith('open '); colour = 'helmet_' + kind.split()[-1]; c = p.head('Head') + Vector((0, .020, .108)); layer = p.mesh.data.uv_layers.active.name; N = 36
+    # side view below the widest height, from the lower rim up: height, front, back, half width
+    P = np.array([(-.142, .148, -.100, .100), (-.130, .163, -.113, .108), (-.108, .173, -.128, .1145), (-.078, .1755, -.141, .1190), (-.048, .172, -.150, .1225), (-.015, .165, -.157, .1250), (.02, .157, -.160, .1260)])
+    TOP, WIDE, MID = .140, .02, -.012; end = 80
+    def at(az, z, k=0):
+        """The surface at az degrees from straight ahead and height z above the middle of the head, k metres outside it."""
+        z = min(max(z, P[0, 0]), TOP - 1e-5); f, b, w = [float(np.interp(min(z, WIDE), P[:, 0], P[:, i])) for i in (1, 2, 3)]
+        if z > WIDE: s = (1 - ((z - WIDE) / (TOP - WIDE)) ** 2.15) ** (1 / 2.05); f, b, w = MID + (f - MID) * s, MID + (b - MID) * s, w * s
+        a = math.radians(az); sn, cs = math.sin(a), math.cos(a); n = 2.35 if z < -.03 and cs > 0 and not opened else 2.12; q = lambda t: math.copysign(abs(t) ** (2 / n), t)
+        o = Vector((w * q(sn), MID + ((f - MID) if cs > 0 else (MID - b)) * q(cs), z))
+        if k: up = max(0, (z - WIDE) / (TOP - WIDE)); d = Vector((o.x / max(w, .02) ** 2, (o.y - MID) / .16 ** 2, up * 2.2 / TOP)); o += d.normalized() * k if d.length else Vector((0, 0, k))
+        return c + o
+    def lower(az): t = min(abs(az) / end, 1); return -.142 if opened else -.050 + .046 * t ** 1.8
+    def upper(az): t = min(abs(az) / end, 1); return .062 - (.020 if opened else .034) * t ** 2.2
+    below, port, above = (1, 9, 8) if opened else (7, 4, 8); rows = below + port + above
+    def level(j, az):
+        lo, up = lower(az), upper(az)
+        if j <= below: return P[0, 0] + (lo - P[0, 0]) * (j / below)
+        if j <= below + port: return lo + (up - lo) * ((j - below) / port)
+        return up + (TOP - up) * math.sin(math.radians(90 * (j - below - port) / above))
+    step = 360 / N; side = lambda j: 62 + 16 * ((j + .5 - below) / port) ** 1.5 if opened else end  # the cheek of the open one comes further forward towards the jaw
+    def cut(i, j): az = abs((i + .5) * step - 180); return (0 if opened else below) <= j < below + port and az < side(max(j, below))
+    def tex(ob):
+        l = ob.data.uv_layers.new(name=layer).data
+        for f in ob.data.polygons:
+            us = [math.degrees(math.atan2(ob.data.vertices[v].co.x - c.x, ob.data.vertices[v].co.y - c.y - MID)) / 360 + .5 for v in f.vertices]; back = max(us) - min(us) > .5
+            for k, u in zip(f.loop_indices, us): l[k].uv = (u + 1 if back and u < .5 else u, (ob.data.vertices[ob.data.loops[k].vertex_index].co.z - c.z + .142) / .282)
+        return ob
+    def sheet(m, k, keep, flip=False, n=N):
+        bm = bmesh.new(); s = 360 / n; vs = [[bm.verts.new(at(i * s - 180, level(j, i * s - 180), k)) for i in range(n)] for j in range(rows)]; tip = bm.verts.new(at(0, TOP, k) if k <= 0 else c + Vector((0, MID, TOP + k)))
+        for j in range(rows - 1):
+            for i in range(n):
+                if keep(i, j): bm.faces.new((vs[j][i], vs[j][(i + 1) % n], vs[j + 1][(i + 1) % n], vs[j + 1][i]))
+        [bm.faces.new((vs[-1][i], vs[-1][(i + 1) % n], tip)) for i in range(n)]
+        bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS'); bm.normal_update()
+        if (sum((f.calc_center_median() - c).dot(f.normal) for f in bm.faces) > 0) == flip: bmesh.ops.reverse_faces(bm, faces=bm.faces[:])
+        ob = from_bm(bm, 'helmet', 0); slot(ob, m); return ob
+    shell = tex(sheet(colour, 0, lambda i, j: not cut(i, j))); parts = [shell, sheet('gap', -.014, lambda i, j: not cut(i, j), True)]
+    def edge(pts, m, r, turns=2, seg=5):
+        for _ in range(turns): pts = [(pts[i - 1] + pts[i] * 2 + pts[(i + 1) % len(pts)]) / 4 for i in range(len(pts))]
+        parts.append(tube(m, pts + pts[:2], r, seg=seg, sub=1, cap=False))
+    bm = bmesh.new(); bm.from_mesh(shell.data); nxt = {}
+    for e in bm.edges:
+        if len(e.link_faces) == 1: a, b = e.verts; nxt.setdefault(a, []).append(b); nxt.setdefault(b, []).append(a)
+    while nxt:
+        start = next(iter(nxt)); loop = [start]; cur, prev = nxt[start][0], start
+        while cur != start: loop.append(cur); n = [q for q in nxt[cur] if q != prev]; prev, cur = cur, n[0]
+        for v in loop: nxt.pop(v)
+        edge([v.co.copy() for v in loop], 'rubber', .0065)
+    bm.free()
+    # neck roll: soft padding that closes the gap to the neck
+    parts.append(torus('canvas', (0, 0, 0), .078, .020, 'Z', seg=20, rseg=6)); parts[-1].data.transform(Matrix.Translation(c + Vector((0, .012 if not opened else -.030, -.128))) @ Matrix.Diagonal((1, 1.28 if not opened else 1, .8, 1)))
+    # visor: follows the shell, narrows to a rounded tip behind the side plate
+    PZ = .014; reach = 84 if opened else 101; n = 24; m = 4; bm = bmesh.new(); grid = []
+    for j in range(m + 1):
+        row = []
+        for i in range(n + 1):
+            az = -reach + 2 * reach * i / n; t = abs(az) / reach; fade = math.sqrt(max(0, 1 - max(0, (t - .55) / .45) ** 2.2))
+            lo, hi = (-.112, .070) if opened else (lower(az) - .012, upper(az) + .014); lo, hi = PZ + (lo - PZ) * fade, PZ + (hi - PZ) * fade; z = lo + (hi - lo) * j / m
+            out = .0065 if not opened else .010 + .022 * (1 - t ** 2) * max(0, min(1, (.07 - z) / .10)); row.append(bm.verts.new(at(az, z, out)))
+        grid.append(row)
+    for q, r in zip(grid, grid[1:]): [bm.faces.new((q[i], r[i], r[i + 1], q[i + 1])) for i in range(n)]
+    border = [v.co.copy() for v in grid[0]] + [v.co.copy() for v in reversed(grid[-1])]; bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=.0004); bm.normal_update()
+    if sum((f.calc_center_median() - c).dot(f.normal) for f in bm.faces) < 0: bmesh.ops.reverse_faces(bm, faces=bm.faces[:])
+    v = from_bm(bm, 'visor', 0); slot(v, 'visor_clear' if opened else 'visor'); parts.append(v); edge(border, 'black', .0017 if not opened else .0022, 0, 4)
+    for s in (-1, 1):
+        q = at(s * 91, PZ, .004); r = .034 if opened else .027; parts += [cyl('black', q, q + Vector((s * .009, 0, 0)), r, r * .86, seg=18), cyl('steel', q + Vector((s * .009, 0, 0)), q + Vector((s * .0105, 0, 0)), .0065, seg=8), cyl('gap', q + Vector((s * .0088, 0, 0)), q + Vector((s * .0096, 0, 0)), r * .62, seg=14)]
+    def pad(m, az, z, w, h, t=.006, k=.001, bev=.003):
+        q = at(az, z, k); d = (at(az, z, .02) - at(az, z)).normalized(); o = box(m, (w, t, h), (0, 0, 0), bev, seg=1); o.data.transform(Matrix.Translation(q) @ d.to_track_quat('Y', 'Z').to_matrix().to_4x4()); return o
+    if opened:
+        for s in (-1, 1): j = at(s * 78, -.120, -.004); parts.append(tube('black', [j, c + Vector((s * .070, .060, -.150)), c + Vector((s * .030, .082, -.172)), c + Vector((0, .086, -.176))], .0065, seg=5, sub=3, flat=.4))
+        parts.append(pad('black', 0, .076, .120, .009, .008))
+    else:
+        parts += [pad('black', 0, -.096, .080, .024, .007, 0), pad('gap', 0, -.0915, .064, .0045, .007, .0009, .001), pad('gap', 0, -.1005, .064, .0045, .007, .0009, .001), pad('black', -40, -.092, .030, .012, .006, -.001), pad('black', 40, -.092, .030, .012, .006, -.001), pad('black', -26, lower(26) - .010, .022, .009, .008, .007)]
+    parts += [pad('black', 0, .090, .070, .018, .006, -.0005), pad('gap', 0, .089, .054, .005, .006, .0006, .001), pad('black', 180, .076, .086, .016, .009, .001)]
+    return parts
 
 # vehicle: (driver, helmet, pillion passenger, load) per version
 RIDERS = {
-    'motorcycle': [('Male_Adult_11', 'paint2', None, None), ('Male_Adult_07', 'black', 'Male_Adult_15', None), ('Male_Adult_14', None, None, None), ('Male_Adult_20', 'red', None, 'box')],
-    'motorcycle_b': [('Male_Adult_20', 'black', None, None), ('Male_Adult_15', None, 'Female_Adult_06', None), ('Male_Adult_08', 'paint2', None, 'box')],
-    'motorcycle_c': [('Business_Male_06', 'black', None, None), ('Male_Adult_14', 'red', None, None)],
-    'scooter': [('Male_Adult_08', 'black', None, None), ('Business_Male_06', None, None, None), ('Female_Adult_03', 'red', 'Female_Adult_10', None), ('Male_Adult_15', None, None, 'can')],
-    'scooter_b': [('Female_Adult_10', 'paint2', None, None), ('Male_Adult_07', None, None, None)],
+    'motorcycle': [('Male_Adult_11', 'white', None, None), ('Male_Adult_07', 'black', 'Male_Adult_15', None), ('Male_Adult_14', None, None, None), ('Male_Adult_20', 'red', None, 'box')],
+    'motorcycle_b': [('Male_Adult_20', 'black', None, None), ('Male_Adult_15', None, 'Female_Adult_06', None), ('Male_Adult_08', 'blue', None, 'box')],
+    'motorcycle_c': [('Business_Male_06', 'black', None, None), ('Male_Adult_14', 'grey', None, None)],
+    'scooter': [('Male_Adult_08', 'open black', None, None), ('Business_Male_06', None, None, None), ('Female_Adult_03', 'open red', 'Female_Adult_10', None), ('Male_Adult_15', None, None, 'can')],
+    'scooter_b': [('Female_Adult_10', 'open white', None, None), ('Male_Adult_07', None, None, None)],
     'auto': [('Male_Adult_14', None, 'Female_Adult_06', None), ('Male_Adult_20', None, 'Business_Male_06', None), ('Male_Adult_08', None, None, None)]}
 def pos(n): return Vector(ANCHOR[n])
 
@@ -105,8 +204,9 @@ def riders():
             root = node(f'{vid}_{i}', bodies + extra); export(root, f'{RES}/Riders/{vid}_{i}.fbx')
             if PREV:
                 for o in list(bpy.data.objects): o.name = 'rider_' + o.name
-                with bpy.data.libraries.load(f'{PREV}/{vid}.blend') as (x, y): y.objects = x.objects
-                for o in y.objects: bpy.context.scene.collection.objects.link(o)
+                if os.path.exists(f'{PREV}/{vid}.blend'):
+                    with bpy.data.libraries.load(f'{PREV}/{vid}.blend') as (x, y): y.objects = x.objects
+                    for o in y.objects: bpy.context.scene.collection.objects.link(o)
                 render(f'{PREV}/r_{vid}_{i}.jpg', (-1.9, 2.6, 1.6) if i % 2 else (2.3, -2.2, 1.5), (0, 0, .85), res=(420, 420), lens=38 if is_auto else 46, hdri=HD, samples=10)
 
 PEDS = ['Business_Male_06', 'Male_Adult_08', 'Male_Adult_11', 'Male_Adult_14', 'Male_Adult_15', 'Male_Adult_20', 'Female_Adult_03', 'Female_Adult_06', 'Female_Adult_10']
