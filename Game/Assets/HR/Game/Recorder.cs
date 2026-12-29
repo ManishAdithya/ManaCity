@@ -9,6 +9,23 @@ using UnityEngine.Rendering;
 
 namespace HR.Game
 {
+    /// Copies the finished sound mix to a file. Runs on the audio thread.
+    internal sealed class Tap : MonoBehaviour
+    {
+        public System.IO.FileStream file;
+        public volatile int channels;
+        byte[] bytes = Array.Empty<byte>();
+        void OnAudioFilterRead(float[] data,int count)
+        {
+            var to = file;
+            if (to==null) return;
+            channels = count;
+            if (bytes.Length!=data.Length*4) bytes = new byte[data.Length*4];
+            Buffer.BlockCopy(data,0,bytes,0,bytes.Length);
+            lock (to) if (to.CanWrite) to.Write(bytes,0,bytes.Length);
+        }
+    }
+
     /// Films the running game with ffmpeg: -record clip.mp4 -recordSeconds 45. Frames are taken by the clock as the game plays,
     /// 30 a second, and a late frame is repeated, so the film shows real pace and works with the screen locked.
     /// The sound is what the rider hears, taken from the listener and joined to the picture at the end.
@@ -23,23 +40,6 @@ namespace HR.Game
         int late;
         Tap tap;
 
-        /// Copies the finished sound mix to a file. Runs on the audio thread.
-        sealed class Tap : MonoBehaviour
-        {
-            public System.IO.FileStream file;
-            public volatile int channels;
-            byte[] bytes = Array.Empty<byte>();
-            void OnAudioFilterRead(float[] data,int count)
-            {
-                var to = file;
-                if (to==null) return;
-                channels = count;
-                if (bytes.Length!=data.Length*4) bytes = new byte[data.Length*4];
-                Buffer.BlockCopy(data,0,bytes,0,bytes.Length);
-                lock (to) if (to.CanWrite) to.Write(bytes,0,bytes.Length);
-            }
-        }
-
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Boot()
         {
@@ -48,7 +48,7 @@ namespace HR.Game
 
         IEnumerator Start()
         {
-            while (Hub.WorldReady==null || !Hub.WorldReady()) yield return null;
+            while (Hub.WorldReady==null || !Hub.WorldReady() || !Hub.Camera) yield return null;
             yield return new WaitForSecondsRealtime(1.5f);
             string wanted = Streets.Arg("-recordSeconds");
             float seconds = string.IsNullOrEmpty(wanted) ? 45 : float.Parse(wanted,System.Globalization.CultureInfo.InvariantCulture);
@@ -67,7 +67,9 @@ namespace HR.Game
                 film.StandardInput.Close();
             });
             writer.Start();
-            tap = FindAnyObjectByType<AudioListener>().gameObject.AddComponent<Tap>();
+            // The mix passes through every filter beside the listener, which sits on the rider's camera.
+            tap = Hub.Camera.gameObject.AddComponent<Tap>();
+            UnityEngine.Debug.Log($"HR RECORD listens {Hub.Camera.GetComponent<AudioListener>()} filter {tap} rate {AudioSettings.outputSampleRate} volume {AudioListener.volume}");
             tap.file = new System.IO.FileStream(sound,System.IO.FileMode.Create,System.IO.FileAccess.Write,System.IO.FileShare.Read,1<<20);
             var end = new WaitForEndOfFrame();
             float begin = Time.realtimeSinceStartup;
