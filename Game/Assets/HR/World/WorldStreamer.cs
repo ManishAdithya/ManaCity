@@ -30,7 +30,7 @@ namespace HR.World
 
         CityIndex index; Library lib; readonly Dictionary<long, Tile> live = new Dictionary<long, Tile>(); readonly HashSet<long> pending = new HashSet<long>(), known = new HashSet<long>(); static long Id(int x, int z) => ((long)x << 32) ^ (uint)z; readonly ConcurrentQueue<(int x, int z, TileData d, Exception e)> done = new ConcurrentQueue<(int, int, TileData, Exception)>();
         readonly List<Part>[] parts = new List<Part>[(int)Prop.Count], far1 = new List<Part>[(int)Prop.Count], far2 = new List<Part>[(int)Prop.Count]; static readonly float[] Reach = { 380, 380, 380, 380, 260, 380, 380, 380, 330, 85, 45, 230, 260, 120, 120, 150, 90, 70, 70, 80, 70, 60, 80, 70, 60, 50, 90, 80, 80, 120, 120, 120, 150, 170, 170, 170, 170, 170, 170, 170, 190, 130, 130, 75, 260, 75, 130, 220, 330, 300, 380, 380, 380, 130, 230, 170, 200, 300, 300, 300, 300, 300 };
-        static bool Parked(Prop p) => p == Prop.Scooter || p == Prop.Bike || p >= Prop.ScooterB && p <= Prop.Van;
+        internal static bool Parked(Prop p) => p == Prop.Scooter || p == Prop.Bike || p >= Prop.ScooterB && p <= Prop.Van;
         int radius = 3; float detail = 150, reachScale = 1; SemaphoreSlim gate; Transform boards; float S;
         Material[] paints; readonly bool offProps = Hub.Off("props");
 
@@ -109,7 +109,7 @@ namespace HR.World
                 if (d.farCut[i] != null) foreach (var b in d.farCut[i]) { if (b == null) continue; if (countProps || Cost.On) what = $"far {(Mat)i} {b.t.Count / 3}"; { int k = Array.IndexOf(d.farCut[i], b); (((Mat)i is Mat.Road or Mat.Ground or Mat.Paver or Mat.Grass or Mat.Water or Mat.Yard or Mat.Kerb ? t.flat : t.far)[k] ??= new Piece()).Add(Show(b, (Mat)i, t.root.transform, true)); b.Free(); } yield return null; }
                 if (d.nearCut[i] != null) for (int k = 0; k < d.nearCut[i].Length; k++) { var b = d.nearCut[i][k]; if (b == null) continue; if (!t.near[k]) { t.near[k] = new GameObject("Detail"); t.near[k].SetActive(false); t.near[k].transform.SetParent(t.root.transform, false); } if (countProps || Cost.On) what = $"near {(Mat)i} {b.t.Count / 3}"; (t.detail[k] ??= new Piece()).Add(Show(b, (Mat)i, t.near[k].transform, i != (int)Mat.Cable)); b.Free(); yield return null; }
             }
-            what = "colliders"; var g = new GameObject("Ground") { layer = Layers.Ground }; g.transform.SetParent(t.root.transform, false); var bc = g.AddComponent<BoxCollider>(); bc.center = new Vector3(S / 2, -.5f, S / 2); bc.size = new Vector3(S, 1, S);
+            what = "colliders"; var g = new GameObject("Ground") { layer = Layers.Ground }; g.transform.SetParent(t.root.transform, false); var bc = g.AddComponent<BoxCollider>(); bc.center = new Vector3(S / 2, -.5f, S / 2); bc.size = new Vector3(S, 1, S); if (d.upper) { var bu = g.AddComponent<BoxCollider>(); bu.center = new Vector3(S / 2, Relief.Storey - .5f, S / 2); bu.size = bc.size; }
             var s = new GameObject("Solid") { layer = Layers.Static }; s.transform.SetParent(t.root.transform, false);
             if (d.solid.t.Count > 0) { var mc = s.AddComponent<MeshCollider>(); mc.cookingOptions = MeshColliderCookingOptions.UseFastMidphase; var sm = d.solid.Upload("Solid", true); var id = sm.GetEntityId(); Interlocked.Increment(ref working); var bake = Task.Run(() => { try { Physics.BakeMesh(id, false, MeshColliderCookingOptions.UseFastMidphase); } finally { Interlocked.Decrement(ref working); } }); while (!bake.IsCompleted) yield return bake; mc.sharedMesh = sm; what = "posts"; yield return null; }
             int placed = 0; GameObject bin = null; foreach (var (p, r, h) in d.posts) { if (placed++ % 12 == 0) { if (placed > 1) yield return null; what = "posts"; bin = new GameObject("Posts") { layer = Layers.Static }; bin.transform.SetParent(t.root.transform, false); } var c = bin.AddComponent<CapsuleCollider>(); c.center = p - d.origin + Vector3.up * h * .5f; c.radius = r; c.height = h; }
@@ -207,10 +207,12 @@ namespace HR.World
         }
         void Gantry(Vector3 p, Vector3 dir, float width, int cell)
         {
-            var g = new GameObject("Gantry").transform; g.SetParent(boards, false); g.SetPositionAndRotation(p - RoadMath.Right(dir) * (width * .5f + .9f), Quaternion.LookRotation(dir)); var buf = new MeshBuf(); buf.Box(Vector3.zero, Vector3.right, Vector3.forward, .22f, 7, .22f, new Color32(150, 152, 155, 255)); buf.Box(new Vector3(2.6f, 6.7f, 0), Vector3.right, Vector3.forward, 5.4f, .16f, .16f, new Color32(150, 152, 155, 255)); buf.Box(new Vector3(3, 5.2f, .06f), Vector3.right, Vector3.forward, 4.6f, 1.5f, .06f, new Color32(120, 122, 124, 255)); Add(g, buf, lib.materials[(int)Mat.Metal]);
+            var g = new GameObject("Gantry").transform; g.SetParent(boards, false); p -= RoadMath.Right(dir) * (width * .5f + .9f); g.SetPositionAndRotation(Relief.Lift(p), Quaternion.LookRotation(dir)); var buf = new MeshBuf(); buf.Box(Vector3.zero, Vector3.right, Vector3.forward, .22f, 7, .22f, new Color32(150, 152, 155, 255)); buf.Box(new Vector3(2.6f, 6.7f, 0), Vector3.right, Vector3.forward, 5.4f, .16f, .16f, new Color32(150, 152, 155, 255)); buf.Box(new Vector3(3, 5.2f, .06f), Vector3.right, Vector3.forward, 4.6f, 1.5f, .06f, new Color32(120, 122, 124, 255)); Add(g, buf, lib.materials[(int)Mat.Metal]);
             var s = new MeshBuf(); float u = (cell % 2) * .5f, v = 1 - (cell / 2 + 1) / 6f; s.Quad(new Vector3(.72f, 5.22f, .02f), new Vector3(.72f, 6.68f, .02f), new Vector3(5.28f, 6.68f, .02f), new Vector3(5.28f, 5.22f, .02f), new Vector4(u, v), new Vector4(u, v + 1 / 6f), new Vector4(u + .5f, v + 1 / 6f), new Vector4(u + .5f, v), default, new Color32(255, 255, 255, 255)); var r = Add(g, s, new Material(lib.materials[(int)Mat.Sign])); r.sharedMaterial.SetTexture("_BaseMap", lib.boards);
-            var c = g.gameObject.AddComponent<CapsuleCollider>(); c.radius = .15f; c.height = 6; c.center = Vector3.up * 3; g.gameObject.layer = Layers.Static;
+            Post(p, .15f, 6);
         }
+        /// Collider of something drawn on the slope; the physics stays flat.
+        void Post(Vector3 p, float r, float h) { var o = new GameObject("Post") { layer = Layers.Static }; o.transform.SetParent(boards, false); o.transform.position = p; var c = o.AddComponent<CapsuleCollider>(); c.radius = r; c.height = h; c.center = Vector3.up * h * .5f; }
         MeshRenderer Add(Transform t, MeshBuf b, Material m) { var g = new GameObject("part"); g.transform.SetParent(t, false); g.AddComponent<MeshFilter>().sharedMesh = b.Upload("part"); var r = g.AddComponent<MeshRenderer>(); r.sharedMaterial = m; return r; }
 
         void SignalPoles()
@@ -218,14 +220,14 @@ namespace HR.World
             var orb = new MeshBuf(); int hub = orb.Add(Vector3.zero, Vector3.back, new Vector4(.5f, .5f), default, new Color32(255, 255, 255, 255)); for (int i = 0; i <= 20; i++) { float a = i * Mathf.PI / 10; orb.Add(new Vector3(Mathf.Sin(a), Mathf.Cos(a)) * .142f, Vector3.back, new Vector4(.5f + Mathf.Sin(a) * .5f, .5f + Mathf.Cos(a) * .5f), default, new Color32(255, 255, 255, 255)); if (i > 0) { orb.t.Add(hub); orb.t.Add(hub + i); orb.t.Add(hub + i + 1); } } var om = orb.Upload("lamp");
             foreach (var h in Hub.Signals)
             {
-                var f = h.facing.sqrMagnitude > .1f ? h.facing : Vector3.forward; var at = h.pos; at.y = 0; bool arm = index.w.edges[h.edge].width >= 6.5f; var g = Instantiate(arm ? lib.signalArm : lib.signal, boards, false).transform; g.name = "Signal"; g.SetPositionAndRotation(at, Quaternion.LookRotation(-f)); var c = g.gameObject.AddComponent<CapsuleCollider>(); c.radius = .14f; c.height = 4; c.center = Vector3.up * 2; g.gameObject.layer = Layers.Static;
+                var f = h.facing.sqrMagnitude > .1f ? h.facing : Vector3.forward; var at = h.pos; at.y = 0; bool arm = index.w.edges[h.edge].width >= 6.5f; var g = Instantiate(arm ? lib.signalArm : lib.signal, boards, false).transform; g.name = "Signal"; g.SetPositionAndRotation(Relief.Lift(at), Quaternion.LookRotation(-f)); Post(at, .14f, 4);
                 for (int k = 0; k < (arm ? 2 : 1); k++) for (int i = 0; i < 3; i++) { var o = new GameObject("lamp"); o.transform.SetParent(g, false); o.transform.localPosition = k == 0 ? new Vector3(0, 3.35f - i * .35f, -.288f) : new Vector3(4.6f, 6.25f - i * .35f, -.198f); o.AddComponent<MeshFilter>().sharedMesh = om; var r = o.AddComponent<MeshRenderer>(); r.sharedMaterial = lib.signalPole; r.shadowCastingMode = ShadowCastingMode.Off; lamps.Add((r, h.node, h.edge)); }
             }
         }
         void FixedUpdate()
         {
             if (index == null || Time.time < nextLamp) return; nextLamp = Time.time + .2f; if (lamps.Count == 0) { if (Hub.Signals.Count == 0) return; SignalPoles(); } var f = Focus;
-            for (int i = 0; i < lamps.Count; i++) { var (r, n, e) = lamps[i]; if ((r.transform.position - f).sqrMagnitude > 90000) { if (r.enabled) r.enabled = false; continue; } r.enabled = true; var s = Hub.SignalState(n, e); int k = i % 3; bool on = k == 0 && s == HR.Core.Light.Red || k == 1 && s == HR.Core.Light.Amber || k == 2 && s == HR.Core.Light.Green; var c = k == 0 ? new Color(1, .05f, .02f) : k == 1 ? new Color(1, .5f, .02f) : new Color(.05f, 1, .35f); mpb.SetColor("_BaseColor", on ? c * 7 : c * .035f); r.SetPropertyBlock(mpb); }
+            for (int i = 0; i < lamps.Count; i++) { var (r, n, e) = lamps[i]; if (new Vector2(r.transform.position.x - f.x, r.transform.position.z - f.z).sqrMagnitude > 90000) { if (r.enabled) r.enabled = false; continue; } r.enabled = true; var s = Hub.SignalState(n, e); int k = i % 3; bool on = k == 0 && s == HR.Core.Light.Red || k == 1 && s == HR.Core.Light.Amber || k == 2 && s == HR.Core.Light.Green; var c = k == 0 ? new Color(1, .05f, .02f) : k == 1 ? new Color(1, .5f, .02f) : new Color(.05f, 1, .35f); mpb.SetColor("_BaseColor", on ? c * 7 : c * .035f); r.SetPropertyBlock(mpb); }
         }
     }
 }

@@ -47,12 +47,12 @@ namespace HR.World
         static void Put(Dictionary<string, List<int>> d, string k, int v) { if (!d.TryGetValue(k, out var l)) d[k] = l = new List<int>(); l.Add(v); }
 
         /// Clear distance from p to the nearest carriageway edge (negative inside), ignoring one edge.
-        public float RoadGap(Vector2 p, int ignore = -1, bool rails = true)
+        public float RoadGap(Vector2 p, int ignore = -1, bool rails = true, bool decks = true)
         {
             float best = 99; const float Look = 20; int x1 = C(p.x + Look), z1 = C(p.y + Look); // nobody asks about gaps wider than 11 m
             for (int i = C(p.x - Look); i <= x1; i++) for (int j = C(p.y - Look); j <= z1; j++) if (segs.TryGetValue(Key(i, j), out var l)) foreach (var (e, k) in l)
                     {
-                        if (e == ignore && e >= 0) continue; if (e < 0) { if (!rails) continue; var q = w.rails[-1 - e].pts; best = Mathf.Min(best, Geo.SegDist(p, new Vector2(q[k - 2], q[k - 1]), new Vector2(q[k], q[k + 1])) - 2.4f); continue; } var r = w.edges[e]; var a = r.line[k - 1]; var b = r.line[k];
+                        if (e == ignore && e >= 0) continue; if (e < 0) { if (!rails) continue; var q = w.rails[-1 - e].pts; best = Mathf.Min(best, Geo.SegDist(p, new Vector2(q[k - 2], q[k - 1]), new Vector2(q[k], q[k + 1])) - 2.4f); continue; } var r = w.edges[e]; if (!decks && r.level > 0) continue; var a = r.line[k - 1]; var b = r.line[k];
                         best = Mathf.Min(best, Geo.SegDist(p, new Vector2(a.x, a.z), new Vector2(b.x, b.z)) - r.width * .5f);
                     }
             return best;
@@ -214,6 +214,8 @@ namespace HR.World
         static int Rank(Place p) => p.sort == "worship" ? 0 : p.sort == "big" ? 1 : p.sort == "school" || p.sort == "public" ? 2 : p.sort == "health" ? 3 : 4;
 
         /// Nearest point on a road of at least this speed, and the direction towards the point asked about.
+        /// The carriageway nearest to p, on the ground.
+        public RoadEdge Nearest(Vector3 p, float within) { RoadEdge r = null; float best = within; for (int i = C(p.x - within); i <= C(p.x + within); i++) for (int j = C(p.z - within); j <= C(p.z + within); j++) if (segs.TryGetValue(Key(i, j), out var l)) foreach (var (e, k) in l) { if (e < 0 || w.edges[e].level > 0) continue; var a = w.edges[e].line[k - 1]; var b = w.edges[e].line[k]; float g = Geo.SegDist(new Vector2(p.x, p.z), new Vector2(a.x, a.z), new Vector2(b.x, b.z)); if (g < best) { best = g; r = w.edges[e]; } } return r; }
         public RoadEdge Street(Vector2 p, float speed, float within, out Vector2 on, out Vector2 side)
         {
             RoadEdge best = null; on = side = default; float bd = within; int cx = C(p.x), cz = C(p.y), n = Mathf.CeilToInt(within / Cell);

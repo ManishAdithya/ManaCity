@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs Unity headless on Game/. Usage: bash tools/unity.sh setup|ui|build|probe|test|audit
+# Runs Unity headless on Game/. Usage: bash tools/unity.sh setup|ui|build|probe|test|audit|relief
 cd "$(dirname "$0")/.." || exit 1
 . tools/lock.sh
 U="/c/Program Files/Unity/Hub/Editor/6000.3.31f1/Editor/Unity.exe"; P="$(cygpath -w "$PWD/Game")"; mkdir -p Builds; L="Builds/unity-$1.log"; W="$(cygpath -w "$PWD/$L")"
@@ -9,6 +9,7 @@ case "$1" in
   build) "$U" -batchmode -projectPath "$P" -executeMethod HR.EditorTools.ProjectSetup.Build -logFile "$W" ;;
   probe) "$U" -batchmode -quit -projectPath "$P" -executeMethod HR.EditorTools.Probe.Run -logFile "$W" ;;
   audit) "$U" -batchmode -nographics -quit -projectPath "$P" -executeMethod HR.EditorTools.Audit.Run -logFile "$W" ;;
+  relief) "$U" -batchmode -nographics -quit -projectPath "$P" -executeMethod HR.EditorTools.ReliefCheck.Run -logFile "$W" ;;
   test) "$U" -batchmode -projectPath "$P" -runTests -testPlatform EditMode -testResults "$(cygpath -w "$PWD/Builds/tests.xml")" -logFile "$W" ;;
 esac
 code=$?; echo "exit $code"

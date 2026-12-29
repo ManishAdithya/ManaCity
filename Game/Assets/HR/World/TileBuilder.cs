@@ -10,7 +10,7 @@ namespace HR.World
 
     sealed class TileData
     {
-        public string key; public Vector3 origin; public readonly MeshBuf[] near = new MeshBuf[(int)Mat.Count], far = new MeshBuf[(int)Mat.Count];
+        public string key; public bool upper; public Vector3 origin; public readonly MeshBuf[] near = new MeshBuf[(int)Mat.Count], far = new MeshBuf[(int)Mat.Count];
         public readonly MeshBuf solid = new MeshBuf(); public readonly List<Matrix4x4>[] props = new List<Matrix4x4>[(int)Prop.Count]; public readonly List<(Vector3 p, float r, float h)> posts = new List<(Vector3, float, float)>();
         public const int FarCells = 2, NearCells = 4; public readonly MeshBuf[][] farCut = new MeshBuf[(int)Mat.Count][], nearCut = new MeshBuf[(int)Mat.Count][];
         public void Cut(float S) { for (int i = 0; i < (int)Mat.Count; i++) { farCut[i] = far[i]?.Split(FarCells, S); nearCut[i] = near[i]?.Split(NearCells, S); far[i]?.Free(); near[i]?.Free(); far[i] = near[i] = null; } Batch(S); }
@@ -27,6 +27,10 @@ namespace HR.World
                 props[i] = null;
             }
         }
+        /// Pieces that do not simply lie on the ground. Mark before drawing them, Stand after it.
+        public readonly List<Lifting.Part> stands = new List<Lifting.Part>();
+        public int[] Mark() { const int M = (int)Mat.Count; var r = new int[2 * M + props.Length + 1]; for (int i = 0; i < M; i++) { r[i] = far[i]?.v.Count ?? 0; r[M + i] = near[i]?.v.Count ?? 0; } for (int i = 0; i < props.Length; i++) r[2 * M + i] = props[i]?.Count ?? 0; r[^1] = solid.v.Count; return r; }
+        public void Stand(int[] was, float at) { var now = Mark(); const int M = (int)Mat.Count; for (int i = 0; i < now.Length; i++) if (now[i] > was[i]) stands.Add(new Lifting.Part { kind = i < M ? 0 : i < 2 * M ? 1 : i < now.Length - 1 ? 2 : 3, mat = i < 2 * M ? i % M : i - 2 * M, from = was[i], to = now[i], at = at }); }
         public MeshBuf Far(Mat m) => far[(int)m] ??= MeshBuf.New();
         public MeshBuf Near(Mat m) => near[(int)m] ??= MeshBuf.New();
         /// Hatchbacks, sedans and SUVs come in two shapes each; the place decides which one stands there.
@@ -56,12 +60,12 @@ namespace HR.World
             b.Ground(S); foreach (var q in ix.w.points) if (q.kind == "bus_stop" && q.x > b.O.x - 60 && q.x < b.O.x + S + 60 && q.z > b.O.z - 60 && q.z < b.O.z + S + 60) b.Stop(q, ix.TileAt(q.x, q.z) == key);
             foreach (int q in ix.PlacesIn(b.O.x - 60, b.O.z - 60, b.O.x + S + 60, b.O.z + S + 60)) if (ix.w.places[q].sort == "fuel") b.Bunk(ix.w.places[q], ix.TileAt(ix.w.places[q].x, ix.w.places[q].z) == key);
             foreach (int q in ix.PlacesIn(b.O.x, b.O.z, b.O.x + S, b.O.z + S)) if (ix.w.places[q].sort != "fuel" && ix.Owner(q) == "") b.Loose(ix.w.places[q]);
-            if (ix.railsByTile.TryGetValue(key, out var rl)) foreach (int q in rl) b.Track(ix.w.rails[q]);
+            if (ix.railsByTile.TryGetValue(key, out var rl)) { var m = b.d.Mark(); foreach (int q in rl) b.Track(ix.w.rails[q]); b.d.Stand(m, Lifting.Rail); } b.Overpasses(S);
             if (ix.areasByTile.TryGetValue(key, out var al)) foreach (int a in al) b.Zone(ix.w.areas[a]);
-            if (ix.edgesByTile.TryGetValue(key, out var el)) foreach (int e in el) b.Road(ix.w.edges[e]);
+            if (ix.edgesByTile.TryGetValue(key, out var el)) foreach (int e in el) { var g = ix.w.edges[e]; if (g.level > 0) continue; bool dive = Dives(g); var m = dive ? b.d.Mark() : null; b.Road(g); if (dive) b.d.Stand(m, Lifting.Keep); }
             if (ix.nodesByTile.TryGetValue(key, out var nl)) foreach (int n in nl) b.Junction(ix.w.nodes[n]);
-            foreach (var q in ix.Buildings(key)) b.House(q); if (el != null) foreach (int e in el) foreach (var q in ix.Frontage(e)) { b.House(q); b.Forecourt(q); }
-            b.Untangle(S); b.d.Cut(S); return b.d;
+            foreach (var q in ix.Buildings(key)) b.Stands(q); if (el != null) foreach (int e in el) foreach (var q in ix.Frontage(e)) { b.Stands(q); b.Forecourt(q); }
+            b.Untangle(S); Lifting.Apply(b.d, S); b.d.Cut(S); return b.d;
         }
 
         void Block(Building q) { if (Landmarks.ContainsKey(q.id)) Reserve(q); var p = Poly(q.pts); Vector2 lo = p[0], hi = p[0]; foreach (var v in p) { lo = Vector2.Min(lo, v); hi = Vector2.Max(hi, v); } if (!Shelters(q) && hi.x > O.x - 50 && lo.x < O.x + ix.w.tileSize + 50 && hi.y > O.z - 50 && lo.y < O.z + ix.w.tileSize + 50) houses.Add((p, Rect.MinMaxRect(lo.x, lo.y, hi.x, hi.y))); Solid(p, Rect.MinMaxRect(lo.x - 2, lo.y - 2, hi.x + 2, hi.y + 2)); }
@@ -198,7 +202,8 @@ namespace HR.World
                 for (int i = 0; i < n; i++)
                 {
                     Vector3 p0 = Vector3.Lerp(a, b, (float)i / n), p1 = Vector3.Lerp(a, b, (i + 1f) / n), m = (p0 + p1) * .5f; run += len / n; if (m.x < O.x || m.x >= O.x + S || m.z < O.z || m.z >= O.z + S) { wire = null; continue; }
-                    bool road = false; for (int j = 0; j <= 4; j++) { var p = Vector3.Lerp(p0, p1, j / 4f); if (ix.RoadGap(new Vector2(p.x, p.z), -1, false) < 2.2f) road = true; } Vector3 A = L(p0), B = L(p1), y = Vector3.up * .26f; if (road && m.z > NalaFrom && m.z < NalaTo && Trunk(m)) { wire = null; continue; } float top = road ? .05f : .46f;
+                    bool road = false; for (int j = 0; j <= 4; j++) { var p = Vector3.Lerp(p0, p1, j / 4f); if (ix.RoadGap(new Vector2(p.x, p.z), -1, false) < 2.2f) road = true; } Vector3 A = L(p0), B = L(p1), y = Vector3.up * .26f; if (road && m.z > NalaFrom && m.z < NalaTo && Trunk(m)) { wire = null; continue; } float bank = Relief.RailBank(m.x, m.z); var sunk = road ? Relief.Cut(m.x, m.z, out _) : null; bool over = sunk != null && sunk.height == 0, bridge = road && !over && bank + (sunk != null ? -sunk.height : 0) > 2.2f; if (over) road = false; float top = road && !bridge ? .05f : .46f;
+                    if (bridge) RailSpan(A, B, f, s, bank); else if (!road && bank > .3f) RailBank(p0, p1, f, s, bank, ref run);
                     if (!road) { var g = d.Far(Mat.Ground); g.Panel(A - s * 1.7f + y, B - s * 1.7f + y, B + s * 1.7f + y, A + s * 1.7f + y, stone); g.Panel(A - s * 2.6f - y * .1f, B - s * 2.6f - y * .1f, B - s * 1.7f + y, A - s * 1.7f + y, stone); g.Panel(A + s * 1.7f + y, B + s * 1.7f + y, B + s * 2.6f - y * .1f, A + s * 2.6f - y * .1f, stone); int c = Mathf.RoundToInt(len / n / .65f); for (int j = 0; j < c; j++) d.Near(Mat.Concrete).Box(Vector3.Lerp(A, B, (j + .5f) / c) + Vector3.up * .22f, s, f, 2.5f, .12f, .24f, Grey); }
                     foreach (int j in new[] { -1, 1 }) d.Far(Mat.Metal).Box((A + B) * .5f + s * j * .84f + Vector3.up * (top - .14f), s, f, .075f, .14f, len / n + .02f, rust);
                     if (t.wired && run > nextMast && !road) { var at = p0 + s * 3; if (ix.RoadGap(new Vector2(at.x, at.z), -1, false) > .5f && !Built(new Vector2(at.x, at.z), .4f)) { nextMast = run + 48; d.Put(Prop.Mast, at, Yaw(-s)); d.posts.Add((at, .2f, 6)); var tip = p0 + Vector3.up * 5.5f; if (wire is Vector3 w0) Catenary(w0, tip, s); wire = tip; } }

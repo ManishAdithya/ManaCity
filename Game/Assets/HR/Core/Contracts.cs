@@ -9,6 +9,8 @@ namespace HR.Core
     public interface IGameSystem { int Order { get; } void Begin(WorldData world); }
 
     public enum Light { Green, Amber, Red }
+    /// Time of day. Evening is the low golden sun the game has always had.
+    public enum Hour { Morning, Evening, Sunset, Night }
     public struct SignalHead { public Vector3 pos; public Vector3 facing; public int node, edge; }
 
     /// What the rider is doing this step. HR.Game fills it; Vehicle/ArmRig turn it into visible motion.
@@ -50,6 +52,16 @@ namespace HR.Core
         public static readonly float[][] Views = ReadViews(); public static int ViewAt; public static float[] View => ViewAt < Views.Length ? Views[ViewAt] : null;
         static float[][] ReadViews() { var a = Environment.GetCommandLineArgs(); int i = Array.IndexOf(a, "-camera"); return i < 0 || i + 1 >= a.Length ? new float[0][] : Array.ConvertAll(a[i + 1].Split('|'), v => Array.ConvertAll(v.Split(','), s => float.Parse(s, System.Globalization.CultureInfo.InvariantCulture))); }
         public static float Wetness = 0.12f;
+        // --- chosen by the player (HR.Game keeps them in the settings, HR.UI shows them, then calls ApplyAir) ---
+        public static Hour Hour = Hour.Evening; public static bool Monsoon;
+        /// How busy the roads are: 0 quiet, 1 usual, 2 rush hour.
+        public static int Crowd = 1;
+        public static Action ApplyAir = () => { };
+        // --- set by HR.World every frame while the light or the weather changes ---
+        /// 0 by day, 1 at night: lamps, head lights and shop lights follow it.
+        public static float Dark;
+        /// 0 dry .. 1 heavy rain: sound, spray, grip.
+        public static float Rain;
     }
 
     /// Cost of each system this frame in milliseconds, for -trace. Costs nothing when tracing is off.
@@ -58,6 +70,16 @@ namespace HR.Core
         public static bool On; public static readonly Dictionary<string, double> Now = new Dictionary<string, double>(); public static string Note = "";
         public static long Start() => On ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
         public static void Stop(string what, long from) { if (!On) return; Now.TryGetValue(what, out double t); Now[what] = t + (System.Diagnostics.Stopwatch.GetTimestamp() - from) * 1000.0 / System.Diagnostics.Stopwatch.Frequency; }
+    }
+
+    /// Photo mode. HR.Game owns the camera and the file, HR.UI the screen around it.
+    public static class Photo
+    {
+        public static bool On; public static Action Open = () => { }, Close = () => { }, Shoot = () => { };
+        public static float Fov = 55, Roll; /// 0 sharp everywhere, 1 strong blur behind the subject
+        public static float Blur; public static float Focus = 6; public static bool Hidden; // Hidden: the screen shows only the picture
+        /// Path of a picture that has just been written.
+        public static Action<string> Saved = p => { };
     }
 
     /// Collision layers (indices only; no names needed).

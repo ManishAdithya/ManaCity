@@ -14,6 +14,8 @@ namespace HR.Core
         [NonSerialized] public int index; [NonSerialized] public Vector3[] line; [NonSerialized] public float[] dist;
         /// Metres of the edge swallowed by the junction at each end. Stop lines and kerbs start here.
         [NonSerialized] public float trimA, trimB;
+        /// 0 on the ground, Relief.Storey on a flyover or road bridge. RoadMath gives positions at this height.
+        [NonSerialized] public float level;
         public bool Major => speed >= 40;
     }
 
@@ -24,6 +26,12 @@ namespace HR.Core
     [Serializable] public class Place { public string name, te, sort, faith, brand; public float x, z; public int cell; }
     /// A stretch of road without shops, such as college grounds.
     [Serializable] public class Spot { public string name; public float x, z, r; public bool Has(Vector3 p) => (p.x - x) * (p.x - x) + (p.z - z) * (p.z - z) < r * r; }
+    /// A mapped rule at a junction: coming along edge from, the way on along edge to is not allowed at this node.
+    [Serializable] public class Ban { public int from, node, to; }
+    /// Overhead water tank on columns. r is half its width in metres.
+    [Serializable] public class Tower { public float x, z, r; }
+    /// Written by tools/extras.mjs next to world.json.
+    [Serializable] class Extras { public Ban[] bans = new Ban[0]; public Tower[] towers = new Tower[0]; public MapPoint[] gates = new MapPoint[0]; }
     [Serializable] public class Rail { public int layer; public bool bridge, wired; public float[] pts; }
 
     [Serializable] public class Building
@@ -37,6 +45,7 @@ namespace HR.Core
     {
         public string attribution; public double originLat, originLon; public float tileSize; public string[] tiles;
         public RoadNode[] nodes; public RoadEdge[] edges; public Area[] areas; public MapPoint[] points; public Place[] places = new Place[0]; public Rail[] rails = new Rail[0]; public Spot[] quiet = new Spot[0];
+        [NonSerialized] public Ban[] bans = new Ban[0]; [NonSerialized] public Tower[] towers = new Tower[0]; [NonSerialized] public MapPoint[] gates = new MapPoint[0];
 
         public static string Root => Path.Combine(Application.streamingAssetsPath, "World");
 
@@ -75,7 +84,8 @@ namespace HR.Core
                     if (atA) e.trimA = trim; else e.trimB = trim;
                 }
             }
-            return w;
+            string more = Path.Combine(root, "extras.json"); if (File.Exists(more)) { var x = JsonUtility.FromJson<Extras>(File.ReadAllText(more)); w.bans = x.bans; w.towers = x.towers; w.gates = x.gates; }
+            Relief.Read(root); Relief.Find(w); return w;
         }
 
         public static string TileKey(int tx, int tz) => tx + "_" + tz;
@@ -99,7 +109,7 @@ namespace HR.Core
             k = Mathf.Clamp(k, 1, e.line.Length - 1);
             float seg = e.dist[k] - e.dist[k - 1];
             pos = Vector3.Lerp(e.line[k - 1], e.line[k], seg > 0 ? (d - e.dist[k - 1]) / seg : 0);
-            dir = (e.line[k] - e.line[k - 1]).normalized;
+            pos.y = e.level; dir = (e.line[k] - e.line[k - 1]).normalized;
         }
 
         public static Vector3 Right(Vector3 dir) => new Vector3(dir.z, 0, -dir.x);
