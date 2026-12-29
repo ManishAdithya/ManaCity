@@ -48,7 +48,7 @@ namespace HR.World
             // a stormy sky has no sun to turn towards; the others are turned so that the sun or moon of the picture stands where the light comes from
             var sky = lib.skies[a.sky]; sky.SetFloat("_Rotation", Mathf.Repeat(lib.skySun[a.sky] - a.az, 360)); sky.SetFloat("_Exposure", 1); sky.SetVector("_Tint", a.tint); RenderSettings.skybox = sky; RenderSettings.customReflectionTexture = lib.reflections[Hub.Monsoon ? 4 : a.sky]; RenderSettings.reflectionIntensity = a.reflect * (Hub.Monsoon && Hub.Hour == Hour.Night ? .09f : 1);
             var h = lib.haze; h.SetFloat("_Density", a.density); h.SetFloat("_Shaft", a.shaft); h.SetColor("_Ambient", a.haze); h.SetColor("_SunHaze", a.glow); bloom.intensity.value = a.bloom; white.temperature.value = a.temp; grade.postExposure.value = a.exposure + Hub.Brightness;
-            Hub.Dark = a.dark; Hub.Rain = a.rain; Hub.Wetness = a.rain > 0 ? 1 : .12f; Shader.SetGlobalFloat(DarkId, a.dark); Shader.SetGlobalFloat(RainId, a.rain); foreach (var m in lib.materials) if (m && m.HasProperty("_EmissionColor") && m.name is "W_Sign" or "W_Place" or "W_Ads" or "W_Name0" or "W_Name1" or "W_Name2" or "W_Name3") m.SetColor("_EmissionColor", Color.white * (a.dark * a.dark * (m.name == "W_Ads" ? .55f : 1.15f)));
+            Apply(quality); Hub.Dark = a.dark; Hub.Rain = a.rain; Hub.Wetness = a.rain > 0 ? 1 : .12f; Shader.SetGlobalFloat(DarkId, a.dark); Shader.SetGlobalFloat(RainId, a.rain); foreach (var m in lib.materials) if (m && m.HasProperty("_EmissionColor") && m.name is "W_Sign" or "W_Place" or "W_Ads" or "W_Name0" or "W_Name1" or "W_Name2" or "W_Name3") m.SetColor("_EmissionColor", Color.white * (a.dark * a.dark * (m.name == "W_Ads" ? .55f : 1.15f)));
         }
 
         /// The ground heights on a 24 m grid, for the shaders.
@@ -58,9 +58,11 @@ namespace HR.World
             var t = new Texture2D(n, m, TextureFormat.RFloat, false, true) { name = "Relief", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear }; t.SetPixelData(h, 0); t.Apply(false, true); Shader.SetGlobalTexture("_HRRelief", t); Shader.SetGlobalVector("_HRReliefArea", new Vector4(x0, z0, 1 / sx, 1 / sz));
         }
 
+        /// How far shadows are worth drawing: moonlight and rain clouds throw faint ones, a rainy night none.
+        public static float Shade { get; private set; } = 105;
         void Apply(int q)
         {
-            quality = q; if (GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset a) { a.renderScale = q == 0 ? .75f : 1; a.shadowDistance = q == 0 ? 60 : q == 1 ? 80 : 105; a.msaaSampleCount = 1; if (Hub.Off("shadows")) a.shadowDistance = 0; if (Hub.Off("half")) a.renderScale = .5f; }
+            quality = q; if (GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset a) { a.renderScale = q == 0 ? .75f : 1; float reach = now.sun == 0 || now.sun > 1 ? 105 : now.sun < .1f ? 0 : 52; Shade = Mathf.Min(reach, q == 0 ? 60 : q == 1 ? 80 : 105); a.shadowDistance = Shade; if (sun) sun.shadows = reach > 0 ? LightShadows.Soft : LightShadows.None; a.msaaSampleCount = 1; if (Hub.Off("shadows")) a.shadowDistance = 0; if (Hub.Off("half")) a.renderScale = .5f; }
             if (main) Setup(main);
         }
         void Setup(Camera c) { var d = c.GetUniversalAdditionalCameraData(); d.renderPostProcessing = !offPost; d.antialiasing = quality == 0 ? AntialiasingMode.FastApproximateAntialiasing : AntialiasingMode.TemporalAntiAliasing; d.taaSettings.quality = TemporalAAQuality.High; d.taaSettings.contrastAdaptiveSharpening = .35f; d.taaSettings.baseBlendFactor = .86f; d.dithering = true; d.renderShadows = true; }
