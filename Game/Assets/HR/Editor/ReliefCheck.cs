@@ -16,6 +16,7 @@ namespace HR.EditorTools
             foreach (var e in w.edges) for (float d = 2; d < e.length - 2; d += 6) { RoadMath.Sample(e, d, out var p, out var f); float g = Mathf.Abs(Relief.Grade(p, f)); if (g > .15f) s.AppendLine($"steep {g * 100:F0}% {e.cls} {e.index} {e.name} at {p.x:F0},{p.z:F0}"); if (g > worst) { worst = g; where = $"{e.cls} {e.name} {p}"; } }
             // both ends of every deck meet the ground
             foreach (var r in Relief.Decks) foreach (var n in new[] { r.line[0], r.line[r.line.Length - 1] }) { float a = Relief.Lift(n).y, b = Relief.Lift(n + Vector3.up * Relief.Storey).y; if (Mathf.Abs(a - b) > .02f) s.AppendLine($"STEP of {b - a:F2} m at {n.x:F0},{n.z:F0} {r.edge.name}"); }
+            int humps = 0; foreach (var e in w.edges) if (e.hump >= 0) { humps++; RoadMath.Sample(e, e.hump - 9, out var p, out var f); s.AppendLine($"hump {e.cls} {e.index} {p.x:F1},1.5,{p.z:F1},{Mathf.Atan2(f.x, f.z) * Mathf.Rad2Deg:F0} wide {e.width:F1} {e.name}"); } s.AppendLine($"{humps} speed breakers");
             s.AppendLine($"steepest road {worst * 100:F1}% {where}; bans {w.bans.Length}, tanks {w.towers.Length}, gates {w.gates.Length}"); File.WriteAllText(Path.Combine(Application.dataPath, "../../Builds/relief.txt"), s.ToString()); Debug.Log(s);
         }
     }

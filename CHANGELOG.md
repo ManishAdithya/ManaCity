@@ -1,6 +1,35 @@
 # Changelog
 All finished versions of the game. Newest first. Dates are when the version was tagged.
 
+## [3.0.0] - 2026-12-30: Free to ride
+The final version. No clock, no points, no task: choose a place and ride. The ground has its real shape, every street has more of its own character, and there is morning, evening, sunset, night and monsoon.
+
+### Added
+- **Real ground.** Slopes and dips from an open height model, for roads, buildings, traffic, people and the rider alike.
+- **Three storeys of road.** Flyovers you can ride over and under, underpasses that dip below the railway, railway bridges with steel girders, and road bridges with railings. The unfinished flyover at Kompally stays closed.
+- **Four times of day**: morning, evening, sunset and night, and **monsoon** in any of them, with rain, wet roads, mirrored lamps and darker plaster. All optional, in the menu and in the settings.
+- **Night.** Street lamps, lit shops, lit windows, headlamps and tail lamps of all vehicles.
+- **Photo mode** (P): the ride stands still while you fly a free camera, change the field of view, hide the display and save pictures.
+- **Colours, storeys and fronts of 737 real buildings**, read by eye from open street photos in all eight areas. Each has its photo noted in `fronts.txt`. All other fronts are estimates.
+- House fronts for quiet streets: gates, compound walls, balconies with grilles, outside stairs, water tanks, tiled and grooved plaster, sheds and shutters, so that neighbours differ.
+- Cement lanes, dusty side roads without kerbs, and gravel edges.
+- Women in sarees and salwar kameez, men in lungis, on the pavements.
+- Riders put a foot down when they stop, lie into bends, look round and brace when braking.
+- Local cattle: buffaloes and humped zebu cows with their real coats.
+- Women in sarees riding pillion, sitting sideways, and families in the back of autos.
+- Speed breakers before bigger roads and along colony streets, felt when you ride over them. The map knows only two, so their places are guesses.
+- Slab-covered side drains along many lanes, with a slab missing here and there.
+- Turn restrictions, water tanks and gates from OpenStreetMap.
+
+### Changed
+- **Rush hour is no longer a race.** It is only a level of traffic in the settings. Points, timers and penalties are gone.
+- Routes keep to legal turns, avoid needless U-turns, begin and end in the middle of a road piece, and follow you when you leave them. The self-riding mode follows any route, also into small streets.
+- Trees have one grown trunk instead of joined pieces.
+
+### Fixed
+- Walls of flyovers and underpasses stand the right way round and close at every corner.
+- Four mapped roads that ran into the ramps of flyovers were moved aside by a few metres (`tools/nudge.mjs`).
+
 ## [2.0.0] - 2026-12-29: Chowrastha
 A new name, and North Hyderabad made recognisable: rebuilt from street photos, on the same map, with a new interface.
 

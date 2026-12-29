@@ -33,7 +33,10 @@ namespace HR.Game
             // Filter the normal alone. Heading, lean and handlebar motion have no added lag.
             bank = !ready || snap ? tilt : Quaternion.Slerp(bank,tilt,1-Mathf.Exp(-dt*15));
             ready = true;
-            art.SetPositionAndRotation(Relief.Lift(p),bank*yaw);
+            // each axle climbs a speed breaker on its own; the middle of the vehicle rises by half of both
+            Vector3 axle = yaw*Vector3.forward*(wheelbase*.5f), at = Relief.Lift(p);
+            at.y += (Relief.Bump(p+axle)+Relief.Bump(p-axle))*.5f;
+            art.SetPositionAndRotation(at,bank*yaw);
         }
 
         public static float Squared(Vector3 a,Vector3 b)

@@ -247,7 +247,19 @@ namespace HR.World
             var st = new List<float> { s0 }; for (int k = 1; k < e.line.Length - 1; k++) if (e.dist[k] > s0 + .2f && e.dist[k] < s1 - .2f) st.Add(e.dist[k]); st.Add(s1);
             int prev = -1;
             foreach (float s in st) { Frame(e, s, out var p, out var r); int i = m.Add(L(p - r * hw) + Vector3.up * y, Vector3.up, new Vector4(0, s - s0, e.width, len), x, col); m.Add(L(p + r * hw) + Vector3.up * y, Vector3.up, new Vector4(e.width, s - s0, e.width, len), x, col); if (prev >= 0) { m.t.Add(prev); m.t.Add(i); m.t.Add(i + 1); m.t.Add(prev); m.t.Add(i + 1); m.t.Add(prev + 1); } prev = i; }
+            if (e.hump >= 0) Hump(e, y);
             if (e.speed >= 25) { Edge(e, -1); Edge(e, 1); } if (e.cls == "trunk" && e.oneway) Deck(e);
+        }
+        /// Speed breaker: a ridge of asphalt over the whole width, three in four with worn white bars, which are the zebra bars of the road shader.
+        void Hump(RoadEdge e, float y)
+        {
+            RoadMath.Sample(e, e.hump, out var p, out var f); var r = RoadMath.Right(f); var m = d.Far(Mat.Road); float w = e.width * .5f - .12f; bool bars = Geo.Hash("bars" + e.index) % 4 != 0; var col = new Color32(0, 255, 0, (byte)(40 + Geo.Hash("tar" + e.index) % 90)); const int N = 8; int first = -1;
+            for (int i = 0; i <= N; i++)
+            {
+                float t = 2f * i / N - 1, s = t * Relief.HumpHalf, h = Relief.Swell(s), g = (Relief.Swell(s + .02f) - Relief.Swell(s - .02f)) / .04f, along = bars ? 2.7f + t * 1.4f : 4.75f + t * .4f; var n = (Vector3.up - f * g).normalized;
+                for (int k = 0; k < 4; k++) { float o = k == 0 ? -w : k == 1 ? -w + .3f : k == 2 ? w - .3f : w; int v = m.Add(L(p + f * s + r * o) + Vector3.up * (y + .006f + (k is 1 or 2 ? h : 0)), n, new Vector4(o + e.width * .5f, along, e.width, 60), new Vector4(1, 1, 1, 0), col); if (first < 0) first = v; }
+                if (i > 0) for (int k = 0; k < 3; k++) { int a = first + (i - 1) * 4 + k, b = a + 4; m.t.Add(a); m.t.Add(b); m.t.Add(b + 1); m.t.Add(a); m.t.Add(b + 1); m.t.Add(a + 1); }
+            }
         }
 
         /// Mitred centreline frame, so ribbons do not pinch at bends.

@@ -10,6 +10,7 @@ case "$tag" in # tag -> build folder, program, title. Add one line per version.
   v1.1.0) dir=Builds/V1.1 exe=ManaCity6PM title="Mana City, 6 PM: Version 1.1" ;;
   v1.2.0) dir=Builds/V1.2 exe=ManaCity6PM title="Mana City, 6 PM: Version 1.2" ;;
   v2.0.0) dir=Builds/V2 exe=Chowrastha title="Chowrastha: Version 2" ;;
+  v3.0.0) dir=Builds/V3 exe=Chowrastha title="Chowrastha: Version 3" ;;
   *) echo "unknown version $tag: add it to tools/release.sh"; exit 1 ;;
 esac
 git rev-parse -q --verify "refs/tags/$tag" >/dev/null || { echo "no tag $tag"; exit 1; }

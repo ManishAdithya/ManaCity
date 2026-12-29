@@ -86,7 +86,7 @@ namespace HR.Core
         public static Vector3 Lift(Vector3 p) { p.y = Height(p.x, p.y, p.z); return p; }
         static float Height(float x, float y, float z) { if (y > Storey * .5f) { Deck(x, z, out float top); return top + y - Storey; } return (Cut(x, z, out float floor) != null ? floor : Ground(x, z)) + y; }
         /// Metres gained per metre when going along dir (flat, unit length).
-        public static float Grade(Vector3 p, Vector3 dir, float reach = 1.2f) => (Height(p.x + dir.x * reach, p.y, p.z + dir.z * reach) - Height(p.x - dir.x * reach, p.y, p.z - dir.z * reach)) / (2 * reach);
+        public static float Grade(Vector3 p, Vector3 dir, float reach = 1.2f) { Vector3 a = p + dir * reach, b = p - dir * reach; return (Height(a.x, p.y, a.z) + Bump(a) - Height(b.x, p.y, b.z) - Bump(b)) / (2 * reach); }
         /// A flat rotation leaned onto the slope: put it on anything with wheels. length: distance between the axles.
         public static Quaternion Tilt(Vector3 p, Quaternion flat, float length = 2.4f)
         {
@@ -101,6 +101,34 @@ namespace HR.Core
             foreach (var r in c.decks) if (r.Near(p.x, p.z, r.half + (up ? 3 : 0), out float s, out _)) { float end = Mathf.Min(s, r.Length - s); if (!up && !Run.past && end > 1.5f && end < 9) { p.y += Storey; return true; } if (up && (!Run.past && end > .5f)) return false; }
             if (up) { p.y -= Storey; return true; } return false;
         }
+
+        // ---------------------------------------------------------------- speed breakers
+
+        /// Height of a speed breaker, and half its length along the road.
+        public const float HumpHeight = .075f, HumpHalf = .6f;
+        struct Hump { public float x, z, dx, dz, wide; } static Dictionary<long, List<Hump>> humps = new Dictionary<long, List<Hump>>();
+        /// How far a wheel stands above the road because of a speed breaker. Lift leaves this out, Tilt and Grade have it in.
+        public static float Bump(Vector3 p)
+        {
+            if (p.y > Storey * .5f || !humps.TryGetValue(Id(p.x, p.z), out var l)) return 0;
+            foreach (var q in l) { float x = p.x - q.x, z = p.z - q.z, s = Mathf.Abs(x * q.dx + z * q.dz); if (s >= HumpHalf) continue; float o = Mathf.Abs(x * q.dz - z * q.dx); if (o < q.wide) return Swell(s) * Mathf.Clamp01((q.wide - o) / .3f); } return 0;
+        }
+        /// Height of a speed breaker at s metres from its middle.
+        public static float Swell(float s) { float c = Mathf.Cos(Mathf.Clamp(s / HumpHalf, -1, 1) * Mathf.PI * .5f); return HumpHeight * c * c; }
+        /// The map knows two speed breakers in the whole area. Every second colony road has one, so these are guesses: before the mouth of a bigger road, or half way along a block.
+        static void Humps(WorldData w)
+        {
+            var found = new Dictionary<long, List<Hump>>(); foreach (var e in w.edges)
+            {
+                e.hump = -1; bool ter = e.cls == "tertiary" || e.cls == "unclassified"; if (!ter && e.cls != "residential" && e.cls != "living_street" || e.level > 0 || e.layer != 0 || e.bridge || e.length < 55 || e.width > 14) continue;
+                uint n = (uint)e.index * 2654435761u; n ^= n >> 15; n *= 2246822519u; n ^= n >> 13; float chance = n % 1000 * .001f, more = (n >> 12) % 1000 * .001f; bool a = Bigger(w, e, e.a), b = Bigger(w, e, e.b);
+                float s = a || b ? b ? e.length - e.trimB - 9 - more * 7 : e.trimA + 9 + more * 7 : e.length * (.4f + .2f * more); if (chance > (a || b ? .42f : ter ? .26f : .17f) || s < e.trimA + 7 || s > e.length - e.trimB - 7) continue;
+                RoadMath.Sample(e, s - 1.5f, out _, out var d0); RoadMath.Sample(e, s + 1.5f, out _, out var d1); RoadMath.Sample(e, s, out var p, out var d); if (Vector3.Dot(d0, d1) < .999f || Rough(p.x, p.z)) continue;
+                e.hump = s; var h = new Hump { x = p.x, z = p.z, dx = d.x, dz = d.z, wide = e.width * .5f - .12f }; var ids = new HashSet<long>(); for (int i = -1; i < 2; i++) for (int j = -1; j < 2; j++) ids.Add(Id(p.x + i * 8, p.z + j * 8)); foreach (long id in ids) { if (!found.TryGetValue(id, out var l)) found[id] = l = new List<Hump>(); l.Add(h); }
+            }
+            humps = found;
+        }
+        static bool Bigger(WorldData w, RoadEdge e, int node) { foreach (int i in w.nodes[node].edges) if (w.edges[i].speed > e.speed) return true; return false; }
 
         // ---------------------------------------------------------------- finding them in the map
 
@@ -123,7 +151,7 @@ namespace HR.Core
                 else
                 {
                     Decks.Add(new Run { edge = e, line = e.line, dist = e.dist, half = e.width * .5f + 1.2f, from = 0, to = l, ramp = 1, height = 0 });
-                    var b = Way(w, e, 135, out float s0); Banks.Add(new Run { roads = b.roads, line = b.line, dist = b.dist, half = e.width * .5f + 2.5f, from = s0 + 2, to = s0 + l - 2, ramp = 128, height = Rise, side = 40 });
+                    var b = Way(w, e, 135, out float s0); Banks.Add(new Run { roads = b.roads, line = b.line, dist = b.dist, half = e.width * .5f + 2.5f, from = s0 + 2, to = s0 + l - 2, ramp = 128, height = Rise, side = name == "NH 44" ? 13 : 40 }); // beside the highway the bank is steep, so that the road passing below leaves on level ground
                     Under(w, e);
                 }
             }
@@ -139,7 +167,7 @@ namespace HR.Core
             foreach (var r in w.rails) for (int k = 2; k < r.pts.Length; k += 2) { Vector3 a = new Vector3(r.pts[k - 2], 0, r.pts[k - 1]), b = new Vector3(r.pts[k], 0, r.pts[k + 1]); foreach (var e in w.edges) { if (e.layer != 0 || e.level > 0) continue; var m = e.line[0]; if (Mathf.Abs(m.x - a.x) + Mathf.Abs(m.z - a.z) > e.length + Vector3.Distance(a, b) * 1.5f + 5) continue; for (int q = 1; q < e.line.Length; q++) if (Cross(a, b, e.line[q - 1], e.line[q], out var at)) { if (r.bridge || r.layer > 0) over.Add((at, Bank)); else level.Add(at); } } }
             over.AddRange(dives); foreach (var (p, tall) in over) { float reach = 330; foreach (var q in level) { float d = Vector3.Distance(p, q); if (d > 40) reach = Mathf.Min(reach, Mathf.Max(70, d - 10)); } bool near = false; foreach (var b in RailBridges) near |= Mathf.Abs(b.x - p.x) + Mathf.Abs(b.z - p.z) < 6; if (!near) RailBridges.Add((p.x, p.z, reach, tall)); }
             void File(Run r, float reach, Func<Cell, List<Run>> list) { var ids = new HashSet<long>(); for (int k = 1; k < r.line.Length; k++) { int n = Mathf.Max(1, Mathf.CeilToInt(Vector3.Distance(r.line[k - 1], r.line[k]) / 24)); for (int i = 0; i <= n; i++) { var p = Vector3.Lerp(r.line[k - 1], r.line[k], (float)i / n); for (float dx = -reach; dx <= reach + .1f; dx += Mathf.Max(8, reach / 2)) for (float dz = -reach; dz <= reach + .1f; dz += Mathf.Max(8, reach / 2)) ids.Add(Id(p.x + dx, p.z + dz)); } } foreach (long id in ids) { if (!found.TryGetValue(id, out var c)) found[id] = c = new Cell(); list(c).Add(r); } }
-            foreach (var r in Decks) File(r, 40, c => c.decks); foreach (var r in Banks) File(r, r.half + r.side + 12, c => c.banks); foreach (var r in Cuts) File(r, r.half + 14, c => c.cuts); cells = found;
+            foreach (var r in Decks) File(r, 40, c => c.decks); foreach (var r in Banks) File(r, r.half + r.side + 12, c => c.banks); foreach (var r in Cuts) File(r, r.half + 14, c => c.cuts); cells = found; Humps(w);
         }
         /// The road before and after an edge, following the straightest way on.
         static (Vector3[] line, float[] dist, HashSet<RoadEdge> roads) Way(WorldData w, RoadEdge e, float more, out float s0)

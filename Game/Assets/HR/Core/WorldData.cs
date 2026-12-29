@@ -16,6 +16,8 @@ namespace HR.Core
         [NonSerialized] public float trimA, trimB;
         /// 0 on the ground, Relief.Storey on a flyover or road bridge. RoadMath gives positions at this height.
         [NonSerialized] public float level;
+        /// Metres along the edge to the middle of a speed breaker, or -1. Set by Relief.
+        [NonSerialized] public float hump = -1;
         public bool Major => speed >= 40;
     }
 
