@@ -951,6 +951,10 @@ namespace HR.Game
         // stop line at spawn or turn completion. Only forward motion claims it.
         public static bool EntersJunction(float nose,float step) => step>0 && nose<=step;
 
+        // Too close to the line for an ordinary stop: from here a moving
+        // vehicle claims the junction, and the others brake for it in time.
+        public static bool Claims(float nose,float speed) => speed>1.5f && nose<.3f+speed*speed/7;
+
         public static bool MergeSpace(float gap,float speed,float following)
             => gap>=1+Mathf.Max(0,following-speed)*1.5f;
 
@@ -1274,7 +1278,11 @@ namespace HR.Game
 
         static bool GiveWay(Agent a,Agent b)
         {
-            if (a.priority>0 || b.next.edge==null || a.path.Exit!=b.path.Exit) return false;
+            if (a.priority>0 || b.next.edge==null) return false;
+            // It turns onto a short connector and goes on through this junction.
+            if (b.turning && b.after.edge!=null && b.next.Exit==a.path.Exit && b.next.edge!=a.path.edge && a.queued<=6)
+                return b.wait<1 && b.speed>1;
+            if (a.path.Exit!=b.path.Exit) return false;
             // It cannot start before this one has gone, so waiting for it would hold both.
             if (!b.committed && !b.turning && b.reason==Stop.Exit && b.blocker==a) return false;
             if (!b.committed && !b.turning && a.path.edge!=b.path.edge && Astride(a)!=Astride(b))
@@ -1583,7 +1591,10 @@ namespace HR.Game
                     gap = lineGap;
                     lead = 0;
                 }
+                else if (Claims(nose,old) && turningAcross==null && !Hub.Signalled(a.path.Exit,a.path.edge.index)) a.committed = true;
             }
+            // Something else stopped it short of the line, so the claim lapses.
+            else if (approach && a.committed && nose>.1f && old<.1f && !Hub.Signalled(a.path.Exit,a.path.edge.index)) a.committed = false;
             float pedestrian = Walkers.Main.Gap(a.p,a.d,a.Half,gap);
             if (pedestrian<gap)
             {
@@ -1760,7 +1771,9 @@ namespace HR.Game
                     p.y = a.path.edge.level;
                     PlanStop(a);
                     PlanExit(a,a.after.edge!=null ? a.after : Choose(a,a.path));
-                    a.committed = false;
+                    // The nose may already be past the line of a short connector.
+                    a.committed = a.next.edge!=null && a.next.edge!=a.path.edge && Claims(a.path.Stop-a.path.s-a.Half.z,a.speed) &&
+                        !Hub.Signalled(a.path.Exit,a.path.edge.index) && ExitFree(a);
                     a.arrival = 0;
                     a.queued = 0;
                     a.turning = false;
