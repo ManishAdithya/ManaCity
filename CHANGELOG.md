@@ -18,7 +18,8 @@ North Hyderabad made recognisable: rebuilt from street photos, on the same map.
 
 ### Fixed
 - Vehicles, cows and street furniture stood inside walls, poles and each other.
-- Trees changed shape as you came closer.
+- Trees, palms, hedges and bushes changed shape or size as you came closer.
+- Vehicles slid sideways while standing, and swerved back and forth beside the rider.
 - A constant noise while riding.
 - Map tiles crossed by a very long road could take up to 30 seconds to appear.
 - Vehicles turned in front of others that were about to stop in their path.

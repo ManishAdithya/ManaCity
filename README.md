@@ -83,6 +83,7 @@ Road layout, mapped footprints and the position of named public places come from
 ## Known limits
 - The look does not reach real footage. Facades up close, tree leaves and people still look like a game.
 - The ground is flat. Bridges and underpasses are drawn at street level; only the unfinished flyover stands above the road, and it cannot be ridden.
+- In crowded junctions some vehicles still brake sharply, and now and then one stops for a moment without a clear reason.
 - Pedestrians cannot be hit, and the figure in outside views does not move with the bars.
 - Four of the 29 mapped petrol bunks have no room for a canopy and are left out.
 - The railway crossings have no gates and no trains run.
@@ -90,15 +91,15 @@ Road layout, mapped footprints and the position of named public places come from
 
 ## Tests
 - **Roads.** A box the size of a vehicle is driven down all mapped roads: 31,364 mapped road pieces and 118,717 turns checked, none blocked.
-- **Traffic.** Every vehicle watched for 3 minutes at 9 places. No vehicle stood for over a minute, none crossed on red, and none overlapped; the longest wait away from a red light was 32 seconds. A vehicle that is stuck for 25 seconds out of your sight is replaced. Two of the places, Alwal and Quthbullapur, had no signal to test.
+- **Traffic.** Every vehicle watched for 3 minutes at 9 places. No vehicle stood for over a minute, none crossed on red, and none overlapped; the longest wait away from a red light was 28 seconds. A vehicle that is stuck for 25 seconds out of your sight is replaced. Two of the places, Alwal and Quthbullapur, had no signal to test. Two 10-minute runs, at Suchitra and Bowenpally, also passed.
 - **Frame rate.** One computer: Intel Core i5-12500H, NVIDIA RTX 3050 Laptop GPU (4 GB), 16 GB memory, Windows 11. 1920x1080, high quality, 22 seconds of self-riding from each of the 8 starts, 29 December 2026. "Late" is the share of frames that missed their turn on the screen.
 
 | | Average fps | Slowest 1% of frames | Late frames | Graphics card per frame | Worst frame, average of the starts |
 |---|---|---|---|---|---|
 | Version 1.2 | 59.8 | 48.4 | 1.2% | 13.2 ms | 32 ms |
-| Version 2 | 59.8 | 49.8 | 0.3% | 10.1 ms | 57 ms |
+| Version 2 | 60.0 | 58.6 | 0.05% | 10.1 ms | 20 ms |
 
-Both versions are held at 60 fps on purpose (the pause menu can lift this). Version 2 had one hitch of 217 ms at Jeedimetla, which did not come back in two repeats (worst 33 and 44 ms). Without it, its worst frame was 75 ms, at Pet Basheerabad.
+Both versions are held at 60 fps on purpose (the pause menu can lift this). The worst single frame of version 2 was 33 ms, at Quthbullapur. An earlier build of version 2 the same day had one hitch of 217 ms at Jeedimetla, which did not come back in three repeats.
 
 ## Releases
 `bash tools/release.sh all v2.0.0` packs a finished build into a ZIP, unpacks it in a folder outside the repository, compares every file, lets the game ride itself there, and creates a GitHub release **draft** from `docs/releases/v2.0.0.md`. It never publishes. For a new version: tag it, add one line to the script and write its notes.
