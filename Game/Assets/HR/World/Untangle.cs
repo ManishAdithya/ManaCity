@@ -72,7 +72,10 @@ namespace HR.World
 
         void Untangle(float S)
         {
-            if (high[(int)Prop.Hatch] == Vector2.zero) return; const float M = 40; int N = Mathf.CeilToInt((S + 2 * M) / Cell4); int At(float v) => Mathf.Clamp((int)((v + M) / Cell4), 0, N - 1); Vector2 o2 = new Vector2(O.x, O.z);
+            if (high[(int)Prop.Hatch] == Vector2.zero) return; Vector2 o2 = new Vector2(O.x, O.z);
+            // squares over everything that stands here: a long road reaches far beyond its tile, and its objects must not pile up in the squares at the rim
+            float from = -40, to = S + 40; for (int k = 0; k < d.props.Length; k++) if (d.props[k] is List<Matrix4x4> l && (Rooted((Prop)k) || Loose((Prop)k))) foreach (var m in l) { float x = m.m03 - o2.x, z = m.m23 - o2.y; from = Mathf.Min(from, Mathf.Min(x, z) - 8); to = Mathf.Max(to, Mathf.Max(x, z) + 8); }
+            float cell = Mathf.Max(Cell4, (to - from) / 700); int N = Mathf.CeilToInt((to - from) / cell); int At(float v) => Mathf.Clamp((int)((v - from) / cell), 0, N - 1);
             var all = new List<(Prop p, int i, Spot s)>(512); var want = new bool[N * N]; for (int k = 0; k < d.props.Length; k++) if (d.props[k] is List<Matrix4x4> l && (Rooted((Prop)k) || Loose((Prop)k))) for (int i = 0; i < l.Count; i++) { if (l[i].m13 > .34f) continue; var s = SpotOf((Prop)k, l[i]); all.Add(((Prop)k, i, s)); float reach = s.l + 2.4f; for (int x = At(s.c.x - o2.x - reach); x <= At(s.c.x - o2.x + reach); x++) for (int z = At(s.c.y - o2.y - reach); z <= At(s.c.y - o2.y + reach); z++) want[x + z * N] = true; }
             if (all.Count == 0) return;
             // everything drawn at that height near one of them

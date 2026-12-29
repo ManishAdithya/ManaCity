@@ -1,7 +1,7 @@
 # Mana City, 6 PM
-A first-person riding game on the real street map of North Hyderabad: Suchitra, Kompally, Pet Basheerabad, Alwal, Bolarum, Bowenpally, Jeedimetla and Quthbullapur. This is version 1.2. Version 1 was called Hyderabad Rush.
+A first-person riding game on the real street map of North Hyderabad: Suchitra, Kompally, Pet Basheerabad, Alwal, Bolarum, Bowenpally, Jeedimetla and Quthbullapur. This is version 2. Version 1 was called Hyderabad Rush.
 
-![Riding north from Suchitra Circle](docs/screenshots/v1.2-suchitra.jpg)
+![Suchitra Junction](docs/screenshots/v2-suchitra.jpg)
 
 ## Play
 Download the game from [Releases](https://github.com/ManishAdithya/ManaCity/releases) and follow the [installation guide](docs/INSTALL.md). What changed in each version is in the [changelog](CHANGELOG.md).
@@ -18,19 +18,19 @@ Run `ManaCity6PM.exe` (Windows, DirectX 11). Choose a start, then **Free Roam** 
 | H | Horn | F10 | Cinematic camera |
 | Esc | Pause and graphics quality | | |
 
-## New in 1.2
-- A steady 60 fps on the test laptop, with almost no stutter.
-- Every mapped road and turn is clear of buildings and posts.
-- Traffic no longer locks up at junctions.
-- More than 30 real places around Suchitra, HT Road, Cine Planet Road and Kompally, built by hand from street photos and shown on the map.
-- Real dividers, the flyover works, power lines, the railway, petrol bunks and places of worship.
+## New in 2
+- Suchitra, Kompally, Pet Basheerabad, the highway from Bowenpally and the roads to Alwal, rebuilt by hand from street photos.
+- 45,000 more buildings from open building outlines.
+- Hyderabad traffic: city buses, black-top autos, goods autos, evening queues and people crossing.
+- Engine sounds that follow throttle, gear and load, and no background noise.
+- Dry, dusty roads, trees that keep their shape, and nothing standing inside walls or poles.
 
 | | |
 |---|---|
-| ![Vijetha](docs/screenshots/v1.2-vijetha.jpg) | ![Resonance on HT Road](docs/screenshots/v1.2-resonance.jpg) |
-| ![Kompally](docs/screenshots/v1.2-royaloak.jpg) | ![Flyover works](docs/screenshots/v1.2-flyover.jpg) |
+| ![Kompally](docs/screenshots/v2-kompally.jpg) | ![Bowenpally highway](docs/screenshots/v2-bowenpally.jpg) |
+| ![Old Alwal Road](docs/screenshots/v2-oldalwal.jpg) | ![Siddipet Road](docs/screenshots/v2-siddipet.jpg) |
 
-The pictures of single places were taken in the game with a fixed camera.
+The pictures were taken in the game with a fixed camera.
 
 ## Build
 Needs Unity 6000.3.31f1; Blender 5.3 only to change models. The generated map and models are in the repository.
@@ -73,8 +73,11 @@ Road layout, mapped footprints and the position of named public places come from
 - Heights of nearly all buildings (OSM has them for under 100).
 - All facades, walls, paint and most shop names. They are invented, not copies of real buildings.
 - Which building carries a named board: it is the mapped building nearest to the place.
-- The places built by hand are approximations made by eye from street photos: colours, boards and proportions, not measured copies. Some positions are estimated, such as the Royal Meadows gate, KIMS, Urban Casa and Solis, and so are the ends of the flyover deck.
-- Shop rows along main roads where OSM has no building. In code they are marked `estimated`, with ids starting `f`.
+- The places built by hand are approximations made by eye from street photos: colours, boards and proportions, not measured copies. Positions are good to about 8 m. Depths, back sides and many heights are estimated.
+- The photos are not all from one year. Kompally and the Bowenpally highway follow photos from June 2024, Siddipet Road from February 2020, and the flyover works a later state. Shops may have changed since.
+- Boards that could not be read in a photo carry general wording, and poster and advertisement texts are invented.
+- Bolarum, Jeedimetla, Quthbullapur and the lanes away from the main roads have few or no street photos behind them. They mostly follow the map and a local style.
+  - Shop rows along main roads where OSM has no building. In code they are marked `estimated`, with ids starting `f`.
 - Signals, poles, trees and street clutter.
 
 ## Known limits

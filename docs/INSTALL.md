@@ -8,7 +8,7 @@
 The only computer the game has been tested on is an Intel Core i5-12500H laptop with an NVIDIA RTX 3050 Laptop GPU and 16 GB of memory, on Windows 11. That is the recommended level. Slower computers have not been tested, so there is no measured minimum; try **Quality: Low** from the pause menu first.
 
 ## Install
-1. Download the ZIP of the version you want from the [Releases page](https://github.com/ManishAdithya/ManaCity/releases). `ManaCity6PM-v1.2.0-win-x64.zip` is version 1.2, `ManaCity6PM-v1.1.0-win-x64.zip` is version 1.1, `HyderabadRush-v1-win-x64.zip` is version 1.
+1. Download the ZIP of the version you want from the [Releases page](https://github.com/ManishAdithya/ManaCity/releases). `ManaCity6PM-v2.0.0-win-x64.zip` is version 2, `ManaCity6PM-v1.2.0-win-x64.zip` is version 1.2, `ManaCity6PM-v1.1.0-win-x64.zip` is version 1.1, `HyderabadRush-v1-win-x64.zip` is version 1.
 2. Right-click the ZIP, choose **Extract All**, and pick a folder. Do not start the game from inside the ZIP.
 3. Open the new folder and run `ManaCity6PM.exe` (version 1: `HyderabadRush.exe`). Keep the `.exe` together with the folders next to it.
 
@@ -16,7 +16,7 @@ There is no installer, and the game needs no other downloads and no internet con
 
 **"Windows protected your PC".** The game is not signed with a paid certificate, so Windows may show this the first time. If the ZIP came from the Releases page above, choose **More info**, then **Run anyway**. To check the download first, compare its checksum with the one in the release notes:
 
-    Get-FileHash .\ManaCity6PM-v1.2.0-win-x64.zip
+    Get-FileHash .\ManaCity6PM-v2.0.0-win-x64.zip
 
 ## Play
 Choose one of eight starting places, then **Free Roam**, or **Rush Hour** to race the clock to a destination.

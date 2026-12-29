@@ -21,13 +21,13 @@ namespace HR.EditorTools
         public static void Run()
         {
             var clock = System.Diagnostics.Stopwatch.StartNew(); TileBuilder.Measure(Library.Get); string strays = Path.Combine(Application.streamingAssetsPath, "World", "strays.txt"), write = Environment.GetEnvironmentVariable("AUDIT_WRITE"); if (write == "new") File.WriteAllText(strays, ""); TileBuilder.ReadStrays(strays); var out1 = new List<string>(); /* AUDIT_WRITE: "new" lists again from nothing what stands in a neighbouring tile's things, "add" keeps the list and adds to it */ TileBuilder.Checked = new(); TileBuilder.Moved = TileBuilder.Gone = 0; var w = WorldData.Load(); var ix = new CityIndex(w); var keys = new HashSet<string>(w.tiles); keys.UnionWith(ix.edgesByTile.Keys); if (Environment.GetEnvironmentVariable("AUDIT_BOX") is string only && only != "") { var q = only.Split(',').Select(int.Parse).ToArray(); int S = (int)w.tileSize; keys.RemoveWhere(k => { var a = k.Split('_'); int x = int.Parse(a[0]) * S, z = int.Parse(a[1]) * S; return x + S < q[0] || x > q[1] || z + S < q[2] || z > q[3]; }); } /* x0,x1,z0,z1: a quick look at one part */
-            var walls = new Dictionary<long, List<Wall>>(); var posts = new Dictionary<long, List<Post>>(); int failed = 0, done = 0; double slowest = 0, total = 0;
+            var walls = new Dictionary<long, List<Wall>>(); var posts = new Dictionary<long, List<Post>>(); int failed = 0, done = 0; double slowest = 0, total = 0; var times = new List<(double ms, string key)>();
             Parallel.ForEach(keys, new ParallelOptions { MaxDegreeOfParallelism = Mathf.Max(2, Environment.ProcessorCount / 2) }, key =>
             {
                 var at = key.Split('_'); TileData d; var one = System.Diagnostics.Stopwatch.StartNew(); try { d = TileBuilder.Build(ix, int.Parse(at[0]), int.Parse(at[1])); } catch (Exception e) { Debug.LogException(e); Interlocked.Increment(ref failed); return; }
                 double ms = one.Elapsed.TotalMilliseconds; lock (walls)
                 {
-                    done++; total += ms; if (ms > slowest) slowest = ms; var v = d.solid.v;
+                    done++; total += ms; times.Add((ms, key)); if (ms > slowest) slowest = ms; var v = d.solid.v;
                     for (int i = 0; i + 3 < v.Count; i += 4)
                     {
                         if (v[i].y > 1.4f || v[i + 1].y < .2f) continue; var a = new Vector2(v[i].x + d.origin.x, v[i].z + d.origin.z); var b = new Vector2(v[i + 3].x + d.origin.x, v[i + 3].z + d.origin.z); float len = Vector2.Distance(a, b); var seen = new HashSet<long>();
@@ -65,6 +65,7 @@ namespace HR.EditorTools
             int crossed = 0; foreach (var (key, left, _, _) in TileBuilder.Checked) foreach (var s in left) { bool hit = false; string what = ""; for (int i = -1; i <= 1 && !hit; i++) for (int j = -1; j <= 1 && !hit; j++) { long k = Key(s.c.x + i * 3, s.c.y + j * 3); if (rim.TryGetValue(k, out var l)) foreach (var (o, q) in l) if (o != key && s.Hits(q)) { hit = true; what = "wall of " + o; break; } if (!hit && stand.TryGetValue(k, out var m)) foreach (var (o, q) in m) if (o != key && s.Hits(q)) { hit = true; what = q.p + " of " + o; break; } } if (hit) { crossed++; if (what[0] == 'w' || string.CompareOrdinal(key, what.Substring(what.LastIndexOf(' ') + 1)) < 0) out1.Add($"{key} {s.p} {Mathf.RoundToInt(s.at.x * 10)} {Mathf.RoundToInt(s.at.y * 10)}"); said.AppendLine($"object {s.p} of {key} at {s.c.x:F0},{s.c.y:F0} in {what}"); } }
             if (!string.IsNullOrEmpty(write)) { out1.Sort(StringComparer.Ordinal); File.AppendAllText(strays, string.Join("\n", out1) + "\n"); }
             Debug.Log($"HR AUDIT objects {objects} standing, moved {TileBuilder.Moved}, taken away {TileBuilder.Gone}, in something of a neighbouring tile {crossed}"); Debug.Log("HR AUDIT why " + string.Join(", ", TileBuilder.Why.OrderByDescending(q => q.Value).Take(60).Select(q => q.Key + " " + q.Value))); TileBuilder.Checked = null;
+            Debug.Log("HR AUDIT slow " + string.Join(", ", times.OrderByDescending(q => q.ms).Take(12).Select(q => $"{q.key} {q.ms:F0}")));
             string sum = $"HR AUDIT {(badWall + badPost + badTurn + failed == 0 ? "PASS" : "FAIL")} tiles {done} failed {failed}, roads {w.edges.Length} in {metres} samples, blocked by walls {badWall}, by posts {badPost}; turns {turns}, blocked {badTurn}; tile build average {total / Math.Max(1, done):F0} ms, slowest {slowest:F0} ms; {clock.Elapsed.TotalSeconds:F0} s";
             File.WriteAllText("../Builds/audit.txt", sum + "\n" + said + "\nPetrol bunks\n" + string.Join("\n", TileBuilder.Bunks)); Debug.Log(sum);
         }
