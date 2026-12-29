@@ -1,6 +1,28 @@
 # Changelog
 All finished versions of the game. Newest first. Dates are when the version was tagged.
 
+## [2.0.0] - 2026-12-29: Mana City, 6 PM
+North Hyderabad made recognisable: rebuilt from street photos, on the same map.
+
+### Added
+- Suchitra Junction and its approaches, Kompally, Pet Basheerabad, the highway from Bowenpally, Suchitra Road with Loyola College, Old Alwal and Siddipet Road at Lothkunta, built by hand from street photos.
+- 45,000 buildings from open building outlines, and measured heights around Suchitra.
+- City buses, black-top autos, goods autos, a box truck, a water tanker, and more cars. Evening queues, kerb stops and people crossing.
+- Engine sounds for both vehicles that follow throttle, gear and load, and separate sounds for wind, tyres, brakes, horn and knocks.
+- Three new kinds of tree, stone walls, old concrete poles with cables, hedge dividers and lit shop interiors.
+
+### Changed
+- Dry, dusty roads with small puddles instead of mirrors.
+- Each main road has its own divider, walls and roadside.
+- The graphics card needs less time per frame than in 1.2.
+
+### Fixed
+- Vehicles, cows and street furniture stood inside walls, poles and each other.
+- Trees changed shape as you came closer.
+- A constant noise while riding.
+- Map tiles crossed by a very long road could take up to 30 seconds to appear.
+- Vehicles turned in front of others that were about to stop in their path.
+
 ## [1.2.0] - 2026-12-28: Mana City, 6 PM
 Stability, frame rate and local detail on the same map.
 

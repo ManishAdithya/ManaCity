@@ -69,8 +69,8 @@ The 45-second film is made with `-autoplay -rush -destination "204,529" -record 
 - **Wet road.** A low-resolution mirrored camera feeds the puddles.
 
 ## What is real and what is estimated
-Road layout, mapped footprints and the position of named public places come from OpenStreetMap. These parts are **not** surveyed:
-- Heights of nearly all buildings (OSM has them for under 100).
+Road layout, mapped footprints and the position of named public places come from OpenStreetMap, and further footprints from Microsoft. These parts are **not** surveyed:
+- Heights of most buildings. Around Suchitra they are measured from open data, elsewhere estimated.
 - All facades, walls, paint and most shop names. They are invented, not copies of real buildings.
 - Which building carries a named board: it is the mapped building nearest to the place.
 - The places built by hand are approximations made by eye from street photos: colours, boards and proportions, not measured copies. Positions are good to about 8 m. Depths, back sides and many heights are estimated.
@@ -85,23 +85,22 @@ Road layout, mapped footprints and the position of named public places come from
 - The ground is flat. Bridges and underpasses are drawn at street level; only the unfinished flyover stands above the road, and it cannot be ridden.
 - Pedestrians cannot be hit, and the figure in outside views does not move with the bars.
 - Four of the 29 mapped petrol bunks have no room for a canopy and are left out.
-- At Bowenpally a long queue can form behind you if you stop in the lane.
 - The railway crossings have no gates and no trains run.
 - The self-riding mode stays on the highway and does not follow a route that turns off.
 
 ## Tests
-- **Roads.** A box the size of a vehicle is driven down all 31,371 mapped road pieces and 118,731 turns: none is blocked.
-- **Traffic.** Every vehicle is watched for 3 minutes at 9 places. No vehicle stood for over a minute except at a red light, none crossed on red, and none overlapped; the longest wait was 34 seconds. Two 10-minute runs, at Suchitra and Bowenpally, also passed, with a longest wait of 59 seconds at Bowenpally. A vehicle that is stuck for 25 seconds out of your sight is replaced.
-- **Frame rate.** RTX 3050 Laptop, 1920x1080, high quality, 22 seconds of self-riding from each of the 8 starts, 28 December 2026. "Late" is the share of frames that missed their turn on the screen.
+- **Roads.** A box the size of a vehicle is driven down all mapped roads: 31,364 mapped road pieces and 118,717 turns checked, none blocked.
+- **Traffic.** Every vehicle watched for 3 minutes at 9 places. No vehicle stood for over a minute, none crossed on red, and none overlapped; the longest wait away from a red light was 32 seconds. A vehicle that is stuck for 25 seconds out of your sight is replaced. Two of the places, Alwal and Quthbullapur, had no signal to test.
+- **Frame rate.** One computer: Intel Core i5-12500H, NVIDIA RTX 3050 Laptop GPU (4 GB), 16 GB memory, Windows 11. 1920x1080, high quality, 22 seconds of self-riding from each of the 8 starts, 29 December 2026. "Late" is the share of frames that missed their turn on the screen.
 
-| | Average fps | Slowest 1% of frames | Late frames | Worst frame |
-|---|---|---|---|---|
-| Version 1.1 | 65.0 | 39.3 | 4.9% | 33 ms |
-| Version 1.2 | 60.0 | 57.0 | 0.1% | 25 ms |
+| | Average fps | Slowest 1% of frames | Late frames | Graphics card per frame | Worst frame, average of the starts |
+|---|---|---|---|---|---|
+| Version 1.2 | 59.8 | 48.4 | 1.2% | 13.2 ms | 32 ms |
+| Version 2 | 59.8 | 49.8 | 0.3% | 10.1 ms | 57 ms |
 
-Version 1.2 is held at 60 fps on purpose (the pause menu can lift this), because an even pace looks smoother than a higher average with stutters. The version 1.1 used here also has the repaired map, so that both ride the same roads. A second set of rides on the release build gave 59.9 fps, 53.5 fps for the slowest 1%, and one single hitch of 242 ms at Suchitra that did not come back in three repeats.
+Both versions are held at 60 fps on purpose (the pause menu can lift this). Version 2 had one hitch of 217 ms at Jeedimetla, which did not come back in two repeats (worst 33 and 44 ms). Without it, its worst frame was 75 ms, at Pet Basheerabad.
 
 ## Releases
-`bash tools/release.sh all v1.1.0` packs a finished build into a ZIP, unpacks it in a folder outside the repository, compares every file, lets the game ride itself there, and creates a GitHub release **draft** from `docs/releases/v1.1.0.md`. It never publishes. For a new version: tag it, add one line to the script and write its notes.
+`bash tools/release.sh all v2.0.0` packs a finished build into a ZIP, unpacks it in a folder outside the repository, compares every file, lets the game ride itself there, and creates a GitHub release **draft** from `docs/releases/v2.0.0.md`. It never publishes. For a new version: tag it, add one line to the script and write its notes.
 
 Licences and credits: [ATTRIBUTION.md](ATTRIBUTION.md). Plan: [ROADMAP.md](ROADMAP.md).
