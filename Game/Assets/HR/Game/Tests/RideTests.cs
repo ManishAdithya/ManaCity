@@ -6,6 +6,42 @@ namespace HR.Game.Tests
 {
     public class RideTests
     {
+        [Test]
+        public void PhotoCameraStaysAboveGroundWithinReachAndOutsideFlatWalls()
+        {
+            Vector3 flat = new(88,0,64);
+            Vector3 bike = Relief.Lift(flat), eye = bike+Vector3.up*1.5f;
+            Assert.AreEqual(bike.y+.25f,PhotoMode.Constrain(bike,eye,bike-Vector3.up).y,.001f);
+            Assert.AreEqual(60,Vector3.Distance(bike,PhotoMode.Constrain(bike,eye,bike+Vector3.up*100)),.001f);
+            var wall = new GameObject("Wall") { layer=Layers.Static };
+            try
+            {
+                wall.transform.position = flat+Vector3.up*2+Vector3.right*2;
+                wall.AddComponent<BoxCollider>().size = new Vector3(.1f,4,10);
+                Physics.SyncTransforms();
+                Assert.AreEqual(eye,PhotoMode.Constrain(bike,eye,eye+Vector3.right*4));
+                Assert.AreEqual(eye+Vector3.left,PhotoMode.Constrain(bike,eye,eye+Vector3.left));
+            }
+            finally { Object.DestroyImmediate(wall); }
+        }
+
+        [Test]
+        public void GradeChangesCoastingButNeverStartsAStoppedBike()
+        {
+            var up = new Handling { speed=12 };
+            var down = up;
+            var stopped = new Handling();
+            for (int i=0; i<100; i++)
+            {
+                up.Step(0,0,0,0,false,0,.02f,grade:.055f);
+                down.Step(0,0,0,0,false,0,.02f,grade:-.055f);
+                stopped.Step(0,0,1,0,false,0,.02f,grade:-.1f);
+            }
+            Assert.Less(up.speed,down.speed);
+            Assert.AreEqual(0,stopped.speed);
+            Assert.IsFalse(Walkers.CanCross(new RoadEdge { level=Relief.Storey }));
+        }
+
         [TestCase(1f)]
         [TestCase(-1f)]
         public void SteeringCanPauseButCannotReverseDuringHold(float side)
@@ -41,6 +77,17 @@ namespace HR.Game.Tests
             Assert.AreEqual(20,counts[1]+counts[2]);
             Assert.AreEqual(10,counts[0]);
             foreach (int count in counts) Assert.Greater(count,0);
+        }
+
+        [Test]
+        public void RushHourAddsTrafficEvenAtTheBusiestJunction()
+        {
+            foreach (int normal in new[] { 36,100,Traffic.MaxFleet })
+            {
+                Assert.Less(Traffic.Population(normal,184,0),normal);
+                Assert.AreEqual(normal,Traffic.Population(normal,184,1));
+                Assert.Greater(Traffic.Population(normal,184,2),normal);
+            }
         }
 
         [Test]

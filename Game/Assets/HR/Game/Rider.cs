@@ -7,7 +7,7 @@ namespace HR.Game
     {
         public float speed, steer, lean, dive, yaw;
         public Controls controls;
-        public void Step(float gas, float turn, float front, float rear, bool auto, float wet, float dt, bool back=false)
+        public void Step(float gas, float turn, float front, float rear, bool auto, float wet, float dt, bool back=false,float grade=0)
         {
             float grip = Mathf.Lerp(1,.68f,wet);
             float before = speed, v = Mathf.Abs(speed);
@@ -18,6 +18,10 @@ namespace HR.Game
             if (brake>0 || drive==0 || (reverse ? speed>0 : speed<0))
                 speed = Mathf.MoveTowards(speed,0,dt*(brake+.65f+.035f*v+(speed<0 && !reverse ? 2 : 0)));
             else speed = Mathf.MoveTowards(speed,reverse ? (auto ? -3.6f : -1.15f) : limit,drive*dt);
+
+            // Let a closed throttle coast down a grade. A foot or brake holds at rest.
+            if (speed>0 && brake==0 && !reverse)
+                speed = Mathf.Clamp(speed-Mathf.Clamp(grade,-.12f,.12f)*6*dt,0,limit);
 
             float lockRate = auto ? .29f : .4f;
             float lateral = (auto ? 4 : 7.4f)*grip*(1-brake*.045f);
@@ -46,12 +50,16 @@ namespace HR.Game
         public int crashes, resets;
         internal Vehicle model;
         readonly Vehicle[] models = new Vehicle[2];
+        readonly RoadSurface[] surfaces = new RoadSurface[2];
+        internal Transform Art => surfaces[auto ? 1 : 0].art;
+        UnityEngine.Light headlamp;
         BoxCollider box;
         GameObject ground;
         float lastImpact = -1, nextGroundCheck;
         Vector3 lastGroundCheck;
         readonly RaycastHit[] groundHits = new RaycastHit[8];
         const int Mask = (1<<Layers.Static) | (1<<Layers.Traffic);
+        readonly RaycastHit[] seamHits = new RaycastHit[12];
         readonly Collider[] overlaps = new Collider[16];
 
         public void Begin(WorldData world)
@@ -60,8 +68,15 @@ namespace HR.Game
             Hub.Player = transform;
             gameObject.layer = Layers.Player;
             box = gameObject.AddComponent<BoxCollider>();
-            models[0] = new Vehicle(transform,2,true);
-            models[1] = new Vehicle(transform,0,true);
+            surfaces[0] = new RoadSurface(transform,2,true,out models[0]);
+            surfaces[1] = new RoadSurface(transform,0,true,out models[1]);
+            headlamp = new GameObject("Dipped beam").AddComponent<UnityEngine.Light>();
+            headlamp.type = LightType.Spot;
+            headlamp.range = 32;
+            headlamp.spotAngle = 56;
+            headlamp.innerSpotAngle = 28;
+            headlamp.color = new Color(1,.9f,.73f);
+            headlamp.enabled = false;
             Switch(Streets.Arg("-vehicle")=="auto");
             Warp(Hub.StartPosition,Hub.StartRotation);
             ParseKeys(Streets.Arg("-keys"));
@@ -103,7 +118,11 @@ namespace HR.Game
         {
             auto = useAuto;
             model = models[auto ? 1 : 0];
-            foreach (var m in models) m.root.gameObject.SetActive(m == model);
+            foreach (var surface in surfaces) surface.art.gameObject.SetActive(surface.art==Art);
+            headlamp.transform.SetParent(model.root,false);
+            headlamp.transform.localPosition = new Vector3(0,auto ? .74f : .96f,model.half.z+.03f);
+            headlamp.transform.localRotation = Quaternion.Euler(6,0,0);
+            Draw(true);
             box.size = new Vector3(model.half.x*2,auto ? 1.64f : 1.45f,model.half.z*2);
             box.center = Vector3.up*(box.size.y*.5f+.13f);
         }
@@ -116,7 +135,26 @@ namespace HR.Game
         {
             if (!shown) { transform.GetPositionAndRotation(out nextP,out nextQ); shown = true; }
             float t = Mathf.Clamp01((Time.time-Time.fixedTime)/Time.fixedDeltaTime);
-            transform.SetPositionAndRotation(Vector3.Lerp(lastP,nextP,t),Quaternion.Slerp(lastQ,nextQ,t));
+            var p = Vector3.Lerp(lastP,nextP,t);
+            p.y = nextP.y;
+            transform.SetPositionAndRotation(p,Quaternion.Slerp(lastQ,nextQ,t));
+            Draw();
+        }
+
+        void Draw(bool snap=false)
+        {
+            surfaces[auto ? 1 : 0].Draw(transform.position,transform.rotation,Time.deltaTime,snap);
+            headlamp.enabled = Hub.Dark>.03f;
+            headlamp.intensity = 8*Hub.Dark;
+        }
+
+        internal void Snap()
+        {
+            transform.GetPositionAndRotation(out lastP,out lastQ);
+            nextP = lastP;
+            nextQ = lastQ;
+            shown = false;
+            Draw(true);
         }
         void Unblend()
         {
@@ -126,9 +164,12 @@ namespace HR.Game
 
         public void Warp(Vector3 p, Quaternion q)
         {
+            Relief.Change(ref p);
             transform.SetPositionAndRotation(p,q);
-            lastP = nextP = p;
-            lastQ = nextQ = q;
+            model.root.localRotation = Quaternion.identity;
+            Snap();
+            safe = default;
+            joint = texture = 0;
             state = new Handling { yaw = q.eulerAngles.y };
             Hub.PlayerSpeed = impact = throttle = 0;
             resets++;
@@ -194,12 +235,26 @@ namespace HR.Game
             float front = Key(Act.FrontBrake) ? 1 : 0;
             float rear = Key(Act.RearBrake) ? 1 : 0;
             scriptTime += dt;
-            state.Step(throttle,turn,front,rear,auto,Hub.Wetness,dt,Key(Act.Reverse));
+            state.Step(throttle,turn,front,rear,auto,Hub.Wetness,dt,Key(Act.Reverse),Relief.Grade(transform.position,transform.forward));
             throttle = state.controls.throttle;
             transform.rotation = Quaternion.Euler(0,state.yaw,0);
             Move(transform.forward*state.speed*dt,dt);
+            Suspension(dt);
             Animate(dt);
             RememberLane();
+        }
+
+        float texture, joint;
+        internal void Suspension(float dt)
+        {
+            float v = Mathf.Abs(state.speed);
+            texture += dt*v;
+            if (lastP.y!=transform.position.y) joint = .24f;
+            joint = Mathf.Max(0,joint-dt);
+            float rough = Mathf.Min(1,v/7)*.0035f;
+            float Dip(float t) => -.021f*Mathf.Sin(Mathf.Clamp01(t/.13f)*Mathf.PI);
+            state.controls.dive += rough*Mathf.Sin(texture*4.7f)+Dip(joint-.11f);
+            state.controls.squat += rough*Mathf.Sin((texture-1.4f)*4.7f)+Dip(joint);
         }
 
         public void Animate(float dt)
@@ -211,13 +266,32 @@ namespace HR.Game
             model.Animate(in state.controls,dt);
         }
 
+        // While the wheels straddle a transition the nose can reach a car
+        // whose centre has already changed storey.
+        internal bool Sweep(Vector3 p,Vector3 centre,Vector3 half,Vector3 direction,Quaternion rotation,float distance,out RaycastHit hit)
+        {
+            bool found = Physics.BoxCast(p+centre,half,direction,out hit,rotation,distance,Mask,QueryTriggerInteraction.Ignore);
+            if (!RoadSurface.AtJoint(p,distance+10)) return found;
+            var other = p;
+            other.y = p.y>0 ? 0 : Relief.Storey;
+            int n = Physics.BoxCastNonAlloc(other+centre,half,direction,seamHits,rotation,distance,1<<Layers.Traffic,QueryTriggerInteraction.Ignore);
+            for (int i=0; i<n; i++)
+            {
+                var h = seamHits[i];
+                if (found && h.distance>=hit.distance || !RoadSurface.Connected(p,h.transform.position)) continue;
+                hit = h;
+                found = true;
+            }
+            return found;
+        }
+
         void Move(Vector3 delta,float dt)
         {
             Vector3 p = transform.position, half = box.size*.5f;
             var q = transform.rotation;
             for (int i=0; i<3 && delta.sqrMagnitude>1e-8f; i++)
             {
-                if (!Physics.BoxCast(p+box.center,half,delta.normalized,out var hit,q,delta.magnitude+.025f,Mask,QueryTriggerInteraction.Ignore))
+                if (!Sweep(p,box.center,half,delta.normalized,q,delta.magnitude+.025f,out var hit))
                 {
                     p += delta;
                     break;
@@ -236,6 +310,7 @@ namespace HR.Game
                 state.speed *= 1-.85f*strength;
                 delta = Vector3.ProjectOnPlane(delta.normalized*(delta.magnitude-travel),normal);
             }
+            if (p.y==0 || p.y==Relief.Storey) Relief.Change(ref p);
             int count = Physics.OverlapBoxNonAlloc(p+box.center,half,overlaps,q,Mask,QueryTriggerInteraction.Ignore);
             for (int i=0; i<count; i++)
             {

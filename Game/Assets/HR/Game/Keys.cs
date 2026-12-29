@@ -1,4 +1,5 @@
 using System;
+using HR.Core;
 using UnityEngine;
 
 namespace HR.Game
@@ -36,7 +37,7 @@ namespace HR.Game
                 var act = (Act)i;
                 keys[i,slot] = Default(act,slot);
                 string saved = PlayerPrefs.GetString(Entry(act,slot),"");
-                if (act!=Act.Pause && saved.Length>0 && Enum.TryParse(saved,out KeyCode key)) keys[i,slot] = key;
+                if (act!=Act.Pause && saved.Length>0 && Enum.TryParse(saved,out KeyCode key) && key!=KeyCode.P) keys[i,slot] = key;
             }
         }
 
@@ -50,12 +51,13 @@ namespace HR.Game
         public static KeyCode Get(Act act,int slot = 0) => Table[(int)act,slot];
         /// The key to show in a hint: the main one, or the second when only that is set.
         public static KeyCode Shown(Act act) => Get(act)!=KeyCode.None ? Get(act) : Get(act,1);
-        public static bool Down(Act act) => Streets.Down(Get(act)) || Streets.Down(Get(act,1));
-        public static bool Held(Act act) => Streets.Held(Get(act)) || Streets.Held(Get(act,1));
+        static bool RidingInput => !Photo.On && PhotoMode.ClosedFrame!=Time.frameCount;
+        public static bool Down(Act act) => RidingInput && (Streets.Down(Get(act)) || Streets.Down(Get(act,1)));
+        public static bool Held(Act act) => RidingInput && (Streets.Held(Get(act)) || Streets.Held(Get(act,1)));
 
         public static bool Fixed(Act act) => act==Act.Pause;
-        /// Mouse, joystick and Esc cannot be given to an action.
-        public static bool Allowed(KeyCode key) => key!=KeyCode.None && key!=KeyCode.Escape && key<KeyCode.Mouse0;
+        /// Mouse, joystick, photo mode and pause cannot be given to another action.
+        public static bool Allowed(KeyCode key) => key!=KeyCode.None && key!=KeyCode.Escape && key!=KeyCode.P && key<KeyCode.Mouse0;
 
         /// Who uses this key already, apart from the slot being changed.
         public static bool Used(KeyCode key,Act act,int slot,out Act owner)

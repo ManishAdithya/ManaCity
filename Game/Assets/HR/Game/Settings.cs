@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace HR.Game
 {
-    public enum Setting { Quality, Pace, Window, Brightness, Shake, Display, Size, Hints, Turning, Telugu, Volume, Engine, Wind, Horns }
+    public enum Setting { Quality, Pace, Window, Brightness, Shake, Display, Size, Hints, Turning, Telugu, Volume, Engine, Wind, Horns, Hour, Monsoon, Crowd, PhotoFov }
     public enum Kind { Choice, Slider, Switch }
 
     /// Player settings. Each one is applied as soon as it changes and kept in PlayerPrefs.
@@ -14,7 +14,8 @@ namespace HR.Game
         public sealed class Entry
         {
             public Setting id; public Kind kind; public string label, about; public string[] choices; public int normal;
-            public int Top => kind==Kind.Slider ? Steps : kind==Kind.Switch ? 1 : choices.Length-1;
+            public int Bottom => id==Setting.PhotoFov ? 12 : 0;
+            public int Top => id==Setting.PhotoFov ? 100 : kind==Kind.Slider ? Steps : kind==Kind.Switch ? 1 : choices.Length-1;
         }
 
         public static readonly Entry[] Display =
@@ -38,6 +39,14 @@ namespace HR.Game
             new() { id=Setting.Horns, kind=Kind.Slider, label="Horns", normal=20, about="Your horn and the horns of the traffic around you." }
         };
 
+        public static readonly Entry[] Air =
+        {
+            new() { id=Setting.Hour, label="Time of day", choices=new[] { "Morning","Evening","Sunset","Night" }, normal=1 },
+            new() { id=Setting.Monsoon, label="Monsoon", kind=Kind.Switch },
+            new() { id=Setting.Crowd, label="Traffic", choices=new[] { "Quiet","Usual","Rush hour" }, normal=1 },
+            new() { id=Setting.PhotoFov, label="Photo field of view", kind=Kind.Slider, normal=55 }
+        };
+
         static int[] values;
         /// Raised after a setting has been applied. Screens listen to show it.
         public static event Action<Setting> Changed;
@@ -48,28 +57,58 @@ namespace HR.Game
         {
             foreach (var e in Display) if (e.id==id) return e;
             foreach (var e in Sound) if (e.id==id) return e;
+            foreach (var e in Air) if (e.id==id) return e;
             return null;
         }
 
         public static void Load()
         {
             values = new int[Enum.GetValues(typeof(Setting)).Length];
-            foreach (var set in new[] { Display,Sound })
+            foreach (var set in new[] { Display,Sound,Air })
                 foreach (var e in set)
-                    values[(int)e.id] = Scripted ? e.normal : Mathf.Clamp(PlayerPrefs.GetInt("set."+e.id,e.normal),0,e.Top);
+                    values[(int)e.id] = Scripted ? e.normal : Mathf.Clamp(PlayerPrefs.GetInt("set."+e.id,e.normal),e.Bottom,e.Top);
+            if (Enum.TryParse(Streets.Arg("-hour"),true,out Hour hour) && Enum.IsDefined(typeof(Hour),hour))
+                values[(int)Setting.Hour] = (int)hour;
+            if (Streets.Arg("-monsoon")!=null) values[(int)Setting.Monsoon] = 1;
+            if (int.TryParse(Streets.Arg("-crowd"),out int crowd)) values[(int)Setting.Crowd] = Mathf.Clamp(crowd,0,2);
+            if (Streets.Arg("-rush")!=null) values[(int)Setting.Crowd] = 2;
+            foreach (var e in Air) WriteAir(e.id);
+            Hub.ApplyAir();
             // Pictures of places are taken without the riding display: -display 0
             if (Scripted && int.TryParse(Streets.Arg("-display"),out int shown)) values[(int)Setting.Display] = Mathf.Clamp(shown,0,2);
         }
 
+        static void WriteAir(Setting id)
+        {
+            switch (id)
+            {
+                case Setting.Hour: Hub.Hour = (Hour)Get(id); break;
+                case Setting.Crowd: Hub.Crowd = Get(id); break;
+                case Setting.Monsoon: Hub.Monsoon = On(id); break;
+                case Setting.PhotoFov: Photo.Fov = Get(id); break;
+            }
+        }
+
+        // The photo and weather screens can also change the public Hub fields
+        // directly. Keep only changes, so command-line overrides remain temporary.
+        internal static void KeepAir()
+        {
+            if ((int)Hub.Hour!=Get(Setting.Hour)) Set(Setting.Hour,(int)Hub.Hour);
+            if (Hub.Crowd!=Get(Setting.Crowd)) Set(Setting.Crowd,Hub.Crowd);
+            if (Hub.Monsoon!=On(Setting.Monsoon)) Set(Setting.Monsoon,Hub.Monsoon ? 1 : 0);
+            int lens = Mathf.RoundToInt(Photo.Fov);
+            if (lens!=Get(Setting.PhotoFov)) Set(Setting.PhotoFov,lens);
+        }
+
         public static int Get(Setting id) { if (values==null) Load(); return values[(int)id]; }
         public static bool On(Setting id) => Get(id)>0;
-        public static float Part(Setting id) => Get(id)/(float)Steps;
+        public static float Part(Setting id) => id==Setting.PhotoFov ? Mathf.InverseLerp(12,100,Get(id)) : Get(id)/(float)Steps;
         public static string Text(Entry e) => e.kind==Kind.Choice ? e.choices[Get(e.id)] : e.kind==Kind.Switch ? (On(e.id) ? "On" : "Off") : Get(e.id).ToString();
 
         public static void Set(Setting id,int value)
         {
             var e = Find(id);
-            value = Mathf.Clamp(value,0,e.Top);
+            value = Mathf.Clamp(value,e.Bottom,e.Top);
             if (value==Get(id)) return;
             values[(int)id] = value;
             if (!Scripted) { PlayerPrefs.SetInt("set."+id,value); PlayerPrefs.Save(); }
@@ -100,6 +139,10 @@ namespace HR.Game
         {
             switch (id)
             {
+                case Setting.Hour: case Setting.Monsoon: case Setting.Crowd: case Setting.PhotoFov:
+                    WriteAir(id);
+                    Hub.ApplyAir();
+                    break;
                 case Setting.Quality:
                     Rider.Quality = Get(id);
                     Hub.ApplyQuality(Rider.Quality);

@@ -9,14 +9,15 @@ namespace HR.Game
     {
         public int Order => -700;
         public static Traffic Main;
-        public int nearMisses;
         public float horn, density;
         internal int activeCount, within60;
         readonly System.Random random = new(449);
         readonly HashSet<RoadEdge> nearby = new(2048);
         readonly List<RoadEdge> roads = new(4096), corridor = new(2048);
         public const int MaxFleet = 160;
-        Agent[] fleet = new Agent[MaxFleet];
+        const int RushFleet = 184;
+        Agent[] fleet = new Agent[RushFleet];
+        int crowd = -1;
         Vector3 centre, rider, heading, riderHalf;
         int capacity, cursor, crossings, violations, over30, over60, recycled, visible, overlaps;
         int ticks, duration, cycles, resolved, scan, total30, total60;
@@ -28,7 +29,7 @@ namespace HR.Game
         enum Stop { None, Red, Yield, Leader, Footprint, NoExit, Rider, Pickup, Reaction, Exit, Pedestrian }
         Agent obstacle;
         // 16 cells span more than the fleet diameter, so wrapping never aliases a neighbour.
-        readonly Agent[] grid = new Agent[256], neighbours = new Agent[MaxFleet];
+        readonly Agent[] grid = new Agent[256], neighbours = new Agent[RushFleet];
         internal readonly List<Lane> stops = new();
         readonly Dictionary<(int,bool),List<float>> pickupPoints = new();
         bool[] circle;
@@ -48,7 +49,7 @@ namespace HR.Game
             for (int x=cx-1; x<=cx+1; x++)
             for (int z=cz-1; z<=cz+1; z++)
                 for (var a=grid[Cell(x,z)]; a!=null; a=a.link)
-                    if (a.active && (p-a.p).sqrMagnitude<=36*36) neighbours[count++] = a;
+                    if (a.active && RoadSurface.Squared(p,a.p)<=36*36 && RoadSurface.Connected(p,a.p)) neighbours[count++] = a;
         }
         struct Snapshot
         {
@@ -100,6 +101,7 @@ namespace HR.Game
                     new Snapshot(a);
                 if (a.body.gameObject.activeSelf!=shot.active) a.body.gameObject.SetActive(shot.active);
                 if (!shot.active) continue;
+                a.snap |= RoadSurface.Squared(a.body.position,shot.position)>9;
                 a.body.position = shot.position;
                 a.body.rotation = Quaternion.LookRotation(shot.direction);
                 a.model.root.localRotation = Quaternion.Euler(0,shot.yaw,shot.lean);
@@ -111,6 +113,8 @@ namespace HR.Game
         sealed class Agent
         {
             public Rigidbody body;
+            public RoadSurface surface;
+            public bool snap;
             public Agent link, blocker;
             public int id, visit, arrival;
             public float shunt, escapeSide, gear;
@@ -131,7 +135,7 @@ namespace HR.Game
             public bool held, reversing;
             public Vehicle model;
             public int type;
-            public bool active, turning, close;
+            public bool active, turning, changeOffscreen;
             public Lane path, next;
             public float speed, pace, sway, offset, filter, change, wait, u, arc;
             public Vector3 p, d, a, b, c, end;
@@ -154,6 +158,28 @@ namespace HR.Game
                 +Mathf.RoundToInt(junction*(major ? 40 : 24)));
         }
 
+        internal float Pace(Rigidbody body,Vector3 heading)
+        {
+            if (body) foreach (var a in fleet)
+                if (a.body==body) return Mathf.Max(0,a.speed*Vector3.Dot(a.d,heading));
+            return 0;
+        }
+
+        public static int Population(int usual,int limit,int level)
+            => Mathf.Min(limit,level==0 ? Mathf.Max(1,usual/3) : level==2 ? Mathf.RoundToInt(usual*1.45f) : usual);
+
+        // Density changes retire people and vehicles only outside the picture.
+        // Leave room at the frame edge and for the two rear views.
+        internal static bool Hidden(Vector3 p,Vector3 rider)
+        {
+            var camera = Hub.Camera;
+            if (!camera) return true;
+            if (RoadSurface.Squared(p,rider)<95*95 && !RiderView.Cinematic &&
+                Vector3.Dot(p-rider,Hub.Player.forward)<0) return false;
+            var screen = camera.WorldToViewportPoint(Relief.Lift(p)+Vector3.up);
+            return screen.z< -6 || screen.x<-.15f || screen.x>1.15f || screen.y<-.2f || screen.y>1.2f;
+        }
+
         public void Begin(WorldData w)
         {
             Main = this;
@@ -166,19 +192,21 @@ namespace HR.Game
             if (!int.TryParse(check,out duration) || duration<1) duration = 180;
             if (Hub.Off("traffic")) fleet = System.Array.Empty<Agent>();
             var routes = new Dictionary<(float,float,bool),bool[]>();
+            var extra = new System.Random(991);
             for (int i=0; i<fleet.Length; i++)
             {
                 int type = TypeAt(i);
+                var mix = i<MaxFleet ? random : extra;
                 var obj = new GameObject(VehicleIds.Traffic[type]) { layer=Layers.Traffic };
                 obj.transform.SetParent(transform,false);
                 obj.SetActive(false);
-                var a = fleet[i] = new Agent { id=i, type=type, model=new Vehicle(obj.transform,type,false),
-                    pace=(type==0 || type>=6 ? .41f : .54f)+(float)random.NextDouble()*.25f,
-                    headway=(type==1 || type==2 ? .6f : .8f)+(float)random.NextDouble()*.4f };
+                var a = fleet[i] = new Agent { id=i, type=type, surface=new RoadSurface(obj.transform,type,false,out var vehicle), model=vehicle,
+                    pace=(type==0 || type>=6 ? .41f : .54f)+(float)mix.NextDouble()*.25f,
+                    headway=(type==1 || type==2 ? .6f : .8f)+(float)mix.NextDouble()*.4f };
                 var key = (a.Half.x*2,a.Half.z*2,type>=6);
                 if (!routes.TryGetValue(key,out a.routes))
                     routes[key] = a.routes = Routes(w,key.Item1,key.Item2,key.Item3);
-                a.sway = ((float)random.NextDouble()*2-1)*(a.Small ? .18f : .08f);
+                a.sway = ((float)mix.NextDouble()*2-1)*(a.Small ? .18f : .08f);
                 a.body = obj.AddComponent<Rigidbody>();
                 a.body.isKinematic = true;
                 a.body.interpolation = RigidbodyInterpolation.Interpolate;
@@ -189,6 +217,18 @@ namespace HR.Game
             foreach (var point in w.points)
                 if (point.kind=="bus_stop") MapStop(new Vector3(point.x,0,point.z));
             Refresh(Hub.Player.position);
+        }
+
+        void LateUpdate()
+        {
+            if (Application.isBatchMode || Time.deltaTime==0) return;
+            foreach (var a in fleet)
+            {
+                if (showingReplay ? !a.body.gameObject.activeSelf : !a.active) continue;
+                a.body.transform.GetPositionAndRotation(out var p,out var q);
+                a.surface.Draw(p,q,Time.deltaTime,a.snap);
+                a.snap = false;
+            }
         }
 
         public void Restart()
@@ -228,7 +268,12 @@ namespace HR.Game
                 if ((new Vector3(place.x,0,place.z)-p).sqrMagnitude<150*150 && ++activity==8) break;
             float signal = float.PositiveInfinity;
             foreach (var h in Hub.Signals) signal = Mathf.Min(signal,(h.pos-p).sqrMagnitude);
-            capacity = Mathf.Min(fleet.Length,FleetTarget(Streets.Map.Nearest(p).edge.Major,activity,Mathf.Sqrt(signal)));
+            int prior = capacity;
+            capacity = Population(FleetTarget(Streets.Map.Nearest(p).edge.Major,activity,Mathf.Sqrt(signal)),fleet.Length,Hub.Crowd);
+            if (crowd>=0 && crowd!=Hub.Crowd)
+                for (int i=Mathf.Min(prior,capacity); i<Mathf.Max(prior,capacity); i++)
+                    fleet[i].changeOffscreen = true;
+            crowd = Hub.Crowd;
             roads.Clear();
             corridor.Clear();
             Vector3 along = Hub.Player.forward, across = Hub.Player.right;
@@ -242,7 +287,7 @@ namespace HR.Game
                         break;
                     }
                 RoadMath.Sample(e,e.length*.5f,out var mid,out _);
-                float near = Mathf.Max(0,(mid-p).magnitude-e.length*.5f);
+                float near = Mathf.Max(0,Mathf.Sqrt(RoadSurface.Squared(mid,p))-e.length*.5f);
                 int weight = e.Major ? Mathf.CeilToInt((near<70 ? 9 : 3)*Mathf.Clamp(e.length/60,.5f,4)) : 1;
                 for (int i=0; i<weight; i++) roads.Add(e);
             }
@@ -267,7 +312,8 @@ namespace HR.Game
 
         void Disable(Agent a,bool reset=false)
         {
-            if (monitor && !reset && !OutOfView(a.p-rider,heading)) visible++;
+            if (monitor && !reset && !OutOfView(a.p-rider,heading) && (!a.changeOffscreen || !Hidden(a.p,rider))) visible++;
+            a.changeOffscreen = false;
             a.active = false;
             a.body.gameObject.SetActive(false);
         }
@@ -281,6 +327,7 @@ namespace HR.Game
             foreach (var b in fleet)
             {
                 if (!b.active || b.speed>1 || Vector3.Dot(b.d,dir)<.85f) continue;
+                if (!RoadSurface.Connected(b.p,pos)) continue;
                 Vector3 rel = b.p-pos;
                 float ahead = Vector3.Dot(rel,dir);
                 if (ahead>0 && ahead<185 && Mathf.Abs(Vector3.Dot(rel,right))<10 && --room<=0) return true;
@@ -317,7 +364,7 @@ namespace HR.Game
                 }
                 var e = l.edge;
                 l.Pose(out var p,out var d);
-                float range = (p-rider).sqrMagnitude;
+                float range = RoadSurface.Squared(p,rider);
                 if (range>215*215 || range<(initial ? 12*12 : 55*55) ||
                     (!initial && range<145*145 && Vector3.Dot(p-rider,heading)>0)) continue;
                 if (initial && trial<4 && range>105*105) continue;
@@ -325,17 +372,18 @@ namespace HR.Game
                 if (range<24*24 && Hub.PlayerSpeed<.5f && front>0 && front<=l.Stop-l.s &&
                     Mathf.Abs(Vector3.Dot(rider-p,RoadMath.Right(d)))<a.Half.x+riderHalf.x+.6f) continue;
                 if (l.Stop-l.s<a.Half.z+1 || l.s-l.Start<a.Half.z) continue;
-                if (!initial && BackedUp(p,d,e.lanes)) continue;
+                if (!initial && (BackedUp(p,d,e.lanes) || a.changeOffscreen && !Hidden(p,rider))) continue;
                 Around(p);
                 if (!Clear(a,p,d,a.Small ? .85f : 1.35f)) continue;
                 a.path = l;
                 a.speed = e.speed*a.pace/4.5f;
                 a.offset = a.u = a.wait = a.change = 0;
                 a.filter = a.sway;
-                a.close = a.turning = false;
+                a.turning = false;
                 a.p = p;
                 a.d = d;
                 a.active = true;
+                a.changeOffscreen = false;
                 PlanExit(a,Choose(a,a.path));
                 a.reaction = a.stalled = a.animationTime = 0;
                 a.passing = a.steering = a.lean = a.yaw = a.travel = 0;
@@ -350,6 +398,7 @@ namespace HR.Game
                 a.queued = 0;
                 PlanStop(a);
                 Index(a);
+                a.snap = true;
                 a.body.transform.SetPositionAndRotation(p,Quaternion.LookRotation(d));
                 a.body.gameObject.SetActive(true);
                 return;
@@ -382,7 +431,7 @@ namespace HR.Game
                     bool exit = false;
                     foreach (int next in edges)
                     {
-                        if (next==id && !CanTurnBack(e,length)) continue;
+                        if (next==id && !CanTurnBack(e,length) || !Navigation.Allowed(w,id,node,next)) continue;
                         if (!usable[2*next+(w.edges[next].a==node ? 0 : 1)]) continue;
                         exit = true;
                         break;
@@ -435,7 +484,8 @@ namespace HR.Game
             {
                 var e = Streets.Map.world.edges[index];
                 bool forward = e.a==l.Exit;
-                if (e==l.edge || e==avoid || (!forward && e.oneway)) continue;
+                if (e==l.edge || e==avoid || (!forward && e.oneway) ||
+                    !Navigation.Allowed(Streets.Map.world,l.edge.index,l.Exit,index)) continue;
                 var candidate = new Lane { edge=e, forward=forward, lane=Mathf.Min(l.lane,e.lanes-1) };
                 if (!HasWayOut(candidate,a)) continue;
                 float score = Vector3.Dot(dir,RoadMath.DirectionFrom(e,forward)) + (float)random.NextDouble()*.95f
@@ -448,7 +498,8 @@ namespace HR.Game
                 best = score;
                 result = candidate;
             }
-            if (result.edge==null && avoid==null && CanTurnBack(l.edge,a.Half.z*2))
+            if (result.edge==null && avoid==null && CanTurnBack(l.edge,a.Half.z*2) &&
+                Navigation.Allowed(Streets.Map.world,l.edge.index,l.Exit,l.edge.index))
                 result = new Lane { edge=l.edge, forward=!l.forward };
             result.s = result.edge==null ? 0 : result.Start;
             return result;
@@ -470,6 +521,7 @@ namespace HR.Game
         // Check approach speed as well as the currently empty crossing.
         public static bool Approaching(Vector3 from,Vector3 to,Vector3 pos,Vector3 dir,Vector3 half,float speed)
         {
+            if (!RoadSurface.Connected(from,pos)) return false;
             var span = to-from;
             // Use at least the same clearance here as the live reservation.
             // Otherwise a tail already in the reservation can trap both parties.
@@ -490,15 +542,22 @@ namespace HR.Game
             return true;
         }
 
+        static bool Contact(Vector3 p,Vector3 q,Vector3 d,Vector3 h,Vector3 f,Vector3 k,float pad)
+        {
+            if (!RoadSurface.Connected(p,q)) return false;
+            p.y = q.y;
+            return Touch(p-q,d,h,f,k,pad);
+        }
+
         bool Clear(Agent a,Vector3 p,Vector3 d,float pad,bool separating=false)
         {
             obstacle = null;
-            if (Touch(p-rider,d,a.Half,heading,riderHalf,pad) && !separating) return false;
+            if (Contact(p,rider,d,a.Half,heading,riderHalf,pad) && !separating) return false;
             if (Walkers.Main.OccupiesRoad(p,d,a.Half)) return false;
             for (int i=0; i<count; i++)
             {
                 var b = neighbours[i];
-                if (b==a || !b.active || !Touch(p-b.p,d,a.Half,b.d,b.Half,pad)) continue;
+                if (b==a || !b.active || !Contact(p,b.p,d,a.Half,b.d,b.Half,pad)) continue;
                 obstacle = b;
                 return false;
             }
@@ -525,7 +584,7 @@ namespace HR.Game
             rider = Hub.Player.position;
             heading = Hub.Player.forward;
             riderHalf = Rider.Main.model.half;
-            if ((rider-centre).sqrMagnitude>1600) Refresh(rider);
+            if (crowd!=Hub.Crowd || (rider-centre).sqrMagnitude>1600) Refresh(rider);
             float dt = Time.fixedDeltaTime;
             hornDelay -= dt;
             horn = Mathf.Max(0,horn-dt);
@@ -541,18 +600,18 @@ namespace HR.Game
             foreach (var a in fleet)
             {
                 if (!a.active) continue;
-                float dist = (a.p-rider).sqrMagnitude;
-                if (dist>220*220 || a.id>=capacity && OutOfView(a.p-rider,heading)) { Disable(a); continue; }
+                float dist = RoadSurface.Squared(a.p,rider);
+                if (dist>220*220 || a.id>=capacity && (a.changeOffscreen ? dist>18*18 && Hidden(a.p,rider) : OutOfView(a.p-rider,heading))) { Disable(a); continue; }
                 activeCount++;
                 if (dist<3600) within60++;
                 if (dist<35*35) density += .08f;
                 Around(a.p);
                 Vector3 before = a.p;
                 Step(a,dt);
-                a.standing = (before-a.p).sqrMagnitude<dt*dt*.01f ? a.standing+dt : 0;
+                a.standing = RoadSurface.Squared(before,a.p)<dt*dt*.01f ? a.standing+dt : 0;
                 if (monitor && a.active)
                 {
-                    float travel = Vector3.Distance(before,a.p);
+                    float travel = Mathf.Sqrt(RoadSurface.Squared(before,a.p));
                     metres += travel;
                     if (ticks*dt>=duration-10) movingMetres += travel;
                 }
@@ -631,7 +690,7 @@ namespace HR.Game
                 for (int i=0; i<count; i++)
                 {
                     var b = neighbours[i];
-                    if (b.id>a.id && Touch(a.p-b.p,a.d,a.Half,b.d,b.Half,0)) overlaps++;
+                    if (b.id>a.id && Contact(a.p,b.p,a.d,a.Half,b.d,b.Half,0)) overlaps++;
                 }
                 Measure(a,dt);
                 if (a.reporting)
@@ -717,7 +776,7 @@ namespace HR.Game
             Lane stop = default;
             foreach (var e in nearby)
             {
-                if (!e.Major || e.bridge || e.length-e.trimA-e.trimB<24) continue;
+                if (!e.Major || e.bridge || e.level>0 || e.length-e.trimA-e.trimB<24) continue;
                 for (int side=0; side<(e.oneway ? 1 : 2); side++)
                 {
                     var l = new Lane { edge=e, forward=side==0 };
@@ -748,7 +807,7 @@ namespace HR.Game
             a.pickup = -1;
             a.dwell = 0;
             var l = a.path;
-            if (l.lane!=0 || l.edge.bridge) return;
+            if (l.lane!=0 || l.edge.bridge || l.edge.level>0) return;
             if (a.type==0 && l.Stop-l.s>32 && random.Next(5)==0)
                 a.pickup = Mathf.Lerp(l.s+14,l.Stop-12,(float)random.NextDouble());
             if (a.type!=6 || !pickupPoints.TryGetValue((l.edge.index,l.forward),out var list)) return;
@@ -801,7 +860,7 @@ namespace HR.Game
         {
             exit.s = Mathf.Min(exit.Stop,exit.Start+a.Half.z+.65f);
             exit.Pose(out var p,out var d);
-            if ((p-a.p).sqrMagnitude>20*20)
+            if (RoadSurface.Squared(p,a.p)>20*20)
             {
                 // The far side of a wide, skew junction can be outside Around(a.p).
                 Around(p);
@@ -826,18 +885,19 @@ namespace HR.Game
 
         bool BypassesRider(Agent a,Lane exit)
         {
-            if (Hub.PlayerSpeed>.5f || (rider-a.p).sqrMagnitude>35*35) return true;
+            if (Hub.PlayerSpeed>.5f || RoadSurface.Squared(rider,a.p)>35*35 || !RoadSurface.Connected(a.p,rider)) return true;
             var line = a.path;
             line.s = line.Stop;
             line.Pose(out var start,out var incoming);
             if (a.turning) start = a.p;
             else start += RoadMath.Right(incoming)*a.offset;
             exit.Pose(out var end,out var outgoing);
+            end.y = start.y;
             var span = end-start;
             float t = Mathf.Clamp01(Vector3.Dot(rider-start,span)/Mathf.Max(.01f,span.sqrMagnitude));
             var direction = Vector3.Lerp(incoming,outgoing,t).normalized;
             if (direction.sqrMagnitude<.5f) direction = incoming;
-            return !Touch(Vector3.Lerp(start,end,t)-rider,direction,a.Half,heading,riderHalf,.3f);
+            return !Contact(Vector3.Lerp(start,end,t),rider,direction,a.Half,heading,riderHalf,.3f);
         }
 
         bool ExitFree(Agent a)
@@ -859,6 +919,7 @@ namespace HR.Game
             start += RoadMath.Right(incoming)*a.offset;
             exit.s = exit.Start;
             exit.Pose(out var end,out var outgoing);
+            end.y = start.y;
             float arc = Vector3.Distance(start,end)*1.1f;
             var b1 = start+incoming*(arc*.36f);
             var b2 = end-outgoing*(arc*.36f);
@@ -887,7 +948,7 @@ namespace HR.Game
                         if (!b.turning) at += RoadMath.Right(facing)*b.offset;
                         if (Vector3.Dot(facing,d)>.3f) continue;
                     }
-                    if (!Touch(p-at,d,a.Half,facing,b.Half,.1f)) continue;
+                    if (!Contact(p,at,d,a.Half,facing,b.Half,.1f)) continue;
                     obstacle = b;
                     return false;
                 }
@@ -959,7 +1020,7 @@ namespace HR.Game
         {
             Vector3 side = RoadMath.Right(a.d);
             var away = a.p-(other==null ? rider : other.p);
-            bool contact = other==null && Touch(away,a.d,a.Half,heading,riderHalf,.08f);
+            bool contact = other==null && Contact(a.p,rider,a.d,a.Half,heading,riderHalf,.08f);
             var l = a.path;
             float lane = RoadMath.LaneOffset(l.edge,l.lane);
             float limit = Mathf.Max(0,l.edge.width*.5f-a.Half.x-.08f);
@@ -1007,7 +1068,7 @@ namespace HR.Game
                 // A tight turn can still point at the rider after one shunt.
                 // Allow another run-up if the front has stayed pinned there.
                 if (roll>0 && a.turning && other==null && a.standing>5 && a.backed<3 &&
-                    Touch(aim-rider,a.d,a.Half,heading,riderHalf,.08f)) a.gear = -1;
+                    Contact(aim,rider,a.d,a.Half,heading,riderHalf,.08f)) a.gear = -1;
                 return false;
             }
             if (extend) a.next.s += 1;
@@ -1120,6 +1181,7 @@ namespace HR.Game
             a.blocker = null;
             Agent priority = null;
             float gap = 80, lead = 0, targetSpeed = a.path.edge.speed/3.6f*a.pace;
+            if (a.type>=6) targetSpeed *= 1-Mathf.Clamp(Relief.Grade(a.p,a.d,a.Half.z)*2.2f,0,.18f);
             Vector3 right = RoadMath.Right(a.d);
             float remain = a.path.Stop-a.path.s;
             bool approach = !a.turning && remain<36;
@@ -1141,6 +1203,7 @@ namespace HR.Game
                 var b = neighbours[i];
                 if (!b.active || a==b) continue;
                 var diff = b.p-a.p;
+                diff.y = 0;
                 float ahead = Vector3.Dot(diff,a.d);
                 if (entry && !red && GiveWay(a,b)) priority = b;
                 if (ahead<=0) continue;
@@ -1166,17 +1229,10 @@ namespace HR.Game
             }
 
             Vector3 rel = rider-a.p;
-            float front = Vector3.Dot(rel,a.d);
-            float side = Mathf.Abs(Vector3.Dot(rel,right));
-            bool close = Mathf.Abs(front)<a.Half.z+1 && side<a.Half.x+riderHalf.x+1;
-            if (!a.close && close && front<0 && side>a.Half.x+riderHalf.x+.1f && Hub.PlayerSpeed>8)
-                a.close = true;
-            if (a.close && front>a.Half.z+riderHalf.z)
-            {
-                if (side<a.Half.x+riderHalf.x+1.3f && Rider.Main.impact==0 && Hub.PlayerSpeed>6) nearMisses++;
-                a.close = false;
-            }
-            if (side>a.Half.x+riderHalf.x+1.5f || front< -a.Half.z-2 || Rider.Main.impact>0) a.close = false;
+            bool shared = RoadSurface.Connected(a.p,rider);
+            rel.y = 0;
+            float front = shared ? Vector3.Dot(rel,a.d) : float.NegativeInfinity;
+            float side = shared ? Mathf.Abs(Vector3.Dot(rel,right)) : float.PositiveInfinity;
             if (front>0 && side<a.Half.x+riderHalf.x+(impatient ? .12f : .5f) && front-a.Half.z-riderHalf.z<gap
                 && (!a.committed || Hub.PlayerSpeed>.5f))
             {
@@ -1242,7 +1298,7 @@ namespace HR.Game
             }
             float target = targetSpeed;
             if (a.turning || remain<8) target = Mathf.Min(target,a.next.edge==a.path.edge ? 2 : 8);
-            if (a.committed && Hub.PlayerSpeed<=.5f && rel.sqrMagnitude<64) target = Mathf.Min(target,2);
+            if (a.committed && shared && Hub.PlayerSpeed<=.5f && rel.sqrMagnitude<64) target = Mathf.Min(target,2);
             if (a.reaction>0) { a.reason = Stop.Reaction; a.blocker = null; }
             if (a.passing>0 && a.Small) target = Mathf.Min(target,5.5f);
             bool busFollowing = a.type==6 && a.reason==Stop.Leader && Vector3.Dot(a.d,a.blocker.d)>.95f;
@@ -1251,13 +1307,13 @@ namespace HR.Game
             a.stalled = old<.1f ? a.stalled+dt : 0;
             bool blockedByRider = a.reason==Stop.Rider && nose>9 && Hub.PlayerSpeed<.5f;
             a.wait = (old<.5f || a.shunt>0 && a.adjust>0) && (!red || blockedByRider) ? a.wait+dt : 0;
-            if (a.wait>25 && OutOfView(-rel,heading) && (!Hub.Camera || Vector3.Dot(rel,Hub.Camera.transform.forward)>0))
+            if (a.wait>25 && OutOfView(-rel,heading) && (!Hub.Camera || Vector3.Dot(Hub.Camera.transform.position-Relief.Lift(a.p),Hub.Camera.transform.forward)>0))
             {
                 recycled++;
                 Disable(a);
                 return;
             }
-            bool steerEarly = a.committed && (a.next.edge==a.path.edge || Hub.PlayerSpeed<.5f && rel.sqrMagnitude<100);
+            bool steerEarly = a.committed && (a.next.edge==a.path.edge || shared && Hub.PlayerSpeed<.5f && rel.sqrMagnitude<100);
             if (!a.turning && remain<=a.speed*dt+(steerEarly ? a.Half.z : 0) && a.next.edge!=null && !red && gap>0)
                 Curve(a);
 
@@ -1375,6 +1431,7 @@ namespace HR.Game
                 if (a.u>=1)
                 {
                     a.path = a.next;
+                    p.y = a.path.edge.level;
                     PlanStop(a);
                     PlanExit(a,a.after.edge!=null ? a.after : Choose(a,a.path));
                     a.committed = false;
@@ -1394,6 +1451,7 @@ namespace HR.Game
                 a.offset = offset;
             }
             var movement = p-a.p;
+            movement.y = 0;
             if ((!a.turning || nudge) && Mathf.Abs(Vector3.Dot(movement,right))>.001f)
             {
                 a.steerSide = Mathf.Sign(Vector3.Dot(movement,right));
@@ -1409,7 +1467,8 @@ namespace HR.Game
             float rate = (Vector3.Dot(d,right)+(a.yaw-previousYaw)*Mathf.Deg2Rad)/dt;
             a.steering = Mathf.Lerp(a.steering,Mathf.Clamp(rate*.85f,-1,1),dt*9);
             if (a.Small) a.lean = Mathf.Lerp(a.lean,Mathf.Clamp(-rate*a.speed*4,-17,17),dt*6);
-            if (nudge || a.p!=p) a.body.MovePosition(p);
+            if (a.p.y!=p.y) a.body.position = p; // never interpolate a sixty metre storey change
+            else if (nudge || a.p!=p) a.body.MovePosition(p);
             if (a.d!=d) a.body.MoveRotation(Quaternion.LookRotation(d));
             a.p = p;
             a.d = d;
@@ -1507,6 +1566,9 @@ namespace HR.Game
             if (a.next.edge==a.path.edge)
                 a.next.s = Mathf.Min(a.next.Stop,a.next.Start+a.Half.z);
             a.next.Pose(out a.end,out var dir);
+            // Bend the connector in XZ on the incoming storey. Step switches
+            // the rigidbody once, at the start of the outgoing lane.
+            a.end.y = a.p.y;
             // Untrimmed continuations can be shorter than the lateral lane offset.
             // Carry the offset across instead of steering broadside into a neighbour.
             a.arrivalOffset = 0;

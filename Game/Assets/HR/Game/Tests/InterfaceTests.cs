@@ -73,6 +73,36 @@ namespace HR.Game.Tests
                 }
         }
 
+        [Test]
+        public void WeatherDensityAndLensSurviveReload()
+        {
+            Settings.Load();
+            var saved = System.Array.ConvertAll(Settings.Air,e => Settings.Get(e.id));
+            var before = Hub.ApplyAir;
+            int applied = 0;
+            try
+            {
+                Hub.ApplyAir = () => applied++;
+                Settings.Set(Setting.Hour,(int)Hour.Night);
+                Settings.Set(Setting.Monsoon,1);
+                Settings.Set(Setting.Crowd,2);
+                Settings.Set(Setting.PhotoFov,120);
+                Settings.Load();
+                Assert.AreEqual(Hour.Night,Hub.Hour);
+                Assert.IsTrue(Hub.Monsoon);
+                Assert.AreEqual(2,Hub.Crowd);
+                Assert.AreEqual(100,Photo.Fov);
+                Settings.Set(Setting.PhotoFov,0);
+                Assert.AreEqual(12,Photo.Fov);
+                Assert.GreaterOrEqual(applied,2);
+            }
+            finally
+            {
+                Hub.ApplyAir = before;
+                for (int i=0; i<saved.Length; i++) Settings.Set(Settings.Air[i].id,saved[i]);
+            }
+        }
+
         [TestCase(0,0,"Suchitra")]
         [TestCase(1480,4450,"Kompally")]
         [TestCase(3425,302,"Alwal")]
