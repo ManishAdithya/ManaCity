@@ -127,6 +127,10 @@ namespace HR.Game
             public bool cycle, reporting;
             public Stop reason;
             public float standing, delay;
+            public Vector3 jamAt;
+            public Vector3 jamFrom;
+            public float jam; // seconds spent on the same three metres of a junction
+            public bool squeezing;
             public Vector3 previous, facing;
             public float priorSpeed, lateralRun, lastMove, unexplained;
             public int lastSide;
@@ -405,7 +409,8 @@ namespace HR.Game
                 a.held = a.reversing = false;
                 a.blocker = null;
                 a.facing = default;
-                a.shunt = a.delay = a.standing = a.priority = a.adjust = 0;
+                a.shunt = a.delay = a.standing = a.priority = a.adjust = a.jam = 0;
+                a.squeezing = false;
                 a.steerHold = a.steerSide = a.steerRate = a.lateralSpeed = 0;
                 a.committed = false;
                 a.arrival = 0;
@@ -597,16 +602,38 @@ namespace HR.Game
         bool Clear(Agent a,Vector3 p,Vector3 d,float pad,bool separating=false)
         {
             obstacle = null;
-            if (Contact(p,rider,d,a.Half,heading,riderHalf,pad) && !separating) return false;
+            if (Contact(p,rider,d,a.Half,heading,riderHalf,a.squeezing && Hub.PlayerSpeed<.5f ? -.35f : pad) && !separating) return false;
             if (Walkers.Main.OccupiesRoad(p,d,a.Half)) return false;
             for (int i=0; i<count; i++)
             {
                 var b = neighbours[i];
-                if (b==a || !b.active || !Contact(p,b.p,d,a.Half,b.d,b.Half,pad)) continue;
+                if (b==a || !b.active || a.squeezing || !Contact(p,b.p,d,a.Half,b.d,b.Half,pad)) continue;
+                if (b.squeezing && Contact(a.p,b.p,a.d,a.Half,b.d,b.Half,.08f)) continue;
                 obstacle = b;
                 return false;
             }
             return true;
+        }
+
+        // Several long vehicles can wedge each other in the middle of a junction
+        // so that nobody has a legal move left. After a quarter of a minute one
+        // of them goes on slowly, even if its corner brushes past the others.
+        void Squeeze(Agent a)
+        {
+            if (!a.squeezing)
+            {
+                a.squeezing = a.jam>15 && a.reason!=Stop.Pedestrian && !(a.reason==Stop.Leader && a.blocker!=null && Vector3.Dot(a.d,a.blocker.d)>.8f);
+                if (a.squeezing) { squeezes++; a.jam = 0; a.jamFrom = a.p; if (a.path.Stop-a.path.s<a.Half.z+1) a.committed = true; }
+                return;
+            }
+            if (a.jam<12 && (a.p-a.jamFrom).sqrMagnitude<4) return;
+            for (int i=0; i<count; i++)
+            {
+                var b = neighbours[i];
+                if (b!=a && b.active && Contact(a.p,b.p,a.d,a.Half,b.d,b.Half,.1f)) return;
+            }
+            a.squeezing = false;
+            a.jam = 0;
         }
 
         public static float RainPace(float rain) => Mathf.Lerp(1,.875f,rain);
@@ -700,6 +727,8 @@ namespace HR.Game
             public override string ToString() => $"{slide:F2}/{flips}/{stops}/{drops}";
             public bool Pass => slide<=.1f+seconds*.001f && flips<=1+seconds/120 && stops==0 && drops<=1+seconds/30;
         }
+        int squeezes;
+        float brushed;
         readonly Manner[] manner = new Manner[4];
 
         void Measure(Agent a,float dt)
@@ -767,7 +796,8 @@ namespace HR.Game
                 for (int i=0; i<count; i++)
                 {
                     var b = neighbours[i];
-                    if (b.id>a.id && Contact(a.p,b.p,a.d,a.Half,b.d,b.Half,0)) overlaps++;
+                    if (b.id<=a.id || !Contact(a.p,b.p,a.d,a.Half,b.d,b.Half,0)) continue;
+                    if (a.squeezing || b.squeezing) brushed += dt; else overlaps++;
                 }
                 Measure(a,dt);
                 if (a.reporting)
@@ -800,7 +830,7 @@ namespace HR.Game
             Debug.Log($"HR CHECK manoeuvres filters {filters} laneChanges {passes} busDwells {busStops} autoDwells {autoStops} pedestrianYields {yields} kerbFilters {kerbFilters}");
             Debug.Log($"HR CHECK walkers crossed {Walkers.Main.crossed} groups {Walkers.Main.groups} waitingAtStops {Walkers.Main.waitingAtStops} groupCrossings {Walkers.Main.together} medianCrossings {Walkers.Main.divided}");
             Debug.Log($"HR CHECK flow at {duration}s {(movingMetres>300 && over60==0 && visible==0 && overlaps==0 ? "PASS" : "FAIL")} stalled over 60s {over60} recycled {recycled} final 10s {movingMetres:F0} vehicle-metres {Census()}");
-            Debug.Log($"HR CHECK traffic longestNonRed {longest:F2} over30 {over30} over60 {over60} includingRed30 {total30} includingRed60 {total60} cycles {cycles} resolved {resolved} recycledInView {visible} overlaps {overlaps} vehicleMetres {metres:F0} msPerStep {elapsedTicks*1000.0/System.Diagnostics.Stopwatch.Frequency/ticks:F4} bytes {allocated}");
+            Debug.Log($"HR CHECK traffic longestNonRed {longest:F2} over30 {over30} over60 {over60} includingRed30 {total30} includingRed60 {total60} cycles {cycles} resolved {resolved} recycledInView {visible} overlaps {overlaps} vehicleMetres {metres:F0} msPerStep {elapsedTicks*1000.0/System.Diagnostics.Stopwatch.Frequency/ticks:F4} bytes {allocated} squeezes {squeezes} brushedSeconds {brushed:F1}");
             monitor = false;
             Time.timeScale = 1;
             if (Application.isBatchMode) Application.Quit();
@@ -1267,30 +1297,6 @@ namespace HR.Game
             return true;
         }
 
-        // A bus turning into a narrow road cannot get past the nose of another
-        // one waiting to come out of it. The waiting driver backs up a little.
-        static bool InTheWay(Agent a)
-        {
-            var b = a.blocker;
-            return a.reason==Stop.Exit && !a.turning && !a.committed && b!=null && b.turning && b.next.edge==a.path.edge &&
-                b.wait>3 && b.blocker==a && b.reason==Stop.Footprint;
-        }
-
-        bool SetBack(Agent a,ref Vector3 p,ref Vector3 d,ref float offset,float dt)
-        {
-            var l = a.path;
-            l.s -= dt*.49f;
-            if (l.s<l.Start+a.Half.z) return false;
-            l.Pose(out var at,out var facing);
-            at += RoadMath.Right(facing)*a.offset;
-            if (!Clear(a,at,facing,.1f)) return false;
-            a.path.s = l.s;
-            p = at;
-            d = facing;
-            offset = a.offset;
-            return true;
-        }
-
         // Keep a stream of new arrivals from taking every gap at a merge.
         // A committed vehicle always clears first, and the oldest waiting nose
         // gets the next opening even after its normal yield timeout.
@@ -1421,6 +1427,11 @@ namespace HR.Game
             a.adjust -= dt;
             a.shunt -= dt;
             a.steerHold -= dt;
+            if (a.reason==Stop.Red || (a.p-a.jamAt).sqrMagnitude>9) { a.jamAt = a.p; a.jam = 0; }
+            else if (a.turning || a.committed || a.path.Stop-a.path.s<a.Half.z-1 ||
+                a.path.Stop-a.path.s>a.Half.z+8 && (a.reason==Stop.Footprint || a.reason==Stop.Yield || a.reason==Stop.None)) a.jam += dt;
+            else a.jam = Mathf.Max(0,a.jam-dt); // an ordinary queue, or waiting its turn at the line
+            Squeeze(a);
             bool backing = a.reversing && a.shunt>0;
             a.reversing = false;
             bool yielding = a.reason==Stop.Pedestrian;
@@ -1496,6 +1507,7 @@ namespace HR.Game
                 float alignment = Vector3.Dot(b.d,a.d);
                 // A filtering bike still needs to clear the rear corner of a
                 // queued truck after the normal three-second yield expires.
+                if (a.squeezing && alignment<.8f) continue;
                 if (alignment<.998f && lateral<10 && ahead<22 && (!impatient ||
                     a.priority<=0 && b.type>=6 && alignment>.8f && b.standing>0 && b.blocker!=a))
                 {
@@ -1533,7 +1545,7 @@ namespace HR.Game
             rel.y = 0;
             float front = shared ? Vector3.Dot(rel,a.d) : float.NegativeInfinity;
             float side = shared ? Mathf.Abs(Vector3.Dot(rel,right)) : float.PositiveInfinity;
-            if (front>0 && side<a.Half.x+riderHalf.x+(impatient ? .12f : .5f) && front-a.Half.z-riderHalf.z<gap
+            if (front>0 && side<a.Half.x+riderHalf.x+(a.squeezing && Hub.PlayerSpeed<.5f ? -.35f : impatient ? .12f : .5f) && front-a.Half.z-riderHalf.z<gap
                 && (!a.committed || Hub.PlayerSpeed>.5f))
             {
                 a.reason = Stop.Rider; a.blocker = null;
@@ -1751,16 +1763,14 @@ namespace HR.Game
                     nudge = true;
                 }
             }
-            else if ((!red || blockedByRider) && (a.wait>2.5f || a.adjust>0) && (a.speed<.1f || a.shunt>0 && a.adjust>0 && a.speed<.8f) &&
+            else if (!a.squeezing && (!red || blockedByRider) && (a.wait>2.5f || a.adjust>0) && (a.speed<.1f || a.shunt>0 && a.adjust>0 && a.speed<.8f) &&
                 (a.reason==Stop.Rider || a.reason==Stop.Exit && a.blocker==null || a.reason==Stop.Leader && (a.priority>0 ||
                 a.blocker.standing>2 && Vector3.Dot(a.d,a.blocker.d)<.8f))) nudge = true;
-            if (backing && !red && a.reason!=Stop.Pedestrian) nudge = true;
-            bool setBack = !red && InTheWay(a);
-            if (nudge || setBack)
+            if (backing && !a.squeezing && !red && a.reason!=Stop.Pedestrian) nudge = true;
+            if (nudge)
             {
-                nudge = true;
                 a.speed = old;
-                if (setBack ? !SetBack(a,ref p,ref d,ref offset,dt) : !EaseAside(a,a.blocker,ref p,ref d,ref offset,dt)) { a.speed = 0; return; }
+                if (!EaseAside(a,a.blocker,ref p,ref d,ref offset,dt)) { a.speed = 0; return; }
                 step = 0;
                 float advance = Vector3.Dot(p-a.p,a.d);
                 a.reversing = advance<0;

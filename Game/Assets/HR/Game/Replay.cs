@@ -295,6 +295,7 @@ namespace HR.Game
             return false;
         }
 
+        float boxed, hold;
         void Drive(float dt)
         {
             var ride = Ride.Main;
@@ -349,6 +350,18 @@ namespace HR.Game
             {
                 gap = hit.distance;
                 leader = Traffic.Main.Pace(hit.rigidbody,probe);
+            }
+            // Boxed in by somebody who cannot turn past us: roll back two
+            // metres, as a rider would, and leave the gap open for a moment.
+            boxed = gap<2 && rider.state.speed<.1f && hit.rigidbody && leader<.1f ? boxed+dt : hold>0 ? boxed : 0;
+            hold -= dt;
+            if (boxed>9)
+            {
+                bool room = progress>.2f && !rider.Sweep(t.position,Vector3.up*.88f,new Vector3(rider.model.half.x,.6f,1),-probe,t.rotation,.9f,out _);
+                if (hold<=0) hold = 9;
+                if (hold>5 && room) progress -= dt*.5f;
+                if (hold<.1f) boxed = 0;
+                gap = 0;
             }
             float v = Traffic.Follow(rider.state.speed,desired,gap,leader,dt);
             bool arrived = remaining<.45f && v<.4f;
