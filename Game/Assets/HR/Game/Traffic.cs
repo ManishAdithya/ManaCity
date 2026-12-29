@@ -133,7 +133,7 @@ namespace HR.Game
             public float pickup, dwell, pause, reaction, stalled, animationTime, passSpeed;
             public float headway, passing, steering, lean, yaw, travel, acceleration, cornerSpeed;
             public bool braking;
-            public bool held, reversing;
+            public bool held, reversing, departing;
             public Vehicle model;
             public int type;
             public bool active, turning, changeOffscreen;
@@ -884,6 +884,7 @@ namespace HR.Game
         {
             a.pickup = -1;
             a.dwell = 0;
+            a.departing = false;
             var l = a.path;
             if (l.lane!=0 || l.edge.bridge || l.edge.level>0) return;
             pickupPoints.TryGetValue((l.edge.index,l.forward),out var list);
@@ -1464,7 +1465,7 @@ namespace HR.Game
             // this gap forces a second steering reversal a few metres later.
             bool passingRider = Hub.PlayerSpeed<=.5f && front> -10 && front<45 && front<=remain && side<6 &&
                 Vector3.Dot(a.d,heading)>.8f;
-            if (!bend && !detour && !passingRider && a.pickup<0 && !a.committed && !a.turning && remain>(a.Small ? 9 : 15)
+            if (!bend && !detour && !passingRider && a.pickup<0 && !a.departing && !a.committed && !a.turning && remain>(a.Small ? 9 : 15)
                 && a.reason==Stop.Leader && gap<20 && lead<old+2 && a.change<=0 && a.type<6 && a.adjust<=0)
                 Pass(a,right,lead,red);
             // Skip a hail if parked traffic prevented the auto from pulling in.
@@ -1475,12 +1476,19 @@ namespace HR.Game
             {
                 float toKerb = a.pickup-a.path.s;
                 if (toKerb<gap) { a.reason = Stop.Pickup; a.blocker = null; gap = toKerb; lead = 0; }
-                if (toKerb<1.45f && old<.1f && (a.dwell+=dt)>=a.pause && CanRejoin(a,right))
+                if (toKerb<1.45f && old<.1f && (a.dwell+=dt)>=a.pause)
                 {
                     if (a.type==6) { busStops++; PlanStop(a); }
                     else { autoStops++; a.pickup = -1; }
-                    a.filter = a.sway;
+                    a.departing = true;
                 }
+            }
+            // The door closes on time. If a filtering bike is pinned alongside,
+            // roll ahead along the kerb to make a gap before steering out.
+            if (a.departing)
+            {
+                if (CanRejoin(a,right)) { a.departing = false; a.filter = a.sway; }
+                else { a.filter = a.offset; targetSpeed = Mathf.Min(targetSpeed,2); }
             }
             // The painted zebra is 1.2 to 4.2 m upstream of the junction trim.
             // Leave the zebra clear. Bikes can fill the space between it and the
@@ -1555,7 +1563,7 @@ namespace HR.Game
                 var l = a.path;
                 l.s += step;
                 l.Pose(out p,out d);
-                if (a.adjust<=0 && a.passing<=0) a.filter = a.sway;
+                if (a.adjust<=0 && a.passing<=0 && !a.departing) a.filter = a.sway;
                 if (a.pickup>=0 && a.pickup-l.s<26)
                     a.filter = Mathf.Min(0,-l.edge.width*.5f-RoadMath.LaneOffset(l.edge,0)+a.Half.x+.18f);
                 float targetOffset = a.filter;
