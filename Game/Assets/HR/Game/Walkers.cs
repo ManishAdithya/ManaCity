@@ -46,7 +46,7 @@ namespace HR.Game
         readonly HashSet<RoadEdge> nearby = new();
         readonly System.Random rng = new(521);
         Vector3 centre;
-        int capacity, tick, crowd = -1;
+        int capacity, tick, crowd = -1, activity;
         bool changing;
         internal int crossed, waitingAtStops, groups, together, divided;
         internal long allocated;
@@ -112,6 +112,9 @@ namespace HR.Game
             }
         }
 
+        public static int Activity(float dark,float rain)
+            => Mathf.RoundToInt(100*Mathf.Lerp(1,.54f,dark)*Mathf.Lerp(1,.6f,rain));
+
         void Refresh(Vector3 rider)
         {
             centre = rider;
@@ -135,10 +138,12 @@ namespace HR.Game
                 var pos = new Vector3(shop.x,0,shop.z);
                 if ((pos-rider).sqrMagnitude<125*125) frontage.Add(Streets.Map.Nearest(pos));
             }
-            changing |= crowd>=0 && crowd!=Hub.Crowd;
+            int level = Activity(Hub.Dark,Hub.Rain);
+            changing |= crowd>=0 && (crowd!=Hub.Crowd || activity!=level);
+            activity = level;
             crowd = Hub.Crowd;
             int usual = Mathf.Min(88,32+4*frontage.Count+12*stops.Count);
-            capacity = Traffic.Population(usual,people.Length,crowd);
+            capacity = Mathf.RoundToInt(Traffic.Population(usual,people.Length,crowd)*activity*.01f);
         }
 
         static Vector3 Kerb(Lane l,float inset)
@@ -463,7 +468,8 @@ namespace HR.Game
             long start = Cost.Start();
             long bytes = Cost.On ? System.GC.GetAllocatedBytesForCurrentThread() : 0;
             Vector3 rider = Hub.Player.position;
-            if (crowd!=Hub.Crowd || capacity==0 || (centre-rider).sqrMagnitude>45*45) Refresh(rider);
+            if (crowd!=Hub.Crowd || capacity==0 || (centre-rider).sqrMagnitude>45*45 ||
+                tick%25==0 && activity!=Activity(Hub.Dark,Hub.Rain)) Refresh(rider);
             float dt = Time.fixedDeltaTime;
             int budget = 2;
             tick++;

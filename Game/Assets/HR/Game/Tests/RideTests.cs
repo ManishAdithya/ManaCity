@@ -6,6 +6,32 @@ namespace HR.Game.Tests
 {
     public class RideTests
     {
+        [Test]
+        public void RainChangesPaceSeparationAndFootfallIndependently()
+        {
+            Assert.AreEqual(1,Traffic.RainPace(0));
+            Assert.That(Traffic.RainPace(1),Is.InRange(.85f,.9f));
+            Assert.Greater(Traffic.RainGap(.8f,1),Traffic.RainGap(.8f,0));
+            Assert.Less(Walkers.Activity(0,1),Walkers.Activity(0,0));
+            Assert.Less(Walkers.Activity(1,1),Walkers.Activity(0,1));
+            Assert.Greater(Walkers.Activity(1,1),0);
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public void WetStoppingDistanceIsLongerButStillPredictable(bool auto)
+        {
+            float Stop(float wet)
+            {
+                var h = new Handling { speed=14 };
+                float d = 0;
+                for (int i=0; i<200; i++) { h.Step(0,0,1,1,auto,wet,.02f); d += h.speed*.02f; }
+                Assert.Zero(h.speed);
+                return d;
+            }
+            Assert.That(Stop(1)/Stop(.066f),Is.InRange(1.15f,1.32f));
+        }
+
         [TestCase(true,30f)]
         [TestCase(false,70f)]
         public void BothAxlesClearTheBreakerBeforeAccelerating(bool forward,float middle)

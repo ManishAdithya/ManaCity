@@ -259,7 +259,7 @@ namespace HR.Game
             point += RoadMath.Right(dir)*Weave(l,t,dt);
             float turn = Mathf.Clamp(Vector3.SignedAngle(t.forward,dir,Vector3.up)/22,-1,1);
             rider.throttle = v>0 && v>=rider.state.speed ? .7f : 0;
-            rider.state.Step(rider.throttle,turn,rider.throttle==0 ? 1 : 0,0,rider.auto,Hub.Wetness,dt);
+            rider.state.Step(rider.throttle,turn,rider.throttle==0 ? 1 : 0,0,rider.auto,Handling.WetRoad,dt);
             rider.state.speed = v;
             var here = t.position;
             here.y = point.y;

@@ -7,9 +7,10 @@ namespace HR.Game
     {
         public float speed, steer, lean, dive, yaw, kick;
         public Controls controls;
+        public static float WetRoad => Mathf.Clamp01(.55f*Hub.Wetness+.45f*Hub.Rain);
         public void Step(float gas, float turn, float front, float rear, bool auto, float wet, float dt, bool back=false,float grade=0)
         {
-            float grip = Mathf.Lerp(1,.68f,wet);
+            float grip = Mathf.Lerp(.96f,.71f,wet);
             float before = speed, v = Mathf.Abs(speed);
             bool reverse = back && speed<=.2f && gas==0;
             float limit = auto ? 16.7f : 25;
@@ -72,9 +73,11 @@ namespace HR.Game
             surfaces[1] = new RoadSurface(transform,0,true,out models[1]);
             headlamp = new GameObject("Dipped beam").AddComponent<UnityEngine.Light>();
             headlamp.type = LightType.Spot;
-            headlamp.range = 32;
-            headlamp.spotAngle = 56;
-            headlamp.innerSpotAngle = 28;
+            // URP's attenuation is already close to zero near the end of the
+            // declared range. Keep the useful 30 m inside the falloff.
+            headlamp.range = 44;
+            headlamp.spotAngle = 46;
+            headlamp.innerSpotAngle = 21;
             headlamp.color = new Color(1,.9f,.73f);
             headlamp.enabled = false;
             Switch(Streets.Arg("-vehicle")=="auto");
@@ -121,7 +124,7 @@ namespace HR.Game
             foreach (var surface in surfaces) surface.art.gameObject.SetActive(surface.art==Art);
             headlamp.transform.SetParent(model.root,false);
             headlamp.transform.localPosition = new Vector3(0,auto ? .74f : .96f,model.half.z+.03f);
-            headlamp.transform.localRotation = Quaternion.Euler(6,0,0);
+            headlamp.transform.localRotation = Quaternion.Euler(4,-1,0);
             Draw(true);
             box.size = new Vector3(model.half.x*2,auto ? 1.64f : 1.45f,model.half.z*2);
             box.center = Vector3.up*(box.size.y*.5f+.13f);
@@ -145,7 +148,7 @@ namespace HR.Game
         {
             surfaces[auto ? 1 : 0].Draw(transform.position,transform.rotation,Time.deltaTime,snap);
             headlamp.enabled = Hub.Dark>.03f;
-            headlamp.intensity = 8*Hub.Dark;
+            headlamp.intensity = Mathf.SmoothStep(0,1,Hub.Dark)*Mathf.Lerp(108,137,Hub.Rain);
         }
 
         internal void Snap()
@@ -236,7 +239,7 @@ namespace HR.Game
             float front = Key(Act.FrontBrake) ? 1 : 0;
             float rear = Key(Act.RearBrake) ? 1 : 0;
             scriptTime += dt;
-            state.Step(throttle,turn,front,rear,auto,Hub.Wetness,dt,Key(Act.Reverse),Relief.Grade(transform.position,transform.forward));
+            state.Step(throttle,turn,front,rear,auto,Handling.WetRoad,dt,Key(Act.Reverse),Relief.Grade(transform.position,transform.forward));
             throttle = state.controls.throttle;
             transform.rotation = Quaternion.Euler(0,state.yaw,0);
             Move(transform.forward*state.speed*dt,dt);

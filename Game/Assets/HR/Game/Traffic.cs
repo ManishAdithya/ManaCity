@@ -389,7 +389,7 @@ namespace HR.Game
                     if (along>0 && Mathf.Abs(Vector3.Dot(diff,RoadMath.Right(d)))<a.Half.x+b.Half.x+.55f)
                         room = Mathf.Min(room,along-b.Half.z-a.Half.z);
                 }
-                a.speed = Mathf.Min(e.speed*a.pace/4.5f,Mathf.Sqrt(5*Mathf.Max(0,room-1)));
+                a.speed = Mathf.Min(e.speed*a.pace/4.5f*RainPace(Hub.Rain),Mathf.Sqrt(5*Mathf.Max(0,room-1)));
                 a.acceleration = 0;
                 a.offset = a.u = a.wait = a.change = 0;
                 a.filter = a.sway;
@@ -577,6 +577,9 @@ namespace HR.Game
             }
             return true;
         }
+
+        public static float RainPace(float rain) => Mathf.Lerp(1,.875f,rain);
+        public static float RainGap(float headway,float rain) => headway+Mathf.Clamp01(rain)*.36f;
 
         static float Acceleration(float speed,float desired,float gap,float leader,float headway)
         {
@@ -1274,7 +1277,7 @@ namespace HR.Game
             a.reason = Stop.None;
             a.blocker = null;
             Agent priority = null;
-            float gap = 80, lead = 0, targetSpeed = a.path.edge.speed/3.6f*a.pace;
+            float gap = 80, lead = 0, targetSpeed = a.path.edge.speed/3.6f*a.pace*RainPace(Hub.Rain);
             if (!a.turning) targetSpeed = Mathf.Min(targetSpeed,a.path.BreakerSpeed(a.path.s,a.Half.z));
             if (a.next.edge!=null && a.next.edge.hump>=0)
             {
@@ -1410,7 +1413,8 @@ namespace HR.Game
             if (a.reaction>0) { a.reason = Stop.Reaction; a.blocker = null; }
             if (a.passing>0 && a.Small) target = Mathf.Min(target,a.passSpeed);
             bool busFollowing = a.type==6 && a.reason==Stop.Leader && Vector3.Dot(a.d,a.blocker.d)>.95f;
-            a.speed = Cruise(old,a.reaction>0 ? 0 : target,busFollowing ? gap-.55f : gap,lead,dt,a.headway,ref a.acceleration);
+            a.speed = Cruise(old,a.reaction>0 ? 0 : target,busFollowing ? gap-.55f : gap,lead,dt,
+                RainGap(a.headway,Hub.Rain),ref a.acceleration);
             if (a.reaction>0 && old==0) { a.speed = 0; a.acceleration = 0; }
             if (a.reason==Stop.Red || a.reason==Stop.Exit || a.reason==Stop.Yield)
                 a.speed = Mathf.Min(a.speed,Mathf.Max(0,nose-.05f)/dt);
