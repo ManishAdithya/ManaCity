@@ -1,4 +1,5 @@
 using System.Linq;
+using System.Threading.Tasks;
 using HR.Core;
 using UnityEngine;
 
@@ -29,25 +30,34 @@ namespace HR.Game
         public float ridden;
         /// Counted up when it happens, so the screen can say so.
         public int reroutes, arrivals;
-        public float SecondsLeft => guiding ? routeSeconds*(lastDistance>1 ? Mathf.Clamp01(distance/lastDistance) : 0) : 0;
+        public float SecondsLeft => guiding ? routeSeconds : 0;
         float routeSeconds;
         Vector3 previousNose;
         float lastDistance;
-        Vector3 routedFrom;
+        int cursor, missesRoute;
+        float cursorAt, pace, estimate;
+        Task<Navigation> pending;
+
+        void Use(Navigation result)
+        {
+            nav = result;
+            pending = null;
+            guiding = true;
+            distance = lastDistance = nav.distance;
+            routeSeconds = estimate = nav.Seconds(rider.auto);
+            cursor = missesRoute = 0;
+            cursorAt = -nav.begin;
+            nextRoute = Time.time+.75f;
+        }
 
         public bool Navigate(Lane finish,string label)
         {
-            var candidate = new Navigation(map.world);
-            if (!candidate.Guide(map.Nearest(rider.transform.position),finish)) return false;
-            nav = candidate;
-            guiding = true;
+            var candidate = Plan(finish);
+            if (candidate==null) return false;
+            Use(candidate);
             target = finish;
             targetName = label;
             finish.Pose(out destination,out _);
-            routedFrom = rider.transform.position;
-            distance = lastDistance = nav.distance;
-            routeSeconds = nav.Seconds(rider.auto);
-            nextRoute = Time.time+2;
             return true;
         }
 
@@ -55,13 +65,14 @@ namespace HR.Game
         public Navigation Plan(Lane finish)
         {
             var plan = new Navigation(map.world);
-            var from = screen==ScreenMode.Start ? map.starts[map.selected] : map.Under(rider.transform.position,rider.transform.forward);
+            var from = screen==ScreenMode.Start ? map.starts[map.selected] : map.Facing(rider.transform.position,rider.transform.forward);
             return plan.Guide(from,finish) ? plan : null;
         }
 
         public void Clear()
         {
             if (rush) return;
+            pending = null;
             guiding = false;
             nav.points.Clear();
             nav.steps.Clear();
@@ -160,6 +171,9 @@ namespace HR.Game
                 for (int i=0; i<map.names.Length && !found; i++)
                     if (string.Equals(requested,map.names[i],System.StringComparison.OrdinalIgnoreCase))
                         found = Navigate(map.starts[i],map.names[i]);
+                foreach (var place in map.areas.all)
+                    if (!found && string.Equals(requested,place.name,System.StringComparison.OrdinalIgnoreCase))
+                        found = Navigate(map.Nearest(place.at),place.name);
                 foreach (var point in map.places.Concat(map.landmarks))
                     if (!found && string.Equals(requested,point.name,System.StringComparison.OrdinalIgnoreCase))
                         found = Navigate(map.Nearest(new Vector3(point.x,0,point.z)),point.name);
@@ -167,6 +181,69 @@ namespace HR.Game
                 if (found && rush) remaining = 40+distance/10;
             }
             Show(ScreenMode.Playing);
+        }
+
+        // Match nearby legs in order. Crossing a road we'll use later must
+        // not skip half the journey. A normal turn gets time to clear the box.
+        void Track(Vector3 p)
+        {
+            var from = map.Facing(p,rider.transform.forward);
+            float offset = cursorAt;
+            missesRoute++;
+            for (int i=cursor; i<nav.route.Count && (i==cursor || offset<=lastDistance-distance+65); i++)
+            {
+                var l = nav.route[i];
+                if (from.edge==l.edge && from.forward==l.forward)
+                {
+                    from.Pose(out var at,out _);
+                    if (RoadSurface.Squared(p,at)>(l.edge.width+4)*(l.edge.width+4)) break;
+                    cursor = i;
+                    cursorAt = offset;
+                    distance = Mathf.Max(0,lastDistance-offset-from.s);
+                    missesRoute = 0;
+                    pending = null;
+                    break;
+                }
+                offset += l.edge.length;
+            }
+            float done = Mathf.Max(0,lastDistance-distance);
+            nav.Advance(done);
+            estimate = Directions.Remaining(map.world,nav.route,nav.begin,lastDistance,rider.auto,done,pace);
+            if (rider.controlled || missesRoute<3 || Time.time<nextRoute) return;
+            pending ??= Recalculate(map.world,from,target);
+        }
+
+        static Task<Navigation> Recalculate(WorldData world,Lane from,Lane goal)
+        {
+            return Task.Run(() =>
+            {
+                var candidate = new Navigation(world);
+                return candidate.Route(from,goal) ? candidate : null;
+            });
+        }
+
+        void Replanned()
+        {
+            if (pending==null || !pending.IsCompleted) return;
+            var task = pending;
+            pending = null;
+            nextRoute = Time.time+1;
+            if (task.IsFaulted) { Debug.LogException(task.Exception); return; }
+            var result = task.Result;
+            if (result==null || missesRoute<3) return;
+            var from = map.Facing(rider.transform.position,rider.transform.forward);
+            if (from.edge!=result.route[0].edge || from.forward!=result.route[0].forward) return;
+            result.Describe();
+            Use(result);
+            reroutes++;
+            Debug.Log($"HR NEW ROUTE {distance:F0} m");
+        }
+
+        internal void Arrive()
+        {
+            arrivals++;
+            Debug.Log($"HR ARRIVED {targetName}");
+            Clear();
         }
 
         void Update()
@@ -196,28 +273,21 @@ namespace HR.Game
                 bool was = wrong;
                 wrong = Vector3.Dot(dir,rider.transform.forward)<-.45f && Hub.PlayerSpeed>2;
                 if (wrong && !was) Debug.Log($"HR WRONG SIDE at {p:F0} on {lane.edge.index} {location}");
-                if (guiding && Time.time>=nextRoute && (p-routedFrom).sqrMagnitude>16)
-                {
-                    routedFrom = p;
-                    float expected = distance;
-                    bool off = nav.route.Count>0 && !nav.route.Exists(l => l.edge==lane.edge);
-                    if (nav.Guide(lane,target))
-                    {
-                        distance = lastDistance = nav.distance;
-                        routeSeconds = nav.Seconds(rider.auto);
-                        if (off && distance>expected+60 && !wrong) { reroutes++; Debug.Log($"HR NEW ROUTE {expected:F0} m was left, {distance:F0} m now"); }
-                    }
-                    else distance = Vector3.Distance(p,destination);
-                    nextRoute = Time.time+1.5f;
-                }
+                if (guiding) Track(p);
             }
             float travel = Mathf.Sqrt(RoadSurface.Squared(p,previous));
             previous = p;
             ridden += travel;
-            if (guiding) distance = Mathf.Max(0,distance+(wrong ? travel : -travel));
+            if (guiding)
+            {
+                Replanned();
+                if (Hub.PlayerSpeed>1) pace = Mathf.Lerp(pace,Hub.PlayerSpeed,1-Mathf.Exp(-dt*.35f));
+                routeSeconds = Mathf.Lerp(routeSeconds,estimate,1-Mathf.Exp(-dt*1.35f));
+                if (missesRoute==0) distance = Mathf.Max(0,distance+(wrong ? travel : -travel));
+            }
             if (!rush)
             {
-                if (guiding && Arrived(p,rider.transform.forward,destination,target)) { arrivals++; Debug.Log($"HR ARRIVED {targetName} {Vector3.Distance(p,destination):F0} m away"); Clear(); }
+                if (guiding && !rider.controlled && distance<35 && missesRoute==0 && !wrong && Arrived(p,rider.transform.forward,destination,target)) Arrive();
                 return;
             }
             if (travel>0 && Time.time-lastRed>1)

@@ -32,10 +32,18 @@ namespace HR.Game
                     if (turn!=Turn.Straight)
                     {
                         var at = world.nodes[a.Exit].Pos;
+                        float instructionAt = along;
                         // from one side of a road to the other its own name says nothing
                         string street = Ahead(world,route,i);
                         if (street==Streets.Street(world,a.edge)) street = "";
-                        Add(steps,new Step { turn=turn, at=along, street=street, near=Areas.Suchitra(at) ? "Suchitra Junction" : Areas.Landmark(at,70),
+                        if (i>1 && Opening(route[i-2],a,b) && steps.Count>0 && Mathf.Abs(steps[^1].at-(along-a.edge.length))<.1f)
+                        {
+                            at = world.nodes[route[i-2].Exit].Pos;
+                            instructionAt -= a.edge.length;
+                            turn = Turn.UTurn;
+                            steps.RemoveAt(steps.Count-1);
+                        }
+                        steps.Add(new Step { turn=turn, at=instructionAt, street=street, near=Areas.Suchitra(at) ? "Suchitra Junction" : Areas.Landmark(at,70),
                             toward=areas==null ? "" : Leads(areas,route,i) });
                     }
                 }
@@ -44,19 +52,13 @@ namespace HR.Game
             steps.Add(new Step { turn=Turn.Arrive, at=distance, street="" });
         }
 
-        /// Two turns to the same side a few metres apart are one U-turn through a gap in the divider.
-        static void Add(List<Step> steps,Step next)
+        // Two turns in a neighbourhood need not be a reversal. Check the
+        // headings of both carriageways and the length of the gap itself.
+        internal static bool Opening(Lane a,Lane link,Lane b)
         {
-            if (steps.Count>0)
-            {
-                var last = steps[^1];
-                if (last.turn==next.turn && (next.turn==Turn.Left || next.turn==Turn.Right) && next.at-last.at<28)
-                {
-                    steps[^1] = new Step { turn=Turn.UTurn, at=last.at, street=next.street, near=last.near, toward=next.toward };
-                    return;
-                }
-            }
-            steps.Add(next);
+            if (a.edge==null || !a.edge.oneway || !b.edge.oneway || link.edge.length>=35 ||
+                a.edge.line==null || b.edge.line==null) return false;
+            return Vector3.Dot(-RoadMath.DirectionFrom(a.edge,!a.forward),RoadMath.DirectionFrom(b.edge,b.forward))<-.82f;
         }
 
         static Turn Between(WorldData world,Lane a,Lane b)
@@ -71,7 +73,7 @@ namespace HR.Game
             {
                 // a fork: another road of some size leaves in nearly the same direction
                 var other = world.edges[id];
-                if (other==a.edge || other==b.edge || !other.Major && !other.cls.EndsWith("_link") || other.oneway && other.a!=a.Exit) continue;
+                if (other==a.edge || other==b.edge || !other.Major && other.cls?.EndsWith("_link")!=true || other.oneway && other.a!=a.Exit) continue;
                 float way = Vector3.SignedAngle(from,RoadMath.DirectionFrom(other,other.a==a.Exit),Vector3.up);
                 if (Mathf.Abs(way)<42 && Mathf.Abs(way-angle)>6) return angle>way ? Turn.KeepRight : Turn.KeepLeft;
             }
@@ -134,17 +136,30 @@ namespace HR.Game
         /// Seconds to ride the rest of a route: a little under each road's own speed, with time for corners and signals.
         public static float Seconds(WorldData world,List<Lane> route,float begin,float distance,bool auto)
         {
+            return Remaining(world,route,begin,distance,auto,0,0);
+        }
+
+        public static float Remaining(WorldData world,List<Lane> route,float begin,float distance,bool auto,float done,float pace)
+        {
             float time = 0, left = distance, top = auto ? 45 : 60;
             for (int i=0; i<route.Count && left>0; i++)
             {
                 var e = route[i].edge;
                 float run = Mathf.Min(left,i==0 ? e.length-begin : e.length);
                 left -= run;
-                time += run*3.6f/Mathf.Clamp(e.speed*.8f,14,top);
-                if (i==0) continue;
-                var at = route[i-1];
-                if (Vector3.Angle(-RoadMath.DirectionFrom(at.edge,!at.forward),RoadMath.DirectionFrom(e,route[i].forward))>32) time += 4;
-                if (Hub.Signalled(at.Exit,at.edge.index)) time += 9;
+                if (done>=run) { done -= run; continue; }
+                if (i>0 && done<=0)
+                {
+                    var at = route[i-1];
+                    float angle = Vector3.SignedAngle(-RoadMath.DirectionFrom(at.edge,!at.forward),RoadMath.DirectionFrom(e,route[i].forward),Vector3.up);
+                    if (Mathf.Abs(angle)>32) time += Mathf.Abs(angle)>145 ? 10 : angle>0 ? 5 : 3;
+                    if (Hub.Signalled(at.Exit,at.edge.index) || world.nodes[at.Exit].signal) time += 8;
+                }
+                float speed = Mathf.Clamp(e.speed*.8f,12,top)/3.6f;
+                float metres = run-done;
+                float near = pace>0 ? Mathf.Clamp(180-time*speed,0,metres) : 0;
+                time += (metres-near)/speed+near/Mathf.Clamp(pace,speed*.45f,speed*1.35f);
+                done = 0;
             }
             return time;
         }

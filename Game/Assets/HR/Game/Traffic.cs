@@ -157,6 +157,13 @@ namespace HR.Game
                 +Mathf.RoundToInt(junction*(major ? 40 : 24)));
         }
 
+        internal float Pace(Rigidbody body,Vector3 heading)
+        {
+            if (body) foreach (var a in fleet)
+                if (a.body==body) return Mathf.Max(0,a.speed*Vector3.Dot(a.d,heading));
+            return 0;
+        }
+
         public void Begin(WorldData w)
         {
             Main = this;
@@ -399,7 +406,7 @@ namespace HR.Game
                     bool exit = false;
                     foreach (int next in edges)
                     {
-                        if (next==id && !CanTurnBack(e,length)) continue;
+                        if (next==id && !CanTurnBack(e,length) || !Navigation.Allowed(w,id,node,next)) continue;
                         if (!usable[2*next+(w.edges[next].a==node ? 0 : 1)]) continue;
                         exit = true;
                         break;
@@ -452,7 +459,8 @@ namespace HR.Game
             {
                 var e = Streets.Map.world.edges[index];
                 bool forward = e.a==l.Exit;
-                if (e==l.edge || e==avoid || (!forward && e.oneway)) continue;
+                if (e==l.edge || e==avoid || (!forward && e.oneway) ||
+                    !Navigation.Allowed(Streets.Map.world,l.edge.index,l.Exit,index)) continue;
                 var candidate = new Lane { edge=e, forward=forward, lane=Mathf.Min(l.lane,e.lanes-1) };
                 if (!HasWayOut(candidate,a)) continue;
                 float score = Vector3.Dot(dir,RoadMath.DirectionFrom(e,forward)) + (float)random.NextDouble()*.95f
@@ -465,7 +473,8 @@ namespace HR.Game
                 best = score;
                 result = candidate;
             }
-            if (result.edge==null && avoid==null && CanTurnBack(l.edge,a.Half.z*2))
+            if (result.edge==null && avoid==null && CanTurnBack(l.edge,a.Half.z*2) &&
+                Navigation.Allowed(Streets.Map.world,l.edge.index,l.Exit,l.edge.index))
                 result = new Lane { edge=l.edge, forward=!l.forward };
             result.s = result.edge==null ? 0 : result.Start;
             return result;

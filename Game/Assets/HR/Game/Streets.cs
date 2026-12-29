@@ -8,7 +8,7 @@ namespace HR.Game
     public struct Lane
     {
         public RoadEdge edge;
-        public bool forward;
+        public bool forward, closed;
         public int lane;
         public float s;
         public int Exit => forward ? edge.b : edge.a;
@@ -60,6 +60,7 @@ namespace HR.Game
             string name = End(e.a);
             return name==End(e.b) ? name : "";
         }
+        readonly List<Area> closed = new();
         readonly Dictionary<Vector2Int,List<RoadEdge>> cells = new();
         const float Cell = 100;
         static int Tile(float v) => Mathf.FloorToInt(v / Cell);
@@ -69,6 +70,8 @@ namespace HR.Game
             Map = this;
             world = w;
             areas = Areas.Read(w);
+            foreach (var area in w.areas)
+                if (area.kind=="restricted" || area.kind=="water") closed.Add(area);
             foreach (var point in w.points)
             {
                 if (string.IsNullOrWhiteSpace(point.name)) continue;
@@ -150,7 +153,7 @@ namespace HR.Game
         {
             var args = Environment.GetCommandLineArgs();
             int i = Array.IndexOf(args,key);
-            return i < 0 ? null : i+1 < args.Length && !args[i+1].StartsWith("-") ? args[i+1] : "";
+            return i < 0 ? null : i+1 < args.Length && (!args[i+1].StartsWith("-") || args[i+1].Length>1 && char.IsDigit(args[i+1][1])) ? args[i+1] : "";
         }
 
         public void Select(int index)
@@ -194,6 +197,33 @@ namespace HR.Game
             return best.edge != null ? best : Nearest(p);
         }
 
+        // Keep the snapped lane for labelling the pin, even when the original
+        // click was in a lake or a closed compound and cannot be routed.
+        bool Closed(Vector3 p)
+        {
+            foreach (var polygon in closed)
+            {
+                var v = polygon.pts;
+                bool inside = false;
+                for (int i=0,j=v.Length-2; i<v.Length; j=i,i+=2)
+                    if ((v[i+1]>p.z)!=(v[j+1]>p.z) && p.x<v[i]+(v[j]-v[i])*(p.z-v[i+1])/(v[j+1]-v[i+1])) inside = !inside;
+                if (inside) return true;
+            }
+            return false;
+        }
+
+        public Lane Facing(Vector3 p,Vector3 heading)
+        {
+            Lane l = Under(p,heading);
+            l.Pose(out _,out var d);
+            if (!l.edge.oneway && Vector3.Dot(d,heading)<-.45f)
+            {
+                l.forward = !l.forward;
+                l.s = l.edge.length-l.s;
+            }
+            return l;
+        }
+
         public Lane Nearest(Vector3 p, bool start = false, bool highway = false)
         {
             Lane best = default;
@@ -222,6 +252,7 @@ namespace HR.Game
                 if (best.edge != null) break;
                 if (highway) return Nearest(p,true);
             }
+            if (!start && best.edge!=null && cost>best.edge.width*best.edge.width*.25f) best.closed = Closed(p);
             return best;
         }
     }
