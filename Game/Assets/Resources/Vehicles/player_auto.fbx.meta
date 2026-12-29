@@ -42,6 +42,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: bus_blue
+    second: {fileID: 2100000, guid: 23520ff4f5522af4592035659546a4fc, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: canvas
     second: {fileID: 2100000, guid: 8a7b207d31a9eee4ea67ed6e7091ddce, type: 2}
   - first:
@@ -124,6 +129,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: plate
     second: {fileID: 2100000, guid: c61dd27983da9ad4888f365f3cb5b56b, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: plate_13
+    second: {fileID: 2100000, guid: a4b5dda65bb73ed4dab2cb37722b5402, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
@@ -256,6 +266,6 @@ ModelImporter:
   importBlendShapeDeformPercent: 1
   remapMaterialsIfMaterialImportModeIsNone: 0
   additionalBone: 0
-  userData: hr4 2676252
+  userData: hr4 3414796
   assetBundleName: 
   assetBundleVariant: 

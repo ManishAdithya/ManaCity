@@ -109,7 +109,7 @@ namespace HR.EditorTools
                 if (T(V + kin + "_nor.jpg")) Bump(m, V + kin + "_nor.jpg", n == "hand" ? .7f : 1); if (T(V + kin + "_ms.png")) { m.SetTexture("_MetallicGlossMap", T(V + kin + "_ms.png")); m.SetFloat("_Metallic", 1); m.SetFloat("_Smoothness", 1); m.EnableKeyword("_METALLICSPECGLOSSMAP"); }
                 A(m); if (n != kin) Copy(m, "Variants/" + n);
             }
-            for (int i = 0; i < 16; i++) { var m = Tex("plate_" + i, "plates", .45f); m.SetTextureScale("_BaseMap", new Vector2(.5f, .125f)); m.SetTextureOffset("_BaseMap", new Vector2(i % 2 * .5f, 1 - (i / 2 + 1) * .125f)); Copy(m, "Plates/plate_" + i); if (i == 0) { var p = Tex("plate", "plates", .45f); p.SetTextureScale("_BaseMap", new Vector2(.5f, .125f)); p.SetTextureOffset("_BaseMap", new Vector2(0, .875f)); A(p); } }
+            for (int i = 0; i < 16; i++) { var m = Tex("plate_" + i, "plates", .45f); m.SetTextureScale("_BaseMap", new Vector2(.5f, .125f)); m.SetTextureOffset("_BaseMap", new Vector2(i % 2 * .5f, 1 - (i / 2 + 1) * .125f)); if (i == 11 || i == 13) A(m); Copy(m, "Plates/plate_" + i); if (i == 0) { var p = Tex("plate", "plates", .45f); p.SetTextureScale("_BaseMap", new Vector2(.5f, .125f)); p.SetTextureOffset("_BaseMap", new Vector2(0, .875f)); A(p); } }
         }
         static void Copy(Material m, string to) { var p = Res + to + ".mat"; Directory.CreateDirectory(Path.GetDirectoryName(p)); var c = AssetDatabase.LoadAssetAtPath<Material>(p); if (!c) { c = new Material(m) { name = m.name }; AssetDatabase.CreateAsset(c, p); } else { c.shader = m.shader; c.CopyPropertiesFromMaterial(m); EditorUtility.SetDirty(c); } }
 

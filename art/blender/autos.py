@@ -1,9 +1,10 @@
 """Hyderabad auto-rickshaw built from the public dimensions of a compact three-wheeler: 2635 long, 1300 wide, 1700 high, wheelbase 2000 mm.
-Front +Y, ground z = 0. The player's version adds the full cockpit."""
+The front follows photographs of autos in Hyderabad: a tall cab narrower than the back, a dark mask with two lamps, a bright strip round the waist,
+indicators behind bars, the number under the screen and a wide beak of a mudguard. Front +Y, ground z = 0. The player's version adds the full cockpit."""
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from lib import *
 import numpy as np
-for n, c in {'auto_deco': ((.8, .6, .2), 0, .45, {}), 'auto_canvas': ((.74, .36, .018), 0, .55, {}), 'auto_quilt': ((.10, .012, .015), 0, .5, {}), 'plate': ((.8, .8, .78), 0, .4, {}), 'gauge_auto': ((.8, .8, .75), 0, .4, {}), 'dash': ((.022, .022, .024), 0, .62, {}), 'flower': ((.85, .25, .015), 0, .8, {}), 'leaf': ((.05, .16, .02), 0, .7, {}), 'brass': ((.72, .46, .13), 1, .3, {}), 'dash_grey': ((.10, .10, .11), 0, .7, {})}.items(): MATS.setdefault(n, c)
+for n, c in {'auto_deco': ((.8, .6, .2), 0, .45, {}), 'auto_canvas': ((.74, .36, .018), 0, .55, {}), 'auto_quilt': ((.10, .012, .015), 0, .5, {}), 'plate': ((.8, .8, .78), 0, .4, {}), 'gauge_auto': ((.8, .8, .75), 0, .4, {}), 'dash': ((.022, .022, .024), 0, .62, {}), 'flower': ((.85, .25, .015), 0, .8, {}), 'leaf': ((.05, .16, .02), 0, .7, {}), 'brass': ((.72, .46, .13), 1, .3, {}), 'dash_grey': ((.10, .10, .11), 0, .7, {}), 'bus_blue': ((.02, .07, .32), 0, .4, {})}.items(): MATS.setdefault(n, c)
 CELL = {'meter': (0, 0, 512, 256), 'lamp': (512, 0, 256, 256), 'permit': (768, 0, 256, 256), 'slogan': (0, 256, 1024, 160), 'banner': (0, 416, 1024, 96), 'icons': (0, 512, 512, 128), 'seats': (512, 512, 512, 128), 'towel': (0, 640, 384, 384), 'quilt': (384, 640, 384, 384), 'petals': (768, 640, 256, 384)}
 FW, RW = (0, 1.09, .2), (.52, -.91, .2)
 
@@ -33,16 +34,31 @@ def table(rows, z):
         if z <= b[0]: t = max(0, (z - a[0]) / (b[0] - a[0])); return [lerp(p, q, t) for p, q in zip(a[1:], b[1:])]
     return rows[-1][1:]
 
-def shield(z, n=17):
-    """Plan curve of the front panel at height z, left to right, bulging round the headlamp."""
-    hw, y, side = table([(.34, .34, 1.10, .82), (.45, .43, 1.20, .86), (.60, .53, 1.235, .92), (.75, .59, 1.225, .955), (.88, .61, 1.195, .965), (.95, .615, 1.165, .965)], z); out = []
-    for k in range(n):
-        u = 2 * k / (n - 1) - 1; nose = .055 * math.exp(-(u / .33) ** 2) * math.exp(-((z - .68) / .17) ** 2); out.append((hw * math.copysign(1 - (1 - abs(u)) ** 1.35, u), side + (y - side) * (1 - abs(u) ** 2.6) + nose, z))
+CAB = [(.285, .40, .90), (.300, .455, .955), (.330, .495, .995), (.38, .517, 1.025), (.48, .530, 1.062), (.62, .538, 1.100), (.80, .543, 1.135), (.93, .545, 1.150), (1.012, .543, 1.138)] # z, half width, front
+SIDE, BEND = .84, 3.0  # the shell ends at the door here; how square its corners are
+def shield(z, n=29, off=0):
+    """Plan curve of the front shell at height z from door to door: nearly flat in front, round corners, straight sides."""
+    hw, y = table(CAB, z); hw += off; out = []
+    for k in range(n): t = math.pi * (1 - k / (n - 1)); c, s = math.cos(t), abs(math.sin(t)); out.append((hw * math.copysign(abs(c) ** (2 / BEND), c), SIDE + (y + off - SIDE) * s ** (2 / BEND), z))
     return out
+def skin(x, z, off=0):
+    """Point on the front shell at x and z, lifted off it."""
+    def y(x, z): hw, f = table(CAB, z); return SIDE + (f - SIDE) * max(0, 1 - min(1, abs(x) / hw) ** BEND) ** (1 / BEND)
+    e = .004; n = Vector((-(y(x + e, z) - y(x - e, z)) / (2 * e), 1, -(y(x, z + e) - y(x, z - e)) / (2 * e))).normalized(); return Vector((x, y(x, z), z)) + n * off
+def patch(m, x0, x1, lo, hi, off, t, nx=24, nz=6, sub=1):
+    """A panel lying on the front shell between two heights, which may change along it."""
+    f = lambda q, x: q(x) if callable(q) else q; xs = [lerp(x0, x1, k / nx) for k in range(nx + 1)]
+    return solid(loft(m, [[skin(x, lerp(f(lo, x), f(hi, x), j / nz), off(x) if callable(off) else off) for x in xs] for j in range(nz + 1)], closed=False, sub=sub), t)
+def lettering(m, text, x, z, h, off=.0095):
+    """Painted words on the front shell, read from the front."""
+    c = bpy.data.curves.new('t', 'FONT'); c.body = text; c.size = h / .7; c.align_x = 'CENTER'; c.resolution_u = 2; c.offset = h * .03; ob = bpy.data.objects.new('t', c); bpy.context.scene.collection.objects.link(ob); bpy.context.view_layer.update()
+    bm = bmesh.new(); bm.from_mesh(ob.to_mesh()); ob.to_mesh_clear(); bpy.data.objects.remove(ob)
+    for v in bm.verts: v.co = skin(x - v.co.x, z + v.co.y, off)
+    bm.normal_update(); [f.normal_flip() for f in bm.faces if f.normal.y < 0]; o = from_bm(bm, 'text', 0); slot(o, m); return o
 
 def screen(u, v, off=0):
     """Point on the windscreen surface, u across (-1..1), v up (0..1)."""
-    return Vector((u * lerp(.590, .575, v), lerp(1.150, .930, v) - lerp(.175, .13, v) * abs(u) ** 2.3 + off, lerp(.945, 1.515, v)))
+    return Vector((u * lerp(.535, .515, v), lerp(1.150, .930, v) - lerp(.165, .13, v) * abs(u) ** 3.2 + off, lerp(.945, 1.515, v)))
 def rounded(u0, v0, u1, v1, r=.12, n=6):
     out = []
     for cu, cv, a in ((u1 - r, v1 - r * 1.05, 0), (u0 + r, v1 - r * 1.05, 90), (u0 + r, v0 + r * 1.05, 180), (u1 - r, v0 + r * 1.05, 270)):
@@ -62,18 +78,35 @@ def tub(z, hw, front, back, r=.13, n=6):
 
 def body(low, top, canvas, player):
     p = []
-    # front panel with a pressed edge, windscreen frame, glass and seal
-    sh = solid(loft(low, [shield(z) for z in (.34, .40, .50, .60, .68, .76, .85, .92, .95)], closed=False, sub=2), .010); p.append(sh); p += [tube('black', [Vector(q) + Vector((0, .003, 0)) for q in shield(.40)], .009, sub=2, seg=8)]
-    p += [box('gap', (.20, .012, .012), (0, 1.262 - .01 * k, .835 - k * .022), .003) for k in range(3)] # vents under the screen
-    ro, ri = rounded(-1.03, -.03, 1.03, 1.02, .16), rounded(-.915, .085, .915, .90, .17); ring = [[screen(u, v, o) for u, v in s] for s, o in ((ro, -.022), (ro, .018), (ri, .012), (ri, -.024), (ro, -.022))]; p.append(loft(top, ring, sub=2, cap=False, smooth=60)); seal = [screen(u, v, -.006) for u, v in ri]; p.append(tube('black', seal + [seal[0], seal[1]], .010, sub=1, seg=8, cap=False))
-    if not player: p.append(loft('glass', [[screen(u, lerp(.07, .92, v / 6)) for u in [-.93 + 1.86 * k / 12 for k in range(13)]] for v in range(7)], closed=False, sub=0))
-    p += [tube('black', [screen(.0, .10, .03), screen(-.12, .28, .032), screen(-.30, .52, .03)], .005, sub=3), tube('rubber', [screen(-.10, .14, .028), screen(-.50, .74, .022)], .006, sub=2)]  # wiper
-    # headlamp, indicators, wheel cover
-    p += [torus('chrome', (0, 1.300, .68), .083, .010, 'Y', seg=40), ball('lamp', (0, 1.288, .68), (.080, .034, .080), seg=32), cyl('black', (0, 1.22, .68), (0, 1.285, .68), .086, .088, seg=32), both(cyl('black', (.36, 1.14, .74), (.365, 1.205, .74), .030, .034, seg=20)), both(ball('lamp_amber', (.366, 1.207, .74), (.031, .018, .031)))]
-    mg = [[(math.sin(a) * w, FW[1] + math.sin(b) * R, FW[2] + math.cos(b) * R - abs(math.sin(a)) ** 3 * .07) for a in [-1.45 + 2.9 * k / 8 for k in range(9)]] for b, R, w in [(math.radians(d), .245, .085) for d in (-62, -40, -15, 10, 35, 58, 74)]]; p.append(solid(loft(low, mg, closed=False, sub=2), .006))
+    # front shell with a well for the wheel, rolled edges at the doors
+    sh = solid(loft(low, [shield(z) for z in (.285, .300, .330, .38, .48, .62, .80, .93, 1.012)], closed=False, sub=2), .010); cut(sh, box('gap', (.32, .7, .35), (0, 1.17, .355), .05, seg=4), 'black'); p.append(sh)
+    p += [both(tube(low, [(table(CAB, z)[0] - .002, SIDE, z) for z in (1.01, .93, .80, .62, .48, .38, .33)], .013, sub=2, seg=8)), solid(loft('black', [[(x, FW[1] + .315 * math.sin(math.radians(a)), .2 + .315 * math.cos(math.radians(a))) for a in range(-101, -4, 12)] for x in (-.16, .16)], closed=False, sub=0), .006)]
+    # dark mask from lamp to lamp, running down behind the mudguard
+    foot = lambda x: table([(0, .47), (.125, .475), (.150, .515), (.172, .57), (.20, .612), (.25, .652), (.33, .682), (.42, .705), (.475, .735), (.505, .775)], abs(x))[0]; head = lambda x: .888 - .012 * smoothstep(.12, .22, abs(x)) - .02 * smoothstep(.46, .505, abs(x))
+    p.append(patch('dash', -.503, .503, foot, head, lambda x: .009 + .013 * smoothstep(.185, .140, abs(x)), .016, 56, 8, 1))
+    p += [box('gap', (.150, .012, .008), tuple(skin(0, .610 + .019 * k, .031)), .002) for k in range(4)] + [box('lamp', (.092, .012, .070), tuple(skin(0, .765, .032)), .010), box('dash', (.078, .012, .056), tuple(skin(0, .765, .035)), .008)]
+    for s in (1, -1):
+        q = skin(s * .335, .795); lamp = [torus('black', (0, .026, 0), .081, .011, 'Y', seg=40, rseg=8), torus('chrome', (0, .034, 0), .0735, .005, 'Y', seg=40, rseg=8), loft('plate_white', [[(math.cos(a) * w, y, math.sin(a) * w) for a in [2 * math.pi * k / 32 for k in range(32)]] for w, y in ((.074, .033), (.066, .020), (.050, .010), (.028, .004), (.004, .002))], sub=0, cap=False), ball('lamp', (0, .010, 0), (.024, .016, .024), seg=24), torus('steel', (0, .017, 0), .046, .0025, 'Y', seg=28, rseg=6)]
+        if sum(f.normal.y * f.area for f in lamp[2].data.polygons) < 0: lamp[2].data.flip_normals() # the bowl is seen from inside
+        for o in lamp: o.data.transform(Matrix.Translation(q) @ Matrix.Rotation(-s * math.radians(12), 4, 'Z'))
+        p += lamp
+    # waist strip, painted line, number, words, indicators behind bars
+    p += [tube('lamp', shield(.940, off=.006), .010, sub=2, seg=8), solid(loft('plate_white', [shield(z, off=.007) for z in (.904, .912, .920)], closed=False, sub=1), .004), lettering('bus_blue', 'FOR', .215, .967, .036), lettering('bus_blue', 'HIRE', -.205, .967, .036)]
+    pf = box('plate', (.184, .008, .092), tuple(skin(0, .918, .034)), .003); c_ = skin(0, .918); l = pf.data.uv_layers.new(name='UVMap').data
+    for q in pf.data.loops: v = pf.data.vertices[q.vertex_index].co; l[q.index].uv = (.5 - v.x / .184, .5 + (v.z - c_.z) / .092)
+    p.append(pf)
+    for s in (1, -1): a_, b_ = sorted((s * .315, s * .480)); p += [patch('black', a_, b_, .953, 1.004, .006, .010, 8, 2), patch('lamp_amber', a_ + .007, b_ - .007, .960, .997, .013, .014, 8, 2)] + [tube('lamp', [skin(lerp(a_ - .004, b_ + .004, k / 6), z, .027 if 0 < k < 6 else .008) for k in range(7)], .0032, sub=2, seg=6) for z in (.963, .9785, .994)]
+    # windscreen frame, glass, thick rubber
+    ro, ri = rounded(-1.025, .115, 1.025, 1.02, .16), rounded(-.935, .165, .935, .905, .13); ring = [[screen(u, v, o) for u, v in s] for s, o in ((ro, -.022), (ro, .010), (ri, .012), (ri, -.024), (ro, -.022))]; p.append(loft(top, ring, sub=2, cap=False, smooth=60)); seal = [screen(u, v, .004) for u, v in ri]; p.append(tube('black', seal + [seal[0], seal[1]], .015, sub=1, seg=8, cap=False))
+    if not player: p.append(loft('glass', [[screen(u, lerp(.15, .92, v / 6)) for u in [-.95 + 1.90 * k / 12 for k in range(13)]] for v in range(7)], closed=False, sub=0))
+    p += [cyl('black', tuple(screen(.02, .115, -.01)), tuple(screen(.02, .115, .045)), .013, seg=16), tube('black', [screen(.02, .115, .040), screen(-.10, .30, .042), screen(-.33, .60, .034)], .005, sub=3), tube('rubber', [screen(-.12, .24, .030), screen(-.55, .84, .024)], .007, sub=2)]  # wiper
+    # mudguard: a round beak with side skirts and a bright guard bar, flap behind
+    def beak(a, d, lift=0): t = (d + 72) / 140; R, w = .283 + .020 * t + lift, lerp(.088, .142, smoothstep(0, .8, t)) + lift; q = R - .092 * abs(a) ** 3.5; b = math.radians(d); return (w * math.copysign(1 - (1 - abs(a)) ** 1.7, a), FW[1] + math.sin(b) * q, FW[2] + math.cos(b) * q)
+    p.append(solid(loft(low, [[beak(-1 + 2 * k / 12, d) for k in range(13)] for d in (-72, -50, -25, 0, 22, 40, 53, 62, 66)], closed=False, sub=2), .007)); bars = [[beak(-.96 + 1.92 * k / 12, d, .012) for k in range(13)] for d in (42, 61)]
+    p += [tube('lamp', b, .0055, sub=2, seg=8) for b in bars] + [tube('lamp', [bars[0][i], bars[1][i]], .0055, sub=1, seg=8) for i in (0, 12)] + [box('rubber', (.19, .008, .17), (0, FW[1] - .292, .21), .003, rot=(-10, 0, 0))]
     p += [both(tube('steel', [(.075, FW[1], .2), (.078, FW[1] - .05, .34), (.03, FW[1] - .06, .48)], .017)), cyl('black', (0, FW[1] - .06, .40), (0, .97, .66), .030), both([torus('steel', (.078, FW[1] - .028 - .002 * k, .25 + .013 * k), .019, .0035, 'Z', seg=16, rseg=5) for k in range(8)])]
     # floor, sills, door posts
-    p += [box('black', (1.10, 1.62, .035), (0, .16, .33), .006), both(box(low, (.05, 1.30, .075), (.585, .26, .335), .018)), both(tube(low, [(.600, .955, .93), (.592, .90, .70), (.575, .84, .45), (.57, .82, .35)], .022, sub=4)), [box('rubber', (.98, .012, .006), (0, -.05 + .045 * k, .351), 0) for k in range(17)]]
+    p += [box('black', (1.10, 1.43, .035), (0, .075, .33), .006), both(box('black', (.25, .13, .035), (.285, .845, .33), .006)), both(box(low, (.05, 1.17, .075), (.585, .195, .335), .018)), both(box(low, (.10, .05, .075), (.545, .79, .335), .018)), [box('rubber', (.98, .012, .006), (0, -.05 + .045 * k, .351), 0) for k in range(17)]]
     # rear body with wheel arches, waist bead and louvres
     ls = [(.30, .600, -.30, -1.205), (.36, .628, -.31, -1.225), (.50, .645, -.36, -1.238), (.68, .648, -.45, -1.245), (.82, .642, -.53, -1.240), (.90, .634, -.56, -1.232)]; rb = solid(loft(low, [tub(*l) for l in ls], closed=False, sub=2), .014)
     for s in (1, -1): cut(rb, cyl('gap', (s * .50, RW[1], .2), (s * .80, RW[1], .2), .262, seg=48))
@@ -86,7 +119,7 @@ def body(low, top, canvas, player):
     for q in pl.data.loops: v = pl.data.vertices[q.vertex_index].co; l[q.index].uv = (.5 + v.x / .34, .5 + (v.z - .575) / .17)
     p += [pl, tube('steel', [(-.60, -1.18, .33), (-.60, -1.29, .33), (-.40, -1.315, .33), (.40, -1.315, .33), (.60, -1.29, .33), (.60, -1.18, .33)], .019, sub=5), both(tube('steel', [(.33, -1.315, .33), (.33, -1.315, .40), (.33, -1.24, .42)], .012, sub=4)), box('lamp_red', (.05, .012, .03), (-.28, -1.258, .70), .004)]
     # canvas hood: roof, rear quarters, back wall with a clear window, piping over the hoops
-    hw = lambda y: .612 + .030 * smoothstep(.95, .3, y) - .10 * smoothstep(-1.10, -1.27, y); tp = lambda y: 1.615 + .085 * smoothstep(1.0, .30, y) - .035 * smoothstep(-.7, -1.1, y) - .16 * smoothstep(-1.10, -1.30, y)
+    hw = lambda y: .562 + .080 * smoothstep(.95, .12, y) - .10 * smoothstep(-1.10, -1.27, y); tp = lambda y: 1.615 + .085 * smoothstep(1.0, .30, y) - .035 * smoothstep(-.7, -1.1, y) - .16 * smoothstep(-1.10, -1.30, y)
     ys = (.965, .93, .82, .62, .34, .10, -.20, -.50, -.80, -1.02, -1.13, -1.19, -1.225, -1.243); sag = lambda y: .010 * abs(math.sin((y - .34) / .47 * math.pi)) if y < .7 else 0
     roof = solid(loft(canvas, [hoop(y, hw(y), 1.425 - .02 * smoothstep(.9, .2, y), tp(y) - sag(y)) for y in ys], closed=False, sub=2), .010); p.append(roof)
     p.append(solid(loft(canvas, [tub(z, w, f, b) for z, w, f, b in ((.89, .640, -.555, -1.238), (1.05, .652, -.60, -1.250), (1.22, .650, -.62, -1.252), (1.38, .642, -.62, -1.246), (1.47, .625, -.62, -1.232))], closed=False, sub=2), .008)); paint_region(p[-1], 'glass', (-.30, None, 1.085), (.30, -1.2, 1.325))
@@ -94,7 +127,16 @@ def body(low, top, canvas, player):
     for y in (.34, -.13, -.62, -1.10): p.append(tube(canvas if y != .34 else 'black', [(a * 1.006, b, c + .003) for a, b, c in hoop(y, hw(y), 1.41, tp(y))], .008, sub=2, seg=8))
     p += [both(tube('black', [(hw(y) + .004, y, 1.425 - .02 * smoothstep(.9, .2, y)) for y in (.95, .7, .4, 0, -.3, -.62)], .010, sub=2, seg=8)), both(tube('black', [(.650, -.562, .90), (.660, -.605, 1.05), (.660, -.625, 1.22), (.650, -.625, 1.40)], .009, sub=3, seg=8)), tube('black', [(a, b + .012, c - .004) for a, b, c in hoop(.965, hw(.965), 1.43, tp(.965))], .012, sub=2, seg=8)]
     # header between the screen and the hood
-    top_ = hoop(.955, hw(.965) - .006, 1.425, tp(.965) - .008, 25); p.append(solid(loft(top, [[(max(-.585, min(.585, x)) * lerp(1, .985, v), lerp(screen(max(-1, min(1, x / .575)), 1.0).y, .955, v), lerp(min(1.505, z - .004), z, v)) for x, _, z in top_] for v in (0, .5, 1)], closed=False, sub=1), .006))
+    top_ = hoop(.955, hw(.965) - .006, 1.425, tp(.965) - .008, 25); p.append(solid(loft(top, [[(max(-.528, min(.528, x)) * lerp(1, 1.03, v), lerp(screen(max(-1, min(1, x / .52)), 1.0).y, .955, v), lerp(min(1.505, z - .004), z, v)) for x, _, z in top_] for v in (0, .5, 1)], closed=False, sub=1), .006))
+    # valance along the front of the hood with sewn-on diamonds
+    va = hoop(.962, hw(.965) + .006, 1.425, tp(.965) + .005, 41); fall = lambda x, y, z, v: Vector((x * (1 + .008 * math.sin(v * math.pi)), y + .032 * math.sin(v * math.pi * .5), z - v * lerp(.062, .090, smoothstep(1.43, 1.60, z)))); p.append(solid(loft('canvas', [[fall(*q, v) for q in va] for v in (0, .15, .5, 1)], closed=False, sub=1), .006)); p.append(tube('auto_canvas', [fall(*q, 1) for q in va], .0045, sub=1, seg=6))
+    run = [0]; [run.append(run[-1] + (Vector(b) - Vector(a)).length) for a, b in zip(va, va[1:])]
+    def along(d): i = max(0, min(len(run) - 2, next((k - 1 for k, v in enumerate(run) if v > d), len(run) - 2))); t = (d - run[i]) / (run[i + 1] - run[i]); return tuple(lerp(a, b, t) for a, b in zip(va[i], va[i + 1]))
+    bm = bmesh.new()
+    for k in range(-4, 5):
+        d = run[-1] / 2 + k * .142; f = bm.faces.new([bm.verts.new(fall(*along(d + e), v) + Vector((0, .0055, .002))) for e, v in ((-.058, .52), (0, .16), (.058, .52), (0, .88))]); f.normal_update()
+        if f.normal.y < 0: f.normal_flip()
+    o = from_bm(bm, 'diamonds', 0); slot(o, 'auto_canvas'); p.append(o)
     # frame inside, partition, seats
     p += [both(tube('black', [(.585, -.16, .35), (.600, -.17, .85), (.600, -.19, 1.42)], .014)), [tube('black', [(-.6, -.17, z), (.6, -.17, z)], .012, sub=1) for z in (.80, 1.06)], [tube('steel', [(x, -.17, .80), (x, -.17, 1.06)], .006, sub=1, seg=8) for x in [-.5 + .125 * k for k in range(9)]], [tube('black', [(a * .975, b, c - .03) for a, b, c in hoop(y, hw(y), 1.40, tp(y))], .010, sub=1, seg=8) for y in (.34, -.17, -.62, -1.05)]]
     def cushion(w, d, h, loc, rot=(0, 0, 0), m='auto_quilt'): return loft(m, [[Vector((sx * w / 2 * k, sy * d / 2 * k, z)) @ euler(rot).to_3x3().transposed() + Vector(loc) for sx, sy in ((-1, -1), (-.33, -1.03), (.33, -1.03), (1, -1), (1.02, 0), (1, 1), (.33, 1.03), (-.33, 1.03), (-1, 1), (-1.02, 0))] for z, k in ((-h / 2, .96), (-h / 2, .97), (h * .2, 1), (h * .42, .97), (h / 2, .80), (h * .52, .4))], sub=2)
@@ -102,8 +144,8 @@ def body(low, top, canvas, player):
     return p
 
 def dash(player):
-    p = []; prof = ((1.10, .950), (1.02, .945), (.90, .928), (.862, .930), (.846, .918), (.846, .892), (.860, .872), (.872, .80), (.90, .765), (1.06, .74)); xs = [-.565 + 1.13 * k / 12 for k in range(13)]
-    p.append(loft('dash', [[(x, y - .115 * abs(x / .56) ** 2.2 + .012 * math.exp(-(x / .2) ** 2) * (y < .95), z + .012 * math.exp(-(x / .2) ** 2) * (z > .9)) for y, z in prof] for x in xs], closed=False, sub=2 if player else 1))
+    p = []; prof = ((1.10, .950), (1.02, .945), (.90, .928), (.862, .930), (.846, .918), (.846, .892), (.860, .872), (.872, .80), (.90, .765), (1.06, .74)); xs = [-.512 + 1.024 * k / 12 for k in range(13)]
+    p.append(loft('dash', [[(x, y - .13 * abs(x / .50) ** 2.4 + .012 * math.exp(-(x / .2) ** 2) * (y < .95), z + .012 * math.exp(-(x / .2) ** 2) * (z > .9)) for y, z in prof] for x in xs], closed=False, sub=2 if player else 1))
     if not player: return p + [box('dash', (.26, .10, .12), (0, .87, .965), .03)]
     # open shelves with a lip, instrument hood
     p += [both([box('gap', (.21, .03, .062), (.36, .826, .833), .012, rot=(0, 0, -14)), tube('dash_grey', [(.25, .826, .868), (.47, .775, .868)], .006, sub=1), tube('dash_grey', [(.25, .826, .80), (.47, .775, .80)], .009, sub=1)])]
@@ -120,13 +162,13 @@ def dash(player):
     for q in cloth.data.loops: v = cloth.data.vertices[q.vertex_index].co; l[q.index].uv = ((x0 + 8 + min(max((v.x - .23) / .24, 0), 1) * (cw - 16)) / 1024, 1 - (y0 + 8 + min(max((v.y - .72) / .3 + max(0, .93 - v.z) * 2, 0), 1) * (ch - 16)) / 1024)
     p += [cloth, [cyl('brass', (x, y, .944), (x, y, .947), .012, seg=18) for x, y in ((.135, .885), (.158, .90), (.147, .872))], cyl('steel', (.185, .872, .945), (.185, .872, 1.02), .026, .029, seg=24), cyl('gap', (.185, .872, 1.019), (.185, .872, 1.0205), .026, seg=24)]
     # garland and tassels along the top of the screen, rear view mirror
-    def swag(x): return .030 * abs(math.sin((x + .5) / .25 * math.pi))
-    for k in range(76): x = -.5 + k / 75; v = screen(x / .56, .965, -.040); p.append(ball('flower' if k % 9 else 'leaf', (x, v.y, v.z - .018 - swag(x) + rnd.uniform(-.003, .003)), (.0125, .0125, .0115), seg=8))
-    for x in (-.5, -.25, 0, .25, .5):
-        v = screen(x / .56, .965, -.045)
+    def swag(x): return .030 * abs(math.sin((x + .46) / .23 * math.pi))
+    for k in range(76): x = -.46 + .92 * k / 75; v = screen(x / .515, .965, -.040); p.append(ball('flower' if k % 9 else 'leaf', (x, v.y, v.z - .018 - swag(x) + rnd.uniform(-.003, .003)), (.0125, .0125, .0115), seg=8))
+    for x in (-.46, -.23, 0, .23, .46):
+        v = screen(x / .515, .965, -.045)
         for j in range(5): p.append(ball(('red', 'flower', 'red', 'plate_white', 'red')[j], (x, v.y, v.z - .035 - .017 * j), (.0085, .0085, .0095), seg=8))
         p.append(cyl('red', (x, v.y, v.z - .118), (x, v.y, v.z - .150), .004, .010, seg=10))
-    b = deco('banner', .96, .062, (0, 0, 0), (22, 0, 0), bow=.10, n=16); b.data.transform(Matrix.Translation((0, .985, 1.500)) @ Matrix.Rotation(math.pi, 4, 'Z')); p.append(b)
+    b = deco('banner', .88, .056, (0, 0, 0), (22, 0, 0), bow=.10, n=16); b.data.transform(Matrix.Translation((0, .985, 1.500)) @ Matrix.Rotation(math.pi, 4, 'Z')); p.append(b)
     return p
 
 def steer(root, player):
@@ -173,7 +215,7 @@ def tray(p, low):
 def _auto(name, player=False, low='auto_yellow', top='auto_yellow', canvas='auto_canvas', goods=False):
     p = body(low, top, canvas, player) + dash(player); s_ = []
     if goods: p = tray(p, low)
-    for s in (1, -1): s_ += [tube('black', [(s * .600, .985, 1.00), (s * .665, 1.02, 1.02), (s * .705, 1.03, 1.08), (s * .712, 1.022, 1.15)], .0075, sub=4), loft('black', [[(s * .712 + math.copysign(abs(math.cos(a)) ** .8, math.cos(a)) * w, y, 1.200 + math.copysign(abs(math.sin(a)) ** .8, math.sin(a)) * h) for a in [2 * math.pi * k / 20 for k in range(20)]] for y, w, h in ((1.046, .02, .03), (1.040, .045, .066), (1.022, .060, .088), (1.006, .061, .089), (1.006, .055, .083), (1.012, .054, .082))], sub=1)]
+    for s in (1, -1): s_ += [tube('black', [(s * .535, .985, 1.03), (s * .600, 1.02, 1.05), (s * .695, 1.03, 1.12), (s * .714, 1.022, 1.19)], .0075, sub=4), loft('black', [[(s * .714 + math.copysign(abs(math.cos(a)) ** .8, math.cos(a)) * w, y, 1.250 + math.copysign(abs(math.sin(a)) ** .8, math.sin(a)) * h) for a in [2 * math.pi * k / 20 for k in range(20)]] for y, w, h in ((1.046, .02, .03), (1.040, .045, .066), (1.022, .060, .088), (1.006, .061, .089), (1.006, .055, .083), (1.012, .054, .082))], sub=1)]
     parts = boxuv(p + s_)
     if not player: import licensed; parts = [licensed.thin_each(node('body', parts), 46000)]
     root = node(name, parts)
@@ -182,9 +224,8 @@ def _auto(name, player=False, low='auto_yellow', top='auto_yellow', canvas='auto
         if f.normal.y > 0: f.normal_flip()
         m = from_bm(bm, 'm', 0); slot(m, 'mirror'); l = m.data.uv_layers.new(name='UVMap').data
         for q in m.data.loops: v = m.data.vertices[q.vertex_index].co; l[q.index].uv = (.5 + v.x / .111, .5 + v.z / .167)
-        node('Mirror_' + t, [move(m, (s * .712, 1.0045, 1.200))], (s * .712, 1.0045, 1.200), root)
-    if player: # centre mirror inside
-        root.data.transform(Matrix())
+        node('Mirror_' + t, [move(m, (s * .714, 1.0045, 1.250))], (s * .714, 1.0045, 1.250), root)
+    if (player or '--parked' in sys.argv) and bpy.data.materials.get('plate'): bpy.data.materials['plate'].name = 'plate_13' if player else 'plate_11' # yellow: for hire. Traffic gets its numbers in the game
     steer(root, player)
     if player:
         node('Gauge', [move(dial_uv(cyl('gauge_auto', (0, 0, 0), (0, .002, 0), .0455, seg=40), .0455, 2), (-.042, .8385, .992))], (-.042, .8385, .992), root)
@@ -193,7 +234,7 @@ def _auto(name, player=False, low='auto_yellow', top='auto_yellow', canvas='auto
         d['player_auto'] = {'elbow': [.36, .22, 1.02], 'pitch': 22, 'squeeze': .14, **{n: dict(at=[s * .362, .6009, .9783], axis=[ax.x, s * ax.y, s * ax.z], r=.0178, lever=[s * .30, .712, .990, s * .425, .666, .976], pivot=[s * .245, .690, .992]) for n, s in (('R', 1), ('L', -1))}}; json.dump(d, open(pth, 'w'), indent=1)
     put_wheel('Wheel_F', FW, root, r=.2, w=.10, style='steel')
     for s, t in ((-1, 'L'), (1, 'R')): put_wheel('Wheel_R' + t, (s * RW[0], RW[1], RW[2]), root, r=.2, w=.10, style='steel', side=s)
-    empty('Eye', (0, .17, 1.285), root); empty('Seat_Driver', (0, .08, .735), root); goods or [empty('Seat_Rear1', (-.30, -.78, .765), root), empty('Seat_Rear2', (.30, -.78, .765), root)]; empty('Light_Head', (0, 1.33, .68), root); empty('Light_Brake', (0, -1.64 if goods else -1.27, .5 if goods else .65), root)
+    empty('Eye', (0, .17, 1.285), root); empty('Seat_Driver', (0, .08, .735), root); goods or [empty('Seat_Rear1', (-.30, -.78, .765), root), empty('Seat_Rear2', (.30, -.78, .765), root)]; empty('Light_Head', (0, 1.20, .795), root); empty('Light_Brake', (0, -1.64 if goods else -1.27, .5 if goods else .65), root)
     for n, s in (('L', -1), ('R', 1)): empty('Grip_' + n, (s * .362, .601, .978), root); empty('Peg_' + n, (s * .17, .60, .365), root)
     return root
 

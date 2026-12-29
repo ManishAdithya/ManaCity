@@ -12,6 +12,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: auto_canvas
+    second: {fileID: 2100000, guid: 4b46c867e3c77e547852f50cfd68be19, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: auto_green
     second: {fileID: 2100000, guid: f690138d26a47e0418807de638442645, type: 2}
   - first:
@@ -24,6 +29,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: black
     second: {fileID: 2100000, guid: dd0174e84dadb75408b25ec0963e4d73, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: bus_blue
+    second: {fileID: 2100000, guid: 23520ff4f5522af4592035659546a4fc, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
@@ -84,6 +94,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: plate
     second: {fileID: 2100000, guid: c61dd27983da9ad4888f365f3cb5b56b, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: plate_white
+    second: {fileID: 2100000, guid: 0f06fb90ff5600944bec2e7ae872825c, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
@@ -201,6 +216,6 @@ ModelImporter:
   importBlendShapeDeformPercent: 1
   remapMaterialsIfMaterialImportModeIsNone: 0
   additionalBone: 0
-  userData: hr4 1423884
+  userData: hr4 1564204
   assetBundleName: 
   assetBundleVariant: 

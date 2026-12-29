@@ -37,6 +37,16 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: bus_blue
+    second: {fileID: 2100000, guid: 23520ff4f5522af4592035659546a4fc, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: canvas
+    second: {fileID: 2100000, guid: 8a7b207d31a9eee4ea67ed6e7091ddce, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: chrome
     second: {fileID: 2100000, guid: dfa73500b022d1a45b92bb46a334629e, type: 2}
   - first:
@@ -84,6 +94,16 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: plate
     second: {fileID: 2100000, guid: c61dd27983da9ad4888f365f3cb5b56b, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: plate_11
+    second: {fileID: 2100000, guid: 83d33531c7c465f499bafc78f25fbf71, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: plate_white
+    second: {fileID: 2100000, guid: 0f06fb90ff5600944bec2e7ae872825c, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
@@ -201,6 +221,6 @@ ModelImporter:
   importBlendShapeDeformPercent: 1
   remapMaterialsIfMaterialImportModeIsNone: 0
   additionalBone: 0
-  userData: hr4 1566956
+  userData: hr4 1697548
   assetBundleName: 
   assetBundleVariant: 
