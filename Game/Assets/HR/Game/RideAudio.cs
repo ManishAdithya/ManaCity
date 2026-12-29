@@ -10,6 +10,7 @@ namespace HR.Game
         volatile float speed, gas, brake, turn, impact, kick;
         volatile bool horn, distant, running, auto;
         RideAudioSynth synth;
+        StreetSound street;
         /// Loudness chosen in the settings, 0..1.
         public static volatile float EngineGain = 1, WindGain = 1, HornGain = 1;
         /// The gear the engine is in, 1 to 4: the one that is heard.
@@ -20,6 +21,7 @@ namespace HR.Game
         {
             main = this;
             synth = new RideAudioSynth(AudioSettings.outputSampleRate);
+            street = new StreetSound(AudioSettings.outputSampleRate);
             var source = gameObject.AddComponent<AudioSource>();
             source.spatialBlend = .25f;
             source.minDistance = 4;
@@ -28,7 +30,11 @@ namespace HR.Game
             source.Play();
         }
 
-        void LateUpdate() => transform.position = Rider.Main.Art.position;
+        void LateUpdate()
+        {
+            transform.position = Rider.Main.Art.position;
+            if (running) street.Listen(Rider.Main.transform,Time.deltaTime);
+        }
 
         void Update()
         {
@@ -50,6 +56,7 @@ namespace HR.Game
         void OnAudioFilterRead(float[] data,int channels)
         {
             synth?.Render(data,channels,speed,gas,auto,running,horn,distant,turn,brake,impact,kick);
+            street?.Mix(data,channels,running,auto,speed,WindGain,HornGain);
         }
     }
 
@@ -87,7 +94,8 @@ namespace HR.Game
         double phase, hz, variation, load, overrun, master, shift;
         double wind, scrub, pad, chirp, reverse, crash, previousImpact, previousKick;
         double bass, air, dc, bias, beep, remote, tone, farTone, whine, squeal;
-        double delay, echo, slip;
+        double delay, echo, slip, farHz = 371;
+        bool honking;
 
         public RideAudioSynth(int sampleRate)
         {
@@ -129,6 +137,8 @@ namespace HR.Game
             double corner = Unit((turn-.55)/.45)*Unit((v-4)/6);
             double breeze = Unit((v-12.5)/16);
             double hit = impact>previousImpact+.035 ? impact : 0;
+            if (distant && !honking) farHz = 310+(seed%6)*27;
+            honking = distant;
             previousImpact = impact;
             double bump = Math.Max(0,kick-previousKick);
             previousKick = kick;
@@ -212,7 +222,7 @@ namespace HR.Game
                 beep += ((horn ? 1 : 0)-beep)*fast;
                 remote += ((distant ? 1 : 0)-remote)*slow;
                 tone += dt*(auto ? 315 : 485);
-                farTone += dt*371;
+                farTone += dt*farHz;
                 if (tone>=20) tone -= 20;
                 if (farTone>=10) farTone -= 10;
                 fx *= RideAudio.WindGain;

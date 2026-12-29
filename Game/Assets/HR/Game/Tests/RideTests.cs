@@ -7,6 +7,47 @@ namespace HR.Game.Tests
     public class RideTests
     {
         [Test]
+        public void DryStreetHasNoNoiseBedAndSilentSlidersSilenceAllEffects()
+        {
+            var sound = new StreetSound(24000);
+            var samples = new float[48000];
+            sound.Mix(samples,2,true,false,14,1,1);
+            Assert.IsFalse(System.Array.Exists(samples,x => x!=0));
+            sound.rain = sound.wetness = 1;
+            sound.Call(StreetSound.Sound.Horn,1,0);
+            sound.Call(StreetSound.Sound.Passing,1,0);
+            sound.Mix(samples,2,true,false,14,0,0);
+            Assert.IsFalse(System.Array.Exists(samples,x => x!=0));
+            sound.Mix(samples,2,true,false,14,1,0);
+            Assert.IsTrue(System.Array.Exists(samples,x => Mathf.Abs(x)>.001f));
+            Assert.IsFalse(System.Array.Exists(samples,x => Mathf.Abs(x)>.12f));
+        }
+
+        [Test]
+        public void CallsAreQuietPannedAndEndInSilence()
+        {
+            foreach (StreetSound.Sound kind in System.Enum.GetValues(typeof(StreetSound.Sound)))
+            {
+                var sound = new StreetSound(12000);
+                var samples = new float[24000];
+                sound.Call(kind,1,-.65f);
+                sound.Mix(samples,2,true,false,0,1,1);
+                float left = 0, right = 0;
+                for (int i=0; i<samples.Length; i+=2)
+                {
+                    left += samples[i]*samples[i];
+                    right += samples[i+1]*samples[i+1];
+                }
+                Assert.Greater(left,2*right,kind.ToString());
+                Assert.Less(Mathf.Sqrt(left/12000),.045f,kind.ToString());
+                for (int i=0; i<9; i++) sound.Mix(samples,2,true,false,0,1,1);
+                System.Array.Clear(samples,0,samples.Length);
+                sound.Mix(samples,2,true,false,0,1,1);
+                Assert.IsFalse(System.Array.Exists(samples,x => x!=0),kind.ToString());
+            }
+        }
+
+        [Test]
         public void RainChangesPaceSeparationAndFootfallIndependently()
         {
             Assert.AreEqual(1,Traffic.RainPace(0));
