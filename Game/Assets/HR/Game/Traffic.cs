@@ -321,6 +321,9 @@ namespace HR.Game
                 if (range>215*215 || range<(initial ? 12*12 : 55*55) ||
                     (!initial && range<145*145 && Vector3.Dot(p-rider,heading)>0)) continue;
                 if (initial && trial<4 && range>105*105) continue;
+                float front = Vector3.Dot(rider-p,d);
+                if (range<24*24 && Hub.PlayerSpeed<.5f && front>0 && front<=l.Stop-l.s &&
+                    Mathf.Abs(Vector3.Dot(rider-p,RoadMath.Right(d)))<a.Half.x+riderHalf.x+.6f) continue;
                 if (l.Stop-l.s<a.Half.z+1 || l.s-l.Start<a.Half.z) continue;
                 if (!initial && BackedUp(p,d,e.lanes)) continue;
                 Around(p);
@@ -514,6 +517,8 @@ namespace HR.Game
         void FixedUpdate()
         {
             if (fleet.Length==0 || showingReplay || !Hub.WorldReady()) return;
+            // Opening the menu resets Replay's accelerated batch check to real time.
+            if (monitor && ticks==0 && Application.isBatchMode) Time.timeScale = 30;
             long frameStart = Cost.Start();
             long start = monitor ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
             long bytes = monitor ? System.GC.GetAllocatedBytesForCurrentThread() : 0;
@@ -995,7 +1000,16 @@ namespace HR.Game
                 if (Mathf.Abs(a.offset+shift)>2.3f) shift = 0;
             }
             var aim = a.p+a.d*roll+side*shift;
-            if (!Clear(a,aim,a.d,.08f,contact)) return false;
+            if (!Clear(a,aim,a.d,.08f,contact))
+            {
+                // A follower can close the reversing gap before the full shunt.
+                if (roll<0 && other==null && obstacle!=null) a.gear = 1;
+                // A tight turn can still point at the rider after one shunt.
+                // Allow another run-up if the front has stayed pinned there.
+                if (roll>0 && a.turning && other==null && a.standing>5 && a.backed<3 &&
+                    Touch(aim-rider,a.d,a.Half,heading,riderHalf,.08f)) a.gear = -1;
+                return false;
+            }
             if (extend) a.next.s += 1;
             if (!a.turning) a.path.s += roll;
             a.backed = Mathf.Max(0,a.backed-roll);
@@ -1033,6 +1047,64 @@ namespace HR.Game
             bool first = b.priority>0 || GoesFirst(b.path.edge.Major,b.arrival,b.id,
                 a.path.edge.Major,a.arrival,a.id,a.queued>5 || b.queued>5);
             return first && Hub.SignalState(b.path.Exit,b.path.edge.index)==HR.Core.Light.Green;
+        }
+
+        // Aim from the lane centre, so the target stays put as we steer out.
+        // Keep it until the rear clears. A bus needs several metres of run-up
+        // even for a small correction, especially at walking speed.
+        bool Detour(Agent a,Vector3 right,float front,out float aim,ref float gap,ref float lead,ref float target)
+        {
+            aim = a.offset;
+            var l = a.path;
+            float tail = a.Half.z+riderHalf.z+1;
+            // The junction planner checks the swept turn beyond the stop line.
+            if (a.turning || Hub.PlayerSpeed>.5f || front< -tail || front>30 || front>l.Stop-l.s ||
+                Mathf.Abs(Vector3.Dot(a.d,heading))<.8f) return false;
+            float across = Vector3.Dot(rider-a.p,right)+a.offset;
+            float clearance = a.Half.x+riderHalf.x+.7f;
+            if (Mathf.Abs(across)>clearance+Mathf.Abs(a.offset)+.3f) return false;
+            if (a.pickup>=0 && Mathf.Abs(a.pickup-l.s-front)<24) a.pickup = -1;
+            float lane = RoadMath.LaneOffset(l.edge,l.lane);
+            float limit = l.edge.width*.5f-a.Half.x-.1f;
+            float left = across-clearance, rightEdge = across+clearance;
+            bool passLeft = (across>0 && lane+left>=-limit) || lane+rightEdge>limit;
+            float desired = passLeft ? left : rightEdge;
+            if (Mathf.Abs(lane+desired)>limit) return false;
+            // Once clear, hold the line instead of chasing small changes in the
+            // road tangent or steering back towards the rider from a wider lane.
+            if (Mathf.Abs(across-a.offset)>=clearance-.1f)
+                return Mathf.Abs(across-a.sway)<clearance;
+            float shift = desired-a.offset;
+            target = Mathf.Min(target,6);
+            if (Mathf.Abs(shift)>.1f)
+            {
+                for (int i=0; i<count; i++)
+                {
+                    var b = neighbours[i];
+                    if (a==b || !b.active) continue;
+                    var delta = b.p-a.p;
+                    float side = Vector3.Dot(delta,right);
+                    if (Mathf.Abs(side)<a.Half.x+b.Half.x+.23f && Vector3.Dot(a.d,b.d)>.8f) continue;
+                    if (side*shift<=0 || Mathf.Abs(side-shift)>a.Half.x+b.Half.x+.35f) continue;
+                    float along = Vector3.Dot(delta,a.d);
+                    float room = Mathf.Abs(along)-a.Half.z-b.Half.z;
+                    bool opposing = Vector3.Dot(a.d,b.d)<-.5f;
+                    if (opposing ? along<0 || room>front+tail+b.speed*3 :
+                        along<0 ? MergeSpace(room,a.speed,b.speed) : room>2) continue;
+                    // Leave enough room to steer once the opening arrives.
+                    float runway = front-tail-Mathf.Abs(shift)/.24f;
+                    if (front>tail && runway<gap)
+                    {
+                        a.reason = Stop.Rider;
+                        a.blocker = null;
+                        gap = runway;
+                        lead = 0;
+                    }
+                    return true;
+                }
+            }
+            aim = desired;
+            return true;
         }
 
         void Step(Agent a,float dt)
@@ -1114,6 +1186,7 @@ namespace HR.Game
                 if (gap<6 && hornDelay<0) { horn = .3f; hornDelay = 2.4f; }
             }
             float old = a.speed;
+            bool detour = Detour(a,right,front,out float aim,ref gap,ref lead,ref targetSpeed);
             a.change -= dt;
             if (!red && a.wait>3 && a.change<=0 && a.next.edge!=null && (entry || a.turning)
                 && (a.turning || !ExitFree(a)))
@@ -1122,7 +1195,11 @@ namespace HR.Game
                 a.change = 3;
             }
             a.passing -= dt;
-            if (a.pickup<0 && !a.committed && !a.turning && remain>15
+            // Leave the adjacent lane available for the detour. Filtering into
+            // this gap forces a second steering reversal a few metres later.
+            bool passingRider = Hub.PlayerSpeed<=.5f && front> -10 && front<45 && front<=remain && side<6 &&
+                Vector3.Dot(a.d,heading)>.8f;
+            if (!detour && !passingRider && a.pickup<0 && !a.committed && !a.turning && remain>15
                 && gap<18 && lead<old+2 && a.change<=0 && a.path.edge.lanes>1 && a.type<6 && a.adjust<=0)
                 Pass(a,right);
             // Skip a hail if parked traffic prevented the auto from pulling in.
@@ -1168,7 +1245,9 @@ namespace HR.Game
             if (a.committed && Hub.PlayerSpeed<=.5f && rel.sqrMagnitude<64) target = Mathf.Min(target,2);
             if (a.reaction>0) { a.reason = Stop.Reaction; a.blocker = null; }
             if (a.passing>0 && a.Small) target = Mathf.Min(target,5.5f);
-            a.speed = a.reaction>0 ? 0 : Follow(old,target,gap,lead,dt,a.headway);
+            bool busFollowing = a.type==6 && a.reason==Stop.Leader && Vector3.Dot(a.d,a.blocker.d)>.95f;
+            a.speed = a.reaction>0 ? 0 : Follow(old,target,busFollowing ? gap-.55f : gap,lead,dt,a.headway);
+            if (busFollowing) a.speed = Mathf.Min(a.speed,Mathf.Max(0,gap-1.5f)/dt);
             a.stalled = old<.1f ? a.stalled+dt : 0;
             bool blockedByRider = a.reason==Stop.Rider && nose>9 && Hub.PlayerSpeed<.5f;
             a.wait = (old<.5f || a.shunt>0 && a.adjust>0) && (!red || blockedByRider) ? a.wait+dt : 0;
@@ -1213,7 +1292,7 @@ namespace HR.Game
                 }
                 // A stationary driver cannot translate sideways to change lanes.
                 float sweep = Mathf.Min(dt*1.45f,SteeringLimit(a.Small,step));
-                if (a.speed>=.3f) offset = Steer(offset,targetOffset,sweep,a.steerHold>0 ? a.steerSide : 0);
+                if (a.speed>=.3f) offset = Steer(offset,detour ? aim : targetOffset,sweep,!detour && a.steerHold>0 ? a.steerSide : 0);
                 p += RoadMath.Right(d)*offset;
             }
             if (d.sqrMagnitude<.5f) d = a.d;
