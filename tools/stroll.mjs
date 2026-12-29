@@ -1,0 +1,5 @@
+// Random views down residential streets, a few for each main area, for tools/look.sh. Usage: node tools/stroll.mjs [seed] [views per area] [class pattern]
+import fs from 'node:fs';
+const D='Game/Assets/StreamingAssets/World/',w=JSON.parse(fs.readFileSync(D+'world.json'));let s=+(process.argv[2]||1),n=+(process.argv[3]||1),cls=new RegExp(process.argv[4]||'residential|living');const rnd=()=>(s=(s*48271)%2147483647)/2147483647;for(let i=0;i<9;i++)rnd();
+for(const l of fs.readFileSync(D+'areas.txt','utf8').split(/\r?\n/)){if(!l||l[0]=='#')continue;const [name,x,z,r,k]=l.split('|').map(t=>t.trim());if(k!='main')continue;const L=w.edges.filter(e=>cls.test(e.cls)&&e.length>50&&Math.hypot(e.pts[0]-x,e.pts[1]-z)<Math.max(+r,900));
+ for(let i=0;i<n&&L.length;i++){const e=L[Math.floor(rnd()*L.length)],m=Math.floor((e.pts.length/2-1)/2)*2,[ax,az,bx,bz]=e.pts.slice(m,m+4),t=.35,yaw=Math.atan2(bx-ax,bz-az)*180/Math.PI,l2=Math.hypot(bx-ax,bz-az)||1,off=Math.min(1.6,e.width*.2);console.log(`${name.replace(/\W+/g,'')}${i}=${(ax+(bx-ax)*t-(bz-az)/l2*off).toFixed(1)},1.7,${(az+(bz-az)*t+(bx-ax)/l2*off).toFixed(1)},${(yaw+8).toFixed(0)},-2,60`)}}

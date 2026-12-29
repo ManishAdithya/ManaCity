@@ -6,7 +6,8 @@ namespace HR.World
 {
     /// House fronts of the residential lanes, after open street photographs of Jeedimetla, Quthbullapur, Balanagar and Alwal: strong paints with a second
     /// colour on bands and window frames, balconies across the whole front, box frames, arches, outside stairs and parking under the first floor.
-    /// Which house gets which is an estimate drawn from its map id; only its outline, place and (where mapped) its height are data.
+    /// 737 fronts were read by eye from open street photographs (World/fronts.txt: colours, storeys, kind of front). Every other house is an estimate drawn from its
+    /// map id, with the colours of the photographed houses nearest to it; only its outline, place and (where mapped) its height are data.
     sealed partial class TileBuilder
     {
         enum Build4 { Old, Full, Frame, Arch }
@@ -24,15 +25,39 @@ namespace HR.World
             (S(228, 226, 220), S(70, 74, 82), S(214, 160, 70)), (S(216, 146, 122), S(244, 232, 210), S(120, 52, 44)), (S(188, 222, 172), S(200, 92, 58), S(246, 244, 230)), (S(240, 236, 224), S(66, 126, 158), S(208, 204, 194)),
         };
 
+        /// A front as it was seen on a photograph.
+        public sealed class Noted { public float x, z; public Color32 wall, trim; public int floors; public char face; }
+        static Dictionary<string, Noted> seen; static Noted[] sights;
+        public static Dictionary<string, Noted> Seen { get { if (seen == null) lock (Schemes) Read(); return seen; } }
+        static void Read()
+        {
+            if (seen != null) return; var all = new Dictionary<string, Noted>(); string path = System.IO.Path.Combine(Atlas, "fronts.txt"); var inv = System.Globalization.CultureInfo.InvariantCulture;
+            if (System.IO.File.Exists(path)) foreach (var l in System.IO.File.ReadAllLines(path)) { var w = l.Split(' '); if (w.Length < 7) continue; Color32 Hex(string h) { int v = System.Convert.ToInt32(h, 16); return S(v >> 16, v >> 8 & 255, v & 255); } all[w[0]] = new Noted { x = float.Parse(w[1], inv), z = float.Parse(w[2], inv), wall = Paint(Hex(w[3]), 1.34f, .13f), trim = Paint(Hex(w[4]), 1.15f, .1f), floors = int.Parse(w[5], inv), face = w[6][0] }; }
+            sights = new List<Noted>(all.Values).ToArray(); System.Threading.Volatile.Write(ref seen, all);
+        }
+        /// A colour read off a photograph is the paint seen in its own light and dust; the paint itself is lighter and a little greyer.
+        static Color32 Paint(Color32 c, float lift, float grey) { float m = (c.r * .3f + c.g * .59f + c.b * .11f) * lift; byte F(byte v) => (byte)Mathf.Clamp(Mathf.Lerp(v * lift, m, grey), 0, 232); return new Color32(F(c.r), F(c.g), F(c.b), c.a); }
+        /// The folder of the world's data; set on the main thread before the first tile is built.
+        public static string Atlas = "";
+
+        /// One of the photographed houses round about, so that a street keeps the colours of its neighbourhood.
+        static Noted Neighbour(Building b, ref Rng r)
+        {
+            _ = Seen; const int K = 7; Noted pick = null; float far = 0; var near = new (float d, Noted s)[K]; int n = 0; foreach (var s in sights) { float dx = s.x - b.x, dz = s.z - b.z, q = dx * dx + dz * dz; if (q > 810000 || n == K && q >= far) continue; int i = n < K ? n++ : K - 1; while (i > 0 && near[i - 1].d > q) { near[i] = near[i - 1]; i--; } near[i] = (q, s); far = near[n - 1].d; }
+            float roll = r.Next(); int any = r.Int(Mathf.Max(1, sights.Length)), one = r.Int(K); if (roll < .62f && n > 0) pick = near[one % n].s; else if (roll < .84f && sights.Length > 0) pick = sights[any]; return pick;
+        }
+
         Look Plan(Building b, bool shop, int floors, float front)
         {
             var r = new Rng(Geo.Hash("front" + b.id)); var l = new Look(); uint street = Geo.Hash("hue" + Mathf.FloorToInt(b.x / 110) + "." + Mathf.FloorToInt(b.z / 110)); float gay = Mathf.Lerp(.42f, .86f, (street % 100) * .01f); if (shop) gay *= .62f;
-            l.bright = r.Next() < gay; var s = Schemes[r.Next() < .22f ? (int)(street / 100 % (uint)Schemes.Length) : r.Int(Schemes.Length)]; float fade = r.Range(.86f, 1.04f); l.wall = Shade(s.wall, fade); l.trim = Shade(Color32.Lerp(s.trim, C(158, 150, 138), .2f), fade); l.trim.a = 255; l.other = Shade(s.other, fade);
+            l.bright = r.Next() < gay; var s = Schemes[r.Next() < .22f ? (int)(street / 100 % (uint)Schemes.Length) : r.Int(Schemes.Length)]; var like = Neighbour(b, ref r); if (like != null) { s.other = Color32.Lerp(like.wall, S(246, 244, 236), .75f); s.wall = like.wall; s.trim = like.trim; } float fade = r.Range(.86f, 1.04f); l.wall = Shade(s.wall, fade); l.trim = Shade(Color32.Lerp(s.trim, C(158, 150, 138), .2f), fade); l.trim.a = 255; l.other = Shade(s.other, fade);
             float k = r.Next(); l.pattern = k < .24f ? 1 : k < .42f ? 2 : k < .56f ? 3 : k < .68f ? 4 : k < .82f ? 5 : 6; if (b.kind == "apartment" || floors > 3) l.pattern = k < .22f ? 1 : k < .42f ? 2 : k < .84f ? 3 : 4;
             float f = r.Next(); l.motif = r.Int(6); l.pale = r.Next() < .5f; l.dep = r.Range(.95f, 1.35f); if (shop) l.dep = Mathf.Min(l.dep, 1.08f);
-            if (floors > 1 && floors < 7 && front > 4.2f) { l.face = f < .42f ? Build4.Full : f < .62f ? Build4.Frame : f < .74f ? Build4.Arch : Build4.Old; if (l.face == Build4.Arch) l.pattern = 6; }
+            if (floors > 1 && floors < 7 && front > 4.2f) { l.face = f < .46f ? Build4.Full : f < .55f ? Build4.Frame : f < .66f ? Build4.Arch : Build4.Old; if (l.face == Build4.Arch) l.pattern = 6; }
             l.stilts = !shop && front > 6 && r.Next() < (b.kind == "apartment" || floors > 4 ? .72f : floors > 2 ? .30f : 0); float side = r.Next();
-            if (!shop && !l.stilts && floors is 2 or 3 && !shop && front > 7.4f && r.Next() < .38f && l.face != Build4.Frame) l.stairs = side < .5f ? 1 : 2; return l;
+            if (!shop && !l.stilts && floors is 2 or 3 && !shop && front > 7.4f && r.Next() < .38f && l.face != Build4.Frame) l.stairs = side < .5f ? 1 : 2;
+            if (Seen.TryGetValue(b.id, out var own)) { l.bright = true; l.wall = own.wall; l.trim = own.trim; l.other = Color32.Lerp(own.wall, S(246, 244, 236), .75f); l.face = own.face switch { 'f' => Build4.Full, 'x' => Build4.Frame, 'a' => Build4.Arch, _ => Build4.Old }; if (floors < 2 || front < 4.2f) l.face = Build4.Old; l.pale = false; l.pattern = l.face == Build4.Arch ? 6 : r.Next() < .5f ? 1 : 2; }
+            return l;
         }
 
         /// The second colour, packed for the wall shader: 5 bits a channel.

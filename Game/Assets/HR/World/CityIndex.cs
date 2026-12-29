@@ -22,7 +22,7 @@ namespace HR.World
 
         public CityIndex(WorldData world)
         {
-            w = world; foreach (var t in w.tiles) paths[t] = WorldData.TilePath(t);
+            w = world; TileBuilder.Atlas = WorldData.Root; foreach (var t in w.tiles) paths[t] = WorldData.TilePath(t);
             foreach (var e in w.edges) if (e.Major) Majors.Add(e);
             foreach (var e in w.edges)
             {
@@ -62,6 +62,7 @@ namespace HR.World
         {
             if (cache.TryGetValue(key, out var b)) return b;
             b = paths.TryGetValue(key, out var p) ? WorldData.ParseTile(File.ReadAllText(p)) : new Building[0]; b = System.Array.FindAll(b, q => !Canopy(q) && !Gone.Contains(q.id) && !Covered(q)); foreach (var q in Placed) if (key == TileAt(q.x, q.z)) { System.Array.Resize(ref b, b.Length + 1); b[^1] = q; }
+            foreach (var q in b) if (TileBuilder.Seen.TryGetValue(q.id, out var s) && s.floors > q.levels) { q.levels = s.floors; q.height = Mathf.Max(q.height, s.floors * 3.1f + .6f); }
             foreach (var q in b) if (Storeys.TryGetValue(q.id, out int up)) { q.levels = up; q.height = up * 3.1f + .8f; }
             foreach (var q in b) if (q.id == Excellencia) { q.pts = new[] { 872.2f, 1736, 898.2f, 1731, 902.7f, 1754.6f, 876.7f, 1759.6f }; q.x = 887.4f; q.z = 1745.3f; q.area = 636; q.front = 0; q.frontDist = 8.5f; q.levels = 7; q.height = 21.6f; q.main = true; } /* the map draws the plot, the photograph shows a forecourt */
             foreach (var q in b) if (q.id == BayWindow) { q.pts[0] = 1464.8f; q.pts[1] = 4173.4f; q.pts[8] = 1470.5f; q.pts[9] = 4193.8f; q.front = 4; q.frontDist = 12; q.levels = 4; q.height = 16; q.main = true; } /* set back for the paved yard in the photograph */

@@ -63,17 +63,56 @@ def atlas():
 # ------------------------------------------------------------------ trees
 def grow(rnd, H, spread, trunk, lift, levels, fork, lean, reach=1):
     wood, tips = [], []
-    def g(p, d, L, r, depth):
+    def g(p, d, L, r, depth, up=None, thick=0, top=False):
         pts, q, dd = [p], p.copy(), d.copy(); m = 5 if depth == 0 else 4
         for k in range(m): w = .10 if depth == 0 else .26; dd = (dd + Vector((rnd.uniform(-w, w), rnd.uniform(-w, w), rnd.uniform(-.05, .05) + lift * depth * .05))).normalized(); q = q + dd * L / m; pts.append(q.copy())
-        rad = [r * (1.55 if depth == 0 else 1.05), r, r * .86, r * .7] if depth == 0 else [r, r * .8, r * .55]
-        wood.append((depth, tube('bark', pts, rad, seg=[14, 9, 6, 4, 3][depth], sub=2 if depth < 2 else 1, cap=False)))
+        # a branch leaves its parent along the parent's own direction and turns out of it, thick at the armpit; the one at the tip carries the parent on
+        path, rad = list(pts), [r * (1.3, 1.02, .93, .84, .77, .7)[i] for i in range(6)] if depth == 0 else [r * x for x in (1, .88, .77, .66, .55)]
+        if depth == 0: path[0] = p - Vector((0, 0, .3))
+        if up is not None: path = [p - up * min(thick * 1.6, L * .3)] + path; rad = [thick * (.95 if top else .62)] + [max(rad[0], thick * .9) if top else r * 1.18] + rad[1:]
+        wood.append((depth, path, rad))
         if depth >= levels - 1: tips.extend((x, dd, depth) for x in pts[1:])
         if depth == levels: return
         n = fork[depth]; off = rnd.uniform(0, 6.28)
         for k in range(n):
-            a = off + 2 * math.pi * k / n + rnd.uniform(-.45, .45); o = Vector((math.cos(a), math.sin(a), 0)); nd = (dd * rnd.uniform(.35, .75) + o * spread * rnd.uniform(.65, 1.2) + Vector((0, 0, lift * rnd.uniform(.3, 1)))).normalized(); at = pts[-1] if k == 0 else pts[-1 - rnd.randint(0, 2 if depth else 1)]; g(at, nd, L * rnd.uniform(.58, .84) * (reach if depth == 0 else 1), r * rnd.uniform(.5, .62), depth + 1)
+            a = off + 2 * math.pi * k / n + rnd.uniform(-.45, .45); o = Vector((math.cos(a), math.sin(a), 0)); nd = (dd * rnd.uniform(.35, .75) + o * spread * rnd.uniform(.65, 1.2) + Vector((0, 0, lift * rnd.uniform(.3, 1)))).normalized(); at = pts[-1] if k == 0 else pts[-1 - rnd.randint(0, 2 if depth else 1)]; i = pts.index(at); g(at, nd, L * rnd.uniform(.58, .84) * (reach if depth == 0 else 1), r * rnd.uniform(.5, .62), depth + 1, (at - pts[i - 1]).normalized(), rad[i + (up is not None)], k == 0)
     g(Vector((0, 0, -.1)), Vector((lean, 0, 1)).normalized(), H, trunk, 0); return wood, tips
+
+def spline(path, rad, sub):
+    """The path of a limb as (points, radii, length so far)."""
+    P = smooth_path(path, sub); n = len(path) - 1; R = []; S = [0]
+    for i in range(len(P)): t = i / (len(P) - 1) * n; k = min(int(t), n - 1); R.append(rad[k] + (rad[k + 1] - rad[k]) * (t - k))
+    for a, b in zip(P, P[1:]): S.append(S[-1] + (b - a).length)
+    return P, R, S
+
+def bark_uv(ob, limbs):
+    """Bark runs along each limb and closes round it, about .9 m a tile, whichever limb a face belongs to."""
+    me = ob.data; uv = me.uv_layers.get('UVMap') or me.uv_layers.new(name='UVMap'); seg = []
+    for q, (P, R, S) in enumerate(limbs):
+        d0 = (P[-1] - P[0]).normalized(); x = d0.orthogonal().normalized(); y = d0.cross(x); tiles = max(1, round(6.283 * R[len(R) // 2] / .9)); per = 6.283 * R[len(R) // 2] / tiles
+        for i in range(len(P) - 1): seg.append((P[i], P[i + 1] - P[i], R[i], R[i + 1], S[i], x, y, tiles, per, q))
+    A = np.array([s[0] for s in seg]); D = np.array([s[1] for s in seg]); LL = (D * D).sum(1) + 1e-9; R0 = np.array([s[2] for s in seg]); R1 = np.array([s[3] for s in seg])
+    for f in me.polygons:
+        c = np.array(f.center); t = np.clip(((c - A) * D).sum(1) / LL, 0, 1); off = np.linalg.norm(A + D * t[:, None] - c, axis=1) / (R0 + (R1 - R0) * t); k = int(off.argmin()); a, d, _, _, s0, x, y, tiles, per, q = seg[k]
+        def at(p):
+            u = (p - a).dot(d) / LL[k]; w = p - (a + d * u); return math.atan2(w.dot(y), w.dot(x)) / 6.2832, s0 + u * d.length
+        m = at(f.center)[0]
+        for li in f.loop_indices: g, v = at(me.vertices[me.loops[li].vertex_index].co); g -= round(g - m); uv.data[li].uv = (g * tiles, v / per)
+
+def timber(rnd, wood, deep, budget):
+    """Trunk and main limbs as one piece of wood: grown together where they fork, roots spreading at the foot; the thin branches are plain tubes that start inside it."""
+    thick = [(p, r) for d, p, r in wood if d < 2 and d <= deep]; thin = [(d, p, r) for d, p, r in wood if d >= 2 and d <= deep]; tr = wood[0][2][1]; obs = []; limbs = []
+    for i, (p, r) in enumerate(thick): o = tube('bark', p, r, seg=20 if i == 0 else 14, sub=5, cap=True); obs.append(o); limbs.append(spline(p, r, 5))
+    P, R, S = limbs[0]; phase = [rnd.uniform(0, 6.28) for _ in range(5)]
+    for v in obs[0].data.vertices: # flutes that open into roots
+        k = max(0, min(1, (v.co.z + .1) / (tr * 9))); a = math.atan2(v.co.y, v.co.x); lobe = .5 * math.sin(3 * a + phase[0]) + .35 * math.sin(5 * a + phase[1]) + .3 * math.sin(2 * a + phase[2]); foot = math.exp(-(v.co.z + .1) / (tr * 1.5)); c = min(P, key=lambda q: abs(q.z - v.co.z)); g = 1 + lobe * (.07 * (1 - k * .5) + .42 * foot) + .34 * foot; v.co.x = c.x + (v.co.x - c.x) * g; v.co.y = c.y + (v.co.y - c.y) * g
+    one = node('timber', obs); md = one.modifiers.new('r', 'REMESH'); md.mode = 'VOXEL'; md.voxel_size = tr / 9; md.use_smooth_shade = True; md = one.modifiers.new('s', 'SMOOTH'); md.factor = .5; md.iterations = 7; one = apply(one)
+    for v in one.data.vertices: n = v.normal; q = v.co / tr; h = math.sin(q.x * 2.1 + phase[3]) * math.sin(q.y * 2.3 + phase[4]) * math.sin(q.z * .9); v.co = v.co + n * (tr * .05 * h)
+    count = sum(len(f.vertices) - 2 for f in one.data.polygons); md = one.modifiers.new('d', 'DECIMATE'); md.ratio = min(1, budget / count); md.use_collapse_triangulate = True; one = apply(one); one.data.shade_smooth()
+    if not one.data.materials: slot(one, 'bark')
+    bark_uv(one, limbs); out = [one]
+    for d, p, r in thin: o = tube('bark', p, r, seg=[0, 0, 7, 5, 3][d] if deep == 4 else [0, 0, 5, 3, 3][d], sub=2 if d == 2 and deep == 4 else 1, cap=False); o.data.shade_smooth(); bark_uv(o, [spline(p, r, 2 if d == 2 else 1)]); out.append(o)
+    return out
 
 def crown(rnd, name, tips, cells, cards, size, droop, flat, dry=0, frac=1):
     bm = bmesh.new(); uvl = bm.loops.layers.uv.new('UVMap'); cl = bm.loops.layers.color.new('Color'); P = [t[0] for t in tips]; c = sum(P, Vector()) / len(P); ext = Vector([max(abs((p - c)[i]) for p in P) + size * .4 for i in range(3)]); order = list(range(len(tips))); rnd.shuffle(order)
@@ -98,13 +137,13 @@ def trees():
     for name in ([args[1]] if len(args) > 1 and args[1] in TREES else TREES):
         for lod, (frac, deep) in enumerate(((1, 4), (.36, 3), (.13, 2))):
             reset(); MATS['bark'] = ((.16, .12, .09), 0, .9, {}); MATS['foliage'] = ((.07, .15, .03), 0, .6, {}); seed, H, spread, tr, lift, lv, fork, lean, cells, cards, size, droop, flat = TREES[name]; wood, tips = grow(random.Random(seed), H, spread, tr, lift, lv, fork, lean, REACH.get(name, 1))
-            keep = [o for d, o in wood if d <= deep]; [bpy.data.objects.remove(o) for d, o in wood if d > deep]; cr = crown(random.Random(seed + 1), name, tips, cells, cards, size, droop, flat, DRY.get(name, 0), frac); out = name + ('_far%d' % lod if lod else ''); root = node(out, keep); me = root.data; uv = me.uv_layers.get('UVMap') or me.uv_layers.new(name='UVMap')
-            for l in me.loops: v = me.vertices[l.vertex_index]; uv.data[l.index].uv = (math.atan2(v.normal.y, v.normal.x) / 6.283 * 2, v.co.z * .6 + (v.co.x + v.co.y) * .3)
+            keep = timber(random.Random(seed + 2), wood, deep, (700 if name == 'tree_young' else 3000, 900, 260)[lod]); cr = crown(random.Random(seed + 1), name, tips, cells, cards, size, droop, flat, DRY.get(name, 0), frac); out = name + ('_far%d' % lod if lod else ''); root = node(out, keep); me = root.data; me.shade_smooth()
             if name == 'tree_euca': me.materials.clear(); MATS['bark_pale'] = ((.55, .5, .42), 0, .8, {}); slot(root, 'bark_pale')
             cr.parent = root; tri = lambda o: sum(len(p.vertices) - 2 for p in o.data.polygons); print('TREE', out, tri(root), tri(cr), [round(x, 1) for x in cr.dimensions])
             if PREV and lod != 1:
                 for n, f in (('foliage', OUT + '/Textures/foliage.png'), ('bark', ROOT + '/art/source/textures/bark_brown_02_diff.jpg')):
                     m = bpy.data.materials.get(n); nt = m.node_tree; b = next(x for x in nt.nodes if x.type == 'BSDF_PRINCIPLED'); t = nt.nodes.new('ShaderNodeTexImage'); t.image = bpy.data.images.load(f); nt.links.new(t.outputs[0], b.inputs['Base Color']); n == 'foliage' and nt.links.new(t.outputs[1], b.inputs['Alpha'])
+                if lod == 0: render(f'{PREV}/{out}_near.jpg', (-1.6, 3.2, 1.7), (0, 0, 2.2), res=(700, 900), lens=24, hdri=HD, samples=32)
                 render(f'{PREV}/{out}.jpg', (-9, 14, 1.8), (0, 0, 4), res=(560, 560), lens=30, hdri=HD, samples=32)
             export(root, f'{OUT}/{out}.fbx')
 
