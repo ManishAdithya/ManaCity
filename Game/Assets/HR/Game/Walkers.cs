@@ -19,7 +19,7 @@ namespace HR.Game
             public Lane lane, destination;
             public Walker second, third;
             public Vector3 pos, target, facing;
-            public float speed, phase, wait, inset, crossAt, elapsed, span;
+            public float speed, phase, wait, inset, crossAt, elapsed, span, crossingSpeed;
             public int sign;
             public bool active, crossing, returning, stands, walking, started, displayedWalk;
             public void Animate(bool moving)
@@ -36,7 +36,7 @@ namespace HR.Game
                 var state = moving ? walk : idle;
                 if (state==null) return;
                 state.normalizedTime = phase;
-                state.speed = moving ? speed/1.25f : .86f+phase*.28f;
+                state.speed = moving ? (crossing ? crossingSpeed : speed)/1.25f : .86f+phase*.28f;
             }
         }
 
@@ -305,9 +305,10 @@ namespace HR.Game
                     var f = (e.line[i]-e.line[i-1]).normalized;
                     if (Vector3.Dot(f,d)>-.93f) continue;
                     float s = Vector3.Dot(p.pos-e.line[i-1],f);
-                    if (s<0 || s>e.dist[i]-e.dist[i-1]) continue;
+                    if (s< -2 || s>e.dist[i]-e.dist[i-1]+2) continue;
                     var other = new Lane { edge=e, forward=true, s=e.dist[i-1]+s };
-                    if (other.s<other.Start || other.s>other.Stop) continue;
+                    if (other.Stop<=other.Start || other.s<other.Start-2 || other.s>other.Stop+2) continue;
+                    other.s = Mathf.Clamp(other.s,other.Start,other.Stop);
                     var delta = Kerb(other,p.inset)-p.pos;
                     float width = Vector3.Dot(delta,right);
                     if (width<l.edge.width+e.width+2*p.inset-.6f || width>=best || Mathf.Abs(Vector3.Dot(delta,d))>3) continue;
@@ -338,10 +339,11 @@ namespace HR.Game
             return Traffic.Main.SafeToCross(p.pos,across);
         }
 
-        void SetOff(Walker p,Vector3 across)
+        void SetOff(Walker p,Vector3 across,float speed)
         {
             p.target = across;
             p.span = Vector3.Distance(p.pos,across);
+            p.crossingSpeed = speed;
             p.stands = p.returning = false;
             p.crossing = true;
             p.wait = 0;
@@ -362,20 +364,30 @@ namespace HR.Game
             if (Hub.Signalled(l.Exit,l.edge.index) && Hub.SignalState(l.Exit,l.edge.index)!=HR.Core.Light.Red) return;
             // Retry a gap four times per second, even in a busy queue.
             if (Mathf.FloorToInt((p.wait-dt)*4)==Mathf.FloorToInt(p.wait*4)) return;
-            if (!Ready(p,out var across)) return;
+            if (!Ready(p,out var across))
+            {
+                // A continuous divider can end at the trimmed corner. Walk
+                // there on the pavement first and re-check the entire opening.
+                if (p.second==null && !CanCross(l.edge) && l.Stop-l.s>1 && p.wait>3)
+                {
+                    p.crossAt = l.Stop-.35f;
+                    p.wait = 0;
+                }
+                return;
+            }
             bool pair = Companion(p,p.second), trio = pair && Companion(p,p.third);
             Vector3 two = default, three = default;
             if (pair && !Ready(p.second,out two) || trio && !Ready(p.third,out three)) return;
-            SetOff(p,across);
-            if (pair) { SetOff(p.second,two); together++; }
-            if (trio) SetOff(p.third,three);
+            SetOff(p,across,p.speed);
+            if (pair) { SetOff(p.second,two,p.speed); together++; }
+            if (trio) SetOff(p.third,three,p.speed);
             p.second = p.third = null;
         }
 
         void Move(Walker p,float dt)
         {
             var l = p.lane;
-            float step = p.speed*dt;
+            float step = (p.crossing ? p.crossingSpeed : p.speed)*dt;
             if (!p.crossing)
             {
                 if (l.s==p.crossAt && (p.target-p.pos).sqrMagnitude<.0001f) { AtEnd(p,dt); return; }
@@ -420,6 +432,7 @@ namespace HR.Game
             p.body.position = Feet(next);
             if (!p.crossing || (p.target-next).sqrMagnitude>.0001f) return;
             p.crossing = false;
+            if (p.walk!=null) p.walk.speed = p.speed/1.25f;
             crossing.Remove(p);
             if (p.returning) { TurnBack(p); return; }
             p.lane = p.destination;
@@ -432,7 +445,7 @@ namespace HR.Game
             for (int i=0; i<crossing.Count; i++)
             {
                 var p = crossing[i];
-                if ((p.pos-pos).sqrMagnitude>24*24) continue;
+                if ((p.pos-pos).sqrMagnitude>40*40) continue;
                 // Guard the remaining path also against turning vehicles and
                 // lane changes, which a longitudinal following gap cannot see.
                 var span = p.target-p.pos;
@@ -449,15 +462,8 @@ namespace HR.Game
             for (int i=0; i<crossing.Count; i++)
             {
                 var p = crossing[i];
-                var delta = p.pos-pos;
-                if (delta.sqrMagnitude>32*32) continue;
-                float ahead = Vector3.Dot(delta,dir);
-                if (ahead<=0 || ahead-half.z-.55f>=gap) continue;
-                var right = RoadMath.Right(dir);
-                float side = Vector3.Dot(delta,right);
-                float end = Vector3.Dot(p.target-pos,right);
-                if (Mathf.Min(side,end)>half.x+Radius || Mathf.Max(side,end)<-half.x-Radius) continue;
-                gap = ahead-half.z-.55f;
+                if ((p.pos-pos).sqrMagnitude>50*50 || !RoadSurface.Connected(p.pos,pos)) continue;
+                gap = Mathf.Min(gap,Traffic.CrossingGap(p.pos,p.target,pos,dir,half));
             }
             return gap;
         }

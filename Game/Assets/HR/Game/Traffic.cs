@@ -558,20 +558,23 @@ namespace HR.Game
             return float.PositiveInfinity;
         }
 
+        // Test along the driver's path. Projecting a car onto an oblique zebra
+        // misses collisions where the nearest point is to one side of the bonnet.
+        public static float CrossingGap(Vector3 from,Vector3 to,Vector3 pos,Vector3 dir,Vector3 half)
+        {
+            var span = to-from;
+            span.y = 0;
+            if (span.sqrMagnitude<.00001f) span = RoadMath.Right(dir)*.004f;
+            var foot = new Vector3(.47f,0,span.magnitude*.5f+.47f);
+            return 24*ConflictTime(from+span*.5f-pos,dir*24,dir,half,span.normalized,foot);
+        }
+
         // Check approach speed as well as the currently empty crossing.
         public static bool Approaching(Vector3 from,Vector3 to,Vector3 pos,Vector3 dir,Vector3 half,float speed)
         {
-            if (!RoadSurface.Connected(from,pos)) return false;
-            var span = to-from;
-            // Use at least the same clearance here as the live reservation.
-            // Otherwise a tail already in the reservation can trap both parties.
-            if (Touch(from+span*.5f-pos,dir,half,span.normalized,
-                new Vector3(.6f,0,span.magnitude*.5f+.6f),0)) return true;
-            float t = Mathf.Clamp01(Vector3.Dot(pos-from,span)/Mathf.Max(.01f,span.sqrMagnitude));
-            var rel = from+span*t-pos;
-            float distance = Vector3.Dot(rel,dir);
-            return distance>=-half.z && distance<half.z+.8f+speed*.95f+speed*speed/5.5f
-                && Mathf.Abs(Vector3.Dot(rel,RoadMath.Right(dir)))<half.x+.8f;
+            if ((from-pos).sqrMagnitude>90*90 || !RoadSurface.Connected(from,pos)) return false;
+            float gap = CrossingGap(from,to,pos,speed<0 ? -dir : dir,half);
+            return gap<.2f+Mathf.Abs(speed)*.95f+speed*speed/5.5f;
         }
 
         internal bool SafeToCross(Vector3 from,Vector3 to)

@@ -220,6 +220,18 @@ namespace HR.Game.Tests
         }
 
         [Test]
+        public void ObliqueCrossingChecksTheWholeRoadAndTheApproachingBonnet()
+        {
+            var from = new Vector3(-7,0,2);
+            var to = new Vector3(7,0,16);
+            var car = new Vector3(.9f,.75f,2);
+            Assert.IsTrue(Traffic.Approaching(from,to,Vector3.zero,Vector3.forward,car,9));
+            Assert.IsFalse(Traffic.Approaching(from,to,Vector3.zero,Vector3.forward,car,1));
+            Assert.IsFalse(Traffic.Approaching(from,to,Vector3.zero,Vector3.back,car,9));
+            Assert.IsTrue(Traffic.Approaching(from,to,Vector3.zero,Vector3.back,car,-9));
+        }
+
+        [Test]
         public void SweptCornersWarnBeforeContactButIgnoreClearingTraffic()
         {
             var car = new Vector3(.9f,.8f,2);
