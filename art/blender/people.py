@@ -2,7 +2,7 @@
 blender -b --factory-startup -P art/blender/people.py -- riders [vehicle]|peds|textures [--preview dir]"""
 import sys, os; HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 import subprocess, zlib, glob, numpy as np; import json; from lib import *
-from mathutils import Quaternion
+from mathutils import Quaternion; from mathutils.bvhtree import BVHTree; from mathutils.interpolate import poly_3d_calc
 ROOT = os.path.abspath(os.path.join(HERE, '../..')); SRC = os.path.join(ROOT, 'art/source/people'); RES = os.path.join(ROOT, 'Game/Assets/Resources')
 args = sys.argv[sys.argv.index('--') + 1:]; PREV = args[args.index('--preview') + 1] if '--preview' in args else None
 HD = os.path.join(ROOT, 'art/source/hdris/kloofendal_48d_partly_cloudy_puresky.hdr')
@@ -39,6 +39,27 @@ class Person:
         s.rx('Spine', -lean * .5); s.rx('Spine1', -lean * .5); s.rx('Neck', lean * .6)
     def foot(s, side, at, pole=(.35, 1, .5)):
         k = -1 if side == 'L' else 1; at = Vector(at); s.ik(f'{side} Thigh', f'{side} Calf', f'{side} Foot', at + Vector((0, -.05, .10)), (k * pole[0], pole[1], pole[2])); s.aim(f'{side} Foot', f'{side} Toe0', s.head(f'{side} Foot') + Vector((k * .03, .13, -.075)))
+    def variants(s, poses):
+        """Other poses of the same body, for shape keys: {name: function that changes the pose}. Remembers where every vertex goes and how the head moves."""
+        W0 = s.arm.matrix_world.copy(); rest = {b.name: b.matrix_basis.copy() for b in s.arm.pose.bones}; hands = {k: (W0 @ s.b(f'{k} Hand').matrix).copy() for k in 'LR'}; h0 = (W0 @ s.b('Head').matrix).copy()
+        def verts(): me = bpy.data.meshes.new_from_object(s.mesh.evaluated_get(bpy.context.evaluated_depsgraph_get())); me.transform(s.mesh.matrix_world); a = np.empty(len(me.vertices) * 3); me.vertices.foreach_get('co', a); return a.reshape(-1, 3), me
+        s.base, s.base_mesh = verts(); s.keys = {}; s.heads = {}
+        for name, fn in poses.items():
+            fn(); s.keys[name] = verts()[0]; s.heads[name] = (s.arm.matrix_world @ s.b('Head').matrix) @ h0.inverted()
+            for b in s.arm.pose.bones: b.matrix_basis = rest[b.name]
+            s.arm.matrix_world = W0; upd()
+        s.hands = hands
+    def hold(s):
+        """Hands back where they were on the bar, whatever the body has done."""
+        for k in 'LR':
+            m = s.held[k]; s.ik(f'{k} UpperArm', f'{k} Forearm', f'{k} Hand', m.translation, ((-1 if k == 'L' else 1) * .55, -.35, -1)); s.b(f'{k} Hand').matrix = s.arm.matrix_world.inverted() @ m; upd()
+    def moved(s, out):
+        """Shape-key coordinates for the thinned-out copy of the body: every vertex rides on the nearest triangle of the full one."""
+        me = s.base_mesh; tree = BVHTree.FromPolygons([tuple(v) for v in s.base], [tuple(p.vertices) for p in me.polygons]); co = [v.co.copy() for v in out.data.vertices]; r = {n: [] for n in s.keys}
+        for v in co:
+            q, _, i, _ = tree.find_nearest(v); f = me.polygons[i].vertices; w = poly_3d_calc([Vector(s.base[k]) for k in f], q)
+            for n, a in s.keys.items(): d = sum((Vector(a[k] - s.base[k]) * u for k, u in zip(f, w)), Vector()); r[n].append(v + d)
+        return r
     def bake(s, name, tris=None, keep=None):
         ob = s.mesh
         if keep:
@@ -192,16 +213,41 @@ def riders():
         for i, (pid, hel, pal, load) in enumerate(RIDERS[vid]):
             reset(); p = Person(pid); p.sit(pos('Seat_Driver') + Vector((0, .02, -.02 if is_auto else 0)), 12 if is_auto else 15, .05 if is_auto else .085); extra = helmet(p, hel) if hel else []
             for s in 'LR': p.foot(s, pos('Peg_' + s)); p.grip(s, pos('Grip_' + s))
-            bodies = [p.bake('body', 4200)]
+            # other poses of the driver: left foot down, right foot down, lying into a left bend, looking left, braced for the brake
+            p.held = {k: (p.arm.matrix_world @ p.b(f'{k} Hand').matrix).copy() for k in 'LR'}; seat = pos('Seat_Driver')
+            def down(k):
+                def f(): p.rx('Spine', 5); p.foot(k, ((-.37 if k == 'L' else .37), seat.y + .20, .012), (.5, 1, .15)); p.hold()
+                return f
+            def lean(): p.turn('Spine', Quaternion((0, 1, 0), math.radians(-7))); p.turn('Spine1', Quaternion((0, 1, 0), math.radians(-5))); p.turn('Neck', Quaternion((0, 1, 0), math.radians(7))); p.hold()
+            def look(): p.turn('Neck', Quaternion((0, 0, 1), math.radians(16))); p.turn('Head', Quaternion((0, 0, 1), math.radians(26)))
+            def brace(): p.rx('Spine', -5); p.rx('Spine1', -4); p.rx('Neck', 7); p.hold()
+            p.variants({'Lean': lean, 'Look': look, 'Brace': brace} if is_auto else {'FootL': down('L'), 'FootR': down('R'), 'Lean': lean, 'Look': look, 'Brace': brace}); KEYS = {n: [] for n in p.keys}
+            bodies = [p.bake('body', 4200)]; mv = p.moved(bodies[0]); [KEYS[n].extend(mv[n]) for n in KEYS]
             if pal:
                 q = Person(pal); at = pos('Seat_Rear1') + (Vector((0, .02, -.02)) if is_auto else Vector((0, -.05, .02))); q.sit(at, 2 if is_auto else 10, .05 if is_auto else .085)
                 if is_auto: q.arm.matrix_world = Matrix.Translation((0, 0, 0)) @ q.arm.matrix_world
                 for s, k in (('L', -1), ('R', 1)):
                     q.foot(s, (at.x + k * .10, at.y + .62, .36) if is_auto else (k * .19, at.y + .24, .36)); knee = q.head(f'{s} Calf'); q.ik(f'{s} UpperArm', f'{s} Forearm', f'{s} Hand', knee + Vector((0, -.10, .09)), (k * .6, -.5, -.6))
-                bodies.append(q.bake('pal', 3600))
+                q.held = {k: (q.arm.matrix_world @ q.b(f'{k} Hand').matrix).copy() for k in 'LR'}
+                def qlean(): q.turn('Spine', Quaternion((0, 1, 0), math.radians(-6))); q.turn('Neck', Quaternion((0, 1, 0), math.radians(5))); q.hold()
+                def qlook(): q.turn('Head', Quaternion((0, 0, 1), math.radians(-18)))
+                def qbrace(): q.rx('Spine', -6); q.rx('Neck', 5); q.hold()
+                q.variants({'Lean': qlean, 'Look': qlook, 'Brace': qbrace}); bodies.append(q.bake('pal', 3600)); mv = q.moved(bodies[1]); [KEYS[n].extend(mv.get(n) or [v.co.copy() for v in bodies[1].data.vertices]) for n in KEYS]
+            for o in flat(extra):  # the helmet goes with the head
+                for n in KEYS: KEYS[n].extend(p.heads[n] @ v.co for v in o.data.vertices)
+            worn = len(extra)
             if load == 'box': b = pos('Seat_Rear1') + Vector((0, -.12, .235)); extra += [box('paint_yellow', (.42, .40, .42), b, .02), box('black', (.424, .404, .03), b + Vector((0, 0, .10)), .006), box('plate_white', (.26, .008, .16), b + Vector((0, -.202, -.03)), .004), both(box('lamp', (.012, .41, .012), b + Vector((.212, 0, -.12)), .002))]
             if load == 'can': b = pos('Seat_Rear1') + Vector((0, -.08, .04)); extra += [cyl('water_can', b, b + Vector((0, 0, .30)), .135, seg=28, bevel=.02), cyl('water_can', b + Vector((0, 0, .30)), b + Vector((0, 0, .37)), .12, .045, seg=28), cyl('plate_white', b + Vector((0, 0, .37)), b + Vector((0, 0, .41)), .032, seg=20), [torus('water_can', b + Vector((0, 0, z)), .134, .007, 'Z', seg=28, rseg=6) for z in (.08, .15, .22)]]
-            root = node(f'{vid}_{i}', bodies + extra); export(root, f'{RES}/Riders/{vid}_{i}.fbx')
+            for o in flat(extra[worn:]):
+                for n in KEYS: KEYS[n].extend(v.co.copy() for v in o.data.vertices)
+            root = node(f'{vid}_{i}', bodies + extra); assert all(len(k) == len(root.data.vertices) for k in KEYS.values()), (vid, i, len(root.data.vertices), {n: len(k) for n, k in KEYS.items()}); root.shape_key_add(name='Basis', from_mix=False)
+            for n, k in KEYS.items(): sk = root.shape_key_add(name=n, from_mix=False); sk.data.foreach_set('co', np.array([tuple(c) for c in k]).ravel())
+            export(root, f'{RES}/Riders/{vid}_{i}.fbx')
+            if PREV and KEYS and i < 2:
+                for n in KEYS:
+                    for kb in root.data.shape_keys.key_blocks: kb.value = 1 if kb.name == n else 0
+                    render(f'{PREV}/k_{vid}_{i}_{n}.jpg', (-1.9, 2.6, 1.6), (0, 0, .85), res=(420, 420), lens=46, hdri=HD, samples=10)
+                for kb in root.data.shape_keys.key_blocks: kb.value = 0
             if PREV:
                 for o in list(bpy.data.objects): o.name = 'rider_' + o.name
                 if os.path.exists(f'{PREV}/{vid}.blend'):
