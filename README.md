@@ -109,15 +109,15 @@ Road layout, mapped footprints and the position of named public places come from
 
 ## Tests
 - **Roads.** A box the size of a vehicle is driven down all mapped roads: 31,364 mapped road pieces and 118,717 turns checked, none blocked.
-- **Traffic.** Every vehicle watched for 3 minutes at 9 places. No vehicle stood for over a minute, none crossed on red, and none overlapped; the longest wait away from a red light was 28 seconds. A vehicle that is stuck for 25 seconds out of your sight is replaced. Two of the places, Alwal and Quthbullapur, had no signal to test. Two 10-minute runs, at Suchitra and Bowenpally, also passed.
+- **Traffic.** Every vehicle watched for 3 minutes at 9 places. No vehicle stood for over a minute, none crossed on red, and none overlapped; the longest wait away from a red light was 27 seconds. Behind a rider who stands still in the lane, checked at three places, it was 40 seconds. A vehicle that is stuck for 25 seconds out of your sight is replaced. Two of the places, Alwal and Quthbullapur, had no signal to test. Two 10-minute runs, at Suchitra and Bowenpally, also passed, with a longest wait of 47 seconds at Bowenpally.
 - **Frame rate.** One computer: Intel Core i5-12500H, NVIDIA RTX 3050 Laptop GPU (4 GB), 16 GB memory, Windows 11. 1920x1080, high quality, 22 seconds of self-riding from each of the 8 starts, 29 December 2026. "Late" is the share of frames that missed their turn on the screen.
 
 | | Average fps | Slowest 1% of frames | Late frames | Graphics card per frame | Worst frame, average of the starts |
 |---|---|---|---|---|---|
 | Version 1.2 | 59.8 | 48.4 | 1.2% | 13.2 ms | 32 ms |
-| Version 2 | 60.0 | 58.6 | 0.05% | 10.1 ms | 20 ms |
+| Version 2 | 60.0 | 60.0 | 0% | 10.3 ms | 17 ms |
 
-Both versions are held at 60 fps on purpose (Settings > Frame pace can lift this). The worst single frame of version 2 was 33 ms, at Quthbullapur. An earlier build of version 2 the same day had one hitch of 217 ms at Jeedimetla, which did not come back in three repeats.
+Both versions are held at 60 fps on purpose (Settings > Frame pace can lift this). The table shows the run of the finished build. Single hitches still happen now and then: in four further runs at Suchitra Junction the same day, the worst frames were 125, 33, 83 and 25 ms. The game itself was not busy in those frames, so other programs may be the cause, but that is not proven.
 
 ## Releases
 `bash tools/release.sh all v2.0.0` packs a finished build into a ZIP, unpacks it in a folder outside the repository, compares every file, lets the game ride itself there, and creates a GitHub release **draft** from `docs/releases/v2.0.0.md`. It never publishes. For a new version: tag it, add one line to the script and write its notes.
