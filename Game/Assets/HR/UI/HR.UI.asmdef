@@ -1,0 +1,5 @@
+{
+  "name": "HR.UI",
+  "rootNamespace": "HR.UI",
+  "references": [ "HR.Core", "HR.Game", "Chowrastha.UI", "Unity.TextMeshPro", "UnityEngine.UI" ]
+}

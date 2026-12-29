@@ -1,0 +1,25 @@
+# Areas as people here call them. The riding display, the minimap, the map and the directions use these names first.
+# name | east | north | reach in metres | main (used for "Towards ...") or local
+# Positions come from OpenStreetMap (place names, bus stops, junctions). Metres from Suchitra Junction.
+Suchitra | 0 | 0 | 950 | main
+Kompally | 1480 | 4450 | 1500 | main
+Alwal | 3425 | 302 | 850 | main
+Bowenpally | -390 | -3800 | 1200 | main
+Pet Basheerabad | 426 | 1700 | 700 | local
+Quthbullapur | -1877 | 577 | 800 | main
+Jeedimetla Village | 218 | 1123 | 200 | local
+Jeedimetla | -3839 | 3002 | 900 | main
+Old Alwal | 2562 | 723 | 420 | local
+Lothkunta | 4133 | -429 | 400 | local
+Venkatapuram | 2942 | -366 | 300 | local
+Macha Bolarum | 3817 | 1732 | 500 | local
+Bolarum | 4131 | 3355 | 1000 | main
+Tirumalagiri | 3222 | -2747 | 750 | main
+Lal Bazaar | 3697 | -2068 | 300 | local
+Shapur Nagar | -3105 | 1682 | 550 | local
+Chintal | -2571 | -444 | 600 | local
+IDPL | -2636 | -2091 | 600 | local
+Balanagar | -3100 | -3700 | 700 | main
+Ferozguda | -1589 | -3860 | 400 | local
+Sikh Village | 1135 | -4360 | 400 | local
+Doolapally | -933 | 5187 | 750 | local

@@ -1,5 +1,5 @@
 using System.Linq;
-﻿using HR.Core;
+using HR.Core;
 using UnityEngine;
 
 namespace HR.Game
@@ -20,8 +20,17 @@ namespace HR.Game
         float nextCheck, wrongTime, lastCombo, lastRed, clean, nextRoute;
         int crashes, misses, resets;
         Lane lane, target;
-        public string location, targetName;
+        /// The area people would name, where the road leads, and the smaller detail: a known building, the colony or the road.
+        public string area = "", towards = "", location = "", targetName;
         public bool guiding, browsing;
+        /// Seconds since midnight on the clock of this ride.
+        public float clock = Directions.Evening;
+        /// Everything ridden since the start, either way of play.
+        public float ridden;
+        /// Counted up when it happens, so the screen can say so.
+        public int reroutes, arrivals;
+        public float SecondsLeft => guiding ? routeSeconds*(lastDistance>1 ? Mathf.Clamp01(distance/lastDistance) : 0) : 0;
+        float routeSeconds;
         Vector3 previousNose;
         float lastDistance;
         Vector3 routedFrom;
@@ -37,8 +46,43 @@ namespace HR.Game
             finish.Pose(out destination,out _);
             routedFrom = rider.transform.position;
             distance = lastDistance = nav.distance;
+            routeSeconds = nav.Seconds(rider.auto);
             nextRoute = Time.time+2;
             return true;
+        }
+
+        /// The route from where the rider is, without riding it yet.
+        public Navigation Plan(Lane finish)
+        {
+            var plan = new Navigation(map.world);
+            var from = screen==ScreenMode.Start ? map.starts[map.selected] : map.Under(rider.transform.position,rider.transform.forward);
+            return plan.Guide(from,finish) ? plan : null;
+        }
+
+        public void Clear()
+        {
+            if (rush) return;
+            guiding = false;
+            nav.points.Clear();
+            nav.steps.Clear();
+            distance = 0;
+        }
+
+        public void Browse(bool on)
+        {
+            browsing = on;
+            Show(screen);
+        }
+
+        /// Behind the main menu the vehicle stands at the kerb of the chosen start and the traffic goes past.
+        public void Park()
+        {
+            var spot = map.starts[map.selected];
+            spot.Pose(out var p,out var d);
+            RoadMath.Sample(spot.edge,spot.forward ? spot.s : spot.edge.length-spot.s,out var middle,out _);
+            float edge = spot.edge.width*.5f-rider.model.half.x-.35f;
+            rider.Warp(middle-RoadMath.Right(d)*edge,Quaternion.LookRotation(d));
+            Traffic.Main.Restart();
         }
 
         public static bool Crossed(Vector3 before,Vector3 now,SignalHead h,RoadEdge e)
@@ -65,10 +109,13 @@ namespace HR.Game
 
         public void Show(ScreenMode mode)
         {
+            if (mode==ScreenMode.Start && screen!=ScreenMode.Start || mode==ScreenMode.Start && !parked) { parked = true; rider.controlled = false; RiderView.Cinematic = guiding = browsing = false; nav.points.Clear(); Park(); }
+            else if (mode!=ScreenMode.Start) parked = false;
             screen = mode;
-            Time.timeScale = mode==ScreenMode.Playing ? 1 : 0;
+            Time.timeScale = !browsing && (mode==ScreenMode.Playing || mode==ScreenMode.Start) ? 1 : 0;
         }
 
+        bool parked;
         public void StartRide(bool timed)
         {
             rush = timed;
@@ -77,6 +124,8 @@ namespace HR.Game
             previous = Hub.StartPosition;
             previousNose = previous+rider.transform.forward*rider.model.half.z;
             guiding = browsing = false;
+            clock = Directions.Evening;
+            ridden = 0;
             crashes = rider.crashes;
             resets = rider.resets;
             misses = Traffic.Main.nearMisses;
@@ -98,6 +147,7 @@ namespace HR.Game
                 targetName = map.names[goal];
                 guiding = true;
                 distance = lastDistance = nav.distance;
+                routeSeconds = nav.Seconds(rider.auto);
                 remaining = 40+distance/10;
             }
             string requested = Streets.Arg("-destination");
@@ -121,14 +171,9 @@ namespace HR.Game
 
         void Update()
         {
-            if (browsing) return;
-            if (Streets.Down(KeyCode.Escape) && (!automation || Streets.Arg("-press")!=null))
-            {
-                if (screen==ScreenMode.Playing) Show(ScreenMode.Paused);
-                else if (screen==ScreenMode.Paused) Show(ScreenMode.Playing);
-            }
-            if (screen!=ScreenMode.Playing || Signals.ReplayTime>=0 || !Hub.WorldReady()) return;
+            if (browsing || screen!=ScreenMode.Playing || Signals.ReplayTime>=0 || !Hub.WorldReady()) return;
             float dt = Time.deltaTime;
+            clock += dt;
             Vector3 p = rider.transform.position;
             Vector3 nose = p+rider.transform.forward*rider.model.half.z;
             if (resets!=rider.resets)
@@ -142,8 +187,11 @@ namespace HR.Game
             {
                 lane = map.Under(p,rider.transform.forward);
                 nextCheck = Time.time+.25f;
-                string street = Streets.Street(map.world,lane.edge), area = map.Neighbourhood(p);
-                location = street.Length==0 ? area : area.Length==0 ? street : street+"  /  "+area;
+                string street = Streets.Street(map.world,lane.edge), colony = map.Neighbourhood(p), near = Areas.Landmark(p,110);
+                area = map.areas.Name(p);
+                towards = map.areas.Towards(lane);
+                if (area.Length==0) area = colony.Length>0 ? colony : street;
+                location = Areas.Suchitra(p) ? "Suchitra Junction" : near.Length>0 ? "Near "+near : colony.Length>0 && colony!=area ? colony : street;
                 lane.Pose(out _,out var dir);
                 bool was = wrong;
                 wrong = Vector3.Dot(dir,rider.transform.forward)<-.45f && Hub.PlayerSpeed>2;
@@ -151,17 +199,25 @@ namespace HR.Game
                 if (guiding && Time.time>=nextRoute && (p-routedFrom).sqrMagnitude>16)
                 {
                     routedFrom = p;
-                    if (nav.Guide(lane,target)) distance = lastDistance = nav.distance;
+                    float expected = distance;
+                    bool off = nav.route.Count>0 && !nav.route.Exists(l => l.edge==lane.edge);
+                    if (nav.Guide(lane,target))
+                    {
+                        distance = lastDistance = nav.distance;
+                        routeSeconds = nav.Seconds(rider.auto);
+                        if (off && distance>expected+60 && !wrong) { reroutes++; Debug.Log($"HR NEW ROUTE {expected:F0} m was left, {distance:F0} m now"); }
+                    }
                     else distance = Vector3.Distance(p,destination);
                     nextRoute = Time.time+1.5f;
                 }
             }
             float travel = Vector3.Distance(p,previous);
             previous = p;
+            ridden += travel;
             if (guiding) distance = Mathf.Max(0,distance+(wrong ? travel : -travel));
             if (!rush)
             {
-                if (guiding && (destination-p).sqrMagnitude<144) { guiding = false; nav.points.Clear(); }
+                if (guiding && Arrived(p,rider.transform.forward,destination,target)) { arrivals++; Debug.Log($"HR ARRIVED {targetName} {Vector3.Distance(p,destination):F0} m away"); Clear(); }
                 return;
             }
             if (travel>0 && Time.time-lastRed>1)
@@ -179,6 +235,16 @@ namespace HR.Game
             remaining -= dt;
             if (Hub.PlayerSpeed<0) travel = 0;
             Award(travel,dt,p);
+        }
+
+        /// There, or beside it on a road that runs the same way: from the main road a place on the service road is reached too, from across the divider it is not.
+        public static bool Arrived(Vector3 at,Vector3 heading,Vector3 destination,Lane target)
+        {
+            float d = (destination-at).sqrMagnitude;
+            if (d<144) return true;
+            if (d>35*35 || target.edge==null) return false;
+            target.Pose(out _,out var way);
+            return Vector3.Dot(way,heading)>.8f;
         }
 
         void Red() { reds++; Penalize(150); }

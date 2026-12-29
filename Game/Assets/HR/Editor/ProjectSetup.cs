@@ -24,7 +24,7 @@ namespace HR.EditorTools
         public static void Run()
         {
             foreach (var d in new[] { Mats, Res + "World", "Assets/Scenes", "Assets/Settings" }) Directory.CreateDirectory(d); AssetDatabase.Refresh();
-            if (File.Exists(Scene)) EditorSceneManager.OpenScene(Scene); Pipeline(); Textures(); var mats = Materials(); Models(mats); Library(mats); MainScene(); Player(); AssetDatabase.SaveAssets(); Debug.Log("HR SETUP DONE");
+            if (File.Exists(Scene)) EditorSceneManager.OpenScene(Scene); Pipeline(); Textures(); var mats = Materials(); Models(mats); Library(mats); UiPrefabs.Run(); MainScene(); Player(); AssetDatabase.SaveAssets(); Debug.Log("HR SETUP DONE");
         }
 
         static void Pipeline()
@@ -155,7 +155,7 @@ namespace HR.EditorTools
         [MenuItem("Hyderabad Rush/Build Windows game")]
         public static void Build()
         {
-            var r = BuildPipeline.BuildPlayer(new BuildPlayerOptions { scenes = new[] { Scene }, locationPathName = "../Builds/V2/ManaCity6PM.exe", target = BuildTarget.StandaloneWindows64, options = BuildOptions.CompressWithLz4 });
+            var r = BuildPipeline.BuildPlayer(new BuildPlayerOptions { scenes = new[] { Scene }, locationPathName = "../Builds/V2/Chowrastha.exe", target = BuildTarget.StandaloneWindows64, options = BuildOptions.CompressWithLz4 });
             Debug.Log($"HR BUILD {r.summary.result} {r.summary.totalSize / 1048576} MB, {r.summary.totalErrors} errors"); if (Application.isBatchMode) EditorApplication.Exit(r.summary.result == BuildResult.Succeeded ? 0 : 1);
         }
     }

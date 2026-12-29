@@ -8,6 +8,8 @@ namespace HR.Game
     {
         public int Order => -890;
         public static bool Cinematic;
+        /// 1 is the shake as made, 0 holds the view still.
+        public static float Shake = 1;
         Camera rear, view;
         readonly Material[] mirrors = new Material[2];
         internal readonly RenderTexture[] feeds = new RenderTexture[2];
@@ -49,11 +51,14 @@ namespace HR.Game
             float dt = Time.deltaTime;
             phase += dt*(33+s.speed*4);
             float shake = Mathf.Sin(phase)*.0014f + (Mathf.PerlinNoise(phase*.13f,0)-.5f)*s.speed*.001f;
-            shake += bike.impact*Mathf.Sin(phase)*.045f;
-            look = Mathf.MoveTowards(look,!bike.controlled && Input.GetKey(KeyCode.C) ? 180 : 0,dt*680);
+            shake = (shake+bike.impact*Mathf.Sin(phase)*.045f)*Shake;
+            look = Mathf.MoveTowards(look,!bike.controlled && Ride.Main && Ride.Main.screen==ScreenMode.Playing && Keys.Held(Act.LookBack) ? 180 : 0,dt*680);
             Vector3 eye = m.eye ? m.eye.position : m.root.TransformPoint(0,bike.auto ? 1.43f : 1.54f,-.15f);
-            m.Outside(Cinematic);
-            if (Cinematic)
+            bool menu = Ride.Main && Ride.Main.screen==ScreenMode.Start;
+            m.Outside(Cinematic || menu);
+            view.fieldOfView = menu ? 34 : 73;
+            if (menu) Portrait(t);
+            else if (Cinematic)
             {
                 Vector3 target = t.TransformPoint(1.8f,2.3f,-5.8f);
                 if (Physics.Linecast(eye,target,out var hit,1<<Layers.Static)) target = hit.point+hit.normal*.2f;
@@ -68,7 +73,7 @@ namespace HR.Game
             if (still!=null && still.Length>5) view.fieldOfView = still[5];
             if (still!=null) transform.SetPositionAndRotation(new Vector3(still[0],still[1],still[2]),Quaternion.Euler(still[4],still[3],0));
             int frame = Time.frameCount;
-            rear.enabled = !offMirrors && Rider.Quality>0 && m.glass.Count>0 && (frame&1)==0 && !Cinematic;
+            rear.enabled = !offMirrors && Rider.Quality>0 && m.glass.Count>0 && (frame&1)==0 && !Cinematic && !menu;
             if (!rear.enabled) return;
             int side = (frame>>1)&1;
             foreach (var pane in m.glass)
@@ -92,6 +97,19 @@ namespace HR.Game
             }
             rear.enabled = false;
         }
+        /// The main menu looks across the road at the parked vehicle, which stands to the right of the menu.
+        void Portrait(Transform t)
+        {
+            float sway = Mathf.Sin(Time.unscaledTime*.13f);
+            Vector3 body = t.position+Vector3.up*(Rider.Main.auto ? .95f : .82f), spot = t.TransformPoint(-2.1f+sway*.12f,1.2f+sway*.05f,4.9f);
+            if (Physics.Linecast(body,spot,out var hit,1<<Layers.Static)) spot = Vector3.MoveTowards(hit.point,body,.25f);
+            float near = Vector3.Distance(spot,body), across = view.aspect*Mathf.Tan(view.fieldOfView*.5f*Mathf.Deg2Rad);
+            view.fieldOfView = Mathf.Clamp(34*5.4f/Mathf.Max(1.5f,near),34,64);
+            // turned so that the vehicle comes to stand a little right of the middle
+            var towards = Quaternion.LookRotation(body-spot);
+            transform.SetPositionAndRotation(spot,Quaternion.Euler(towards.eulerAngles.x-1.5f,towards.eulerAngles.y-Mathf.Atan(across*.3f)*Mathf.Rad2Deg,0));
+        }
+
         void OnDestroy()
         {
             foreach (var feed in feeds) if (feed) { feed.Release(); Destroy(feed); }

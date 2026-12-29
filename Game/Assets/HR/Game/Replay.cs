@@ -22,6 +22,8 @@ namespace HR.Game
         Frame[] tape;
         Frame resume;
         Rider rider;
+        /// The last minute is being shown again.
+        public static bool Showing => Signals.ReplayTime>=0;
         bool playback, menu, autoplay, perf, shots, done, stopped;
         int head, count, remaining, index, version, photo, routeIndex;
         string folder;
@@ -61,7 +63,7 @@ namespace HR.Game
             menu = Streets.Arg("-menu")!=null;
             autoplay = Streets.Arg("-autoplay")!=null && Streets.Arg("-keys")==null && !menu;
             folder = Streets.Arg("-shots");
-            shots = !string.IsNullOrEmpty(folder);
+            shots = !string.IsNullOrEmpty(folder) && Streets.Arg("-at")==null; // the screens take their own pictures then
             perf = Streets.Arg("-perf")!=null;
             if (!shots) folder = Application.persistentDataPath;
             if (perf || shots) Directory.CreateDirectory(folder);
@@ -251,7 +253,7 @@ namespace HR.Game
 
         void Update()
         {
-            if (Streets.Down(KeyCode.F10)) RiderView.Cinematic = !RiderView.Cinematic;
+            if (Ride.Main.screen==ScreenMode.Playing && !Ride.Main.browsing && Keys.Down(Act.Cinematic)) RiderView.Cinematic = !RiderView.Cinematic;
             if (Ride.Main.screen!=ScreenMode.Playing && !menu)
             {
                 if (playback) StopReplay();
@@ -259,7 +261,7 @@ namespace HR.Game
                 return;
             }
             stopped = false;
-            if (Streets.Down(KeyCode.F9) && count>0)
+            if (!Ride.Main.browsing && Keys.Down(Act.Replay) && count>0)
             {
                 if (playback) StopReplay();
                 else

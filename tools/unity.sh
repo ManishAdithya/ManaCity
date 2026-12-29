@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
-# Runs Unity headless on Game/. Usage: bash tools/unity.sh setup|build|probe|test|audit
+# Runs Unity headless on Game/. Usage: bash tools/unity.sh setup|ui|build|probe|test|audit
 cd "$(dirname "$0")/.." || exit 1
 . tools/lock.sh
 U="/c/Program Files/Unity/Hub/Editor/6000.3.31f1/Editor/Unity.exe"; P="$(cygpath -w "$PWD/Game")"; mkdir -p Builds; L="Builds/unity-$1.log"; W="$(cygpath -w "$PWD/$L")"
 case "$1" in
   setup) "$U" -batchmode -quit -projectPath "$P" -executeMethod HR.EditorTools.ProjectSetup.Run -logFile "$W" ;;
+  ui) "$U" -batchmode -projectPath "$P" -executeMethod HR.EditorTools.UiPrefabs.RunAndBuild -logFile "$W" ;;
   build) "$U" -batchmode -projectPath "$P" -executeMethod HR.EditorTools.ProjectSetup.Build -logFile "$W" ;;
   probe) "$U" -batchmode -quit -projectPath "$P" -executeMethod HR.EditorTools.Probe.Run -logFile "$W" ;;
   audit) "$U" -batchmode -nographics -quit -projectPath "$P" -executeMethod HR.EditorTools.Audit.Run -logFile "$W" ;;

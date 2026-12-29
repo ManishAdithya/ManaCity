@@ -22,10 +22,11 @@ namespace HR.Game
         public int Order => -1000;
         public static Streets Map;
         public WorldData world;
-        public readonly string[] names = { "Suchitra Circle", "Kompally", "Pet Basheerabad", "Alwal",
-            "Bolarum", "Bowenpally", "Jeedimetla", "Quthbullapur" };
+        public readonly string[] names = { "Suchitra Junction", "Kompally", "Pet Basheerabad", "Alwal",
+            "Bolarum", "Bowenpally", "Jeedimetla Village", "Quthbullapur" };
         public readonly Lane[] starts = new Lane[8];
         public int selected;
+        public Areas areas;
         public readonly List<MapPoint> places = new(), landmarks = new();
 
         public string Neighbourhood(Vector3 p)
@@ -67,6 +68,7 @@ namespace HR.Game
         {
             Map = this;
             world = w;
+            areas = Areas.Read(w);
             foreach (var point in w.points)
             {
                 if (string.IsNullOrWhiteSpace(point.name)) continue;
@@ -109,6 +111,10 @@ namespace HR.Game
             Select(selected);
         }
 
+        /// Seconds on the clock of scripted keys, clicks and pictures: since launch, or since the city was there when a run takes pictures at set times (-at).
+        public static float Clock => Time.unscaledTime-Zero;
+        public static float Zero;
+
         /// A key press from the keyboard, or one scripted for tests: -press M@5,F9@20 (key @ seconds since launch).
         public static bool Down(KeyCode key)
         {
@@ -118,11 +124,26 @@ namespace HR.Game
             {
                 int at = press.IndexOf('@');
                 if (at<1 || !Enum.TryParse(press.Substring(0,at),out KeyCode wanted) || wanted!=key) continue;
-                float when = float.Parse(press.Substring(at+1),System.Globalization.CultureInfo.InvariantCulture);
-                if (when<=Time.unscaledTime && when>Time.unscaledTime-Time.unscaledDeltaTime) { Debug.Log($"HR PRESS {key}"); return true; }
+                float when = Number(press.Substring(at+1).Split('+')[0]);
+                if (when<=Clock && when>Clock-Time.unscaledDeltaTime) { Debug.Log($"HR PRESS {key}"); return true; }
             }
             return false;
         }
+        /// A key held down, or a scripted one: -press H@5+2 holds H for two seconds.
+        public static bool Held(KeyCode key)
+        {
+            if (Input.GetKey(key)) return true;
+            presses ??= (Arg("-press") ?? "").Split(',',StringSplitOptions.RemoveEmptyEntries);
+            foreach (var press in presses)
+            {
+                int at = press.IndexOf('@'), plus = press.IndexOf('+');
+                if (at<1 || plus<at || !Enum.TryParse(press.Substring(0,at),out KeyCode wanted) || wanted!=key) continue;
+                float from = Number(press.Substring(at+1,plus-at-1)), time = Clock;
+                if (time>=from && time<from+Number(press.Substring(plus+1))) return true;
+            }
+            return false;
+        }
+        static float Number(string s) => float.Parse(s,System.Globalization.CultureInfo.InvariantCulture);
         static string[] presses;
 
         public static string Arg(string key)

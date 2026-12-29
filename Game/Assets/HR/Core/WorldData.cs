@@ -38,11 +38,13 @@ namespace HR.Core
         public string attribution; public double originLat, originLon; public float tileSize; public string[] tiles;
         public RoadNode[] nodes; public RoadEdge[] edges; public Area[] areas; public MapPoint[] points; public Place[] places = new Place[0]; public Rail[] rails = new Rail[0]; public Spot[] quiet = new Spot[0];
 
-        static string Root => Path.Combine(Application.streamingAssetsPath, "World");
+        public static string Root => Path.Combine(Application.streamingAssetsPath, "World");
 
-        public static WorldData Load()
+        public static WorldData Load() => Load(Root);
+        /// Safe on any thread.
+        public static WorldData Load(string root)
         {
-            var w = JsonUtility.FromJson<WorldData>(File.ReadAllText(Path.Combine(Root, "world.json")));
+            var w = JsonUtility.FromJson<WorldData>(File.ReadAllText(Path.Combine(root, "world.json")));
             for (int i = 0; i < w.edges.Length; i++)
             {
                 var e = w.edges[i]; e.index = i;

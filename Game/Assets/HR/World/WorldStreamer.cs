@@ -39,7 +39,7 @@ namespace HR.World
             lib = Library.Get; if (!lib) { Debug.LogError("World library missing: run HR.EditorTools.ProjectSetup.Run"); return; }
             TileBuilder.Measure(lib); TileBuilder.ReadStrays(System.IO.Path.Combine(Application.streamingAssetsPath, "World", "strays.txt")); paints = Resources.LoadAll<Material>("Paints"); S = w.tileSize; index = new CityIndex(w); gate = new SemaphoreSlim(Mathf.Clamp(SystemInfo.processorCount / 4, 1, 3)); void Know(string t) { int at = t.IndexOf('_', 1); known.Add(Id(int.Parse(t.Substring(0, at)), int.Parse(t.Substring(at + 1)))); } foreach (var t in w.tiles) Know(t); foreach (var k in index.edgesByTile.Keys) Know(k);
             GameObject Of(GameObject[] a, int i) => a != null && i < a.Length ? a[i] : null; for (int i = 0; i < parts.Length; i++) { parts[i] = Collect(Of(lib.props, i)); far1[i] = Collect(Of(lib.far1, i)); far2[i] = Collect(Of(lib.far2, i)); }
-            Hub.WorldReady = Ready; Hub.ApplyQuality += Quality; Quality(2); Signs(w);
+            Hub.WorldReady = Ready; Hub.WorldLoaded = Loaded; Hub.ApplyQuality += Quality; Quality(2); Signs(w);
         }
         volatile bool closing; int working;
         void OnDestroy() { Hub.ApplyQuality -= Quality; Settle(); }
@@ -60,6 +60,7 @@ namespace HR.World
         (int, int) At(Vector3 p) => (Mathf.FloorToInt(p.x / S), Mathf.FloorToInt(p.z / S));
         /// Asked by every moving thing in every step, so the answer is kept until the rider changes tile or a tile comes or goes.
         bool Ready() { var (cx, cz) = At(Focus); if (cx == readyX && cz == readyZ && readyFor == changes) return ready; readyX = cx; readyZ = cz; readyFor = changes; for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) { long k = Id(cx + i, cz + j); if (known.Contains(k) && !live.ContainsKey(k)) { filling = true; return ready = false; } } if (filling && !Full(cx, cz)) return ready = false; filling = false; return ready = true; }
+        float Loaded() { if (Ready()) return 1; var (cx, cz) = At(Focus); int all = 0, up = 0; for (int i = -radius; i <= radius; i++) for (int j = -radius; j <= radius; j++) { long k = Id(cx + i, cz + j); if (!Near(i, j) || !known.Contains(k)) continue; all++; if (live.ContainsKey(k)) up++; } return all == 0 ? 1 : up / (float)all; }
         int readyX, readyZ, readyFor = -1, changes; bool ready;
         /// After a start or a jump the whole view is loaded before the ride goes on, so nothing is still being built while riding.
         volatile bool filling = true;

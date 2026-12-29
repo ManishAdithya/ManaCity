@@ -27,7 +27,7 @@ namespace HR.Core
     /// Everything the two halves of the game share at runtime.
     public static class Hub
     {
-        public const string Title = "Mana City, 6 PM";
+        public const string Title = "Chowrastha";
         public static WorldData World;
         // --- set by HR.Game ---
         public static Transform Player;                 // moves with the ridden vehicle; streaming follows it
@@ -40,6 +40,9 @@ namespace HR.Core
         public static Vector3 StartPosition; public static Quaternion StartRotation = Quaternion.identity;
         // --- set by HR.World ---
         public static Func<bool> WorldReady = () => true;       // colliders exist around Player
+        /// How much of the surroundings is in place after a start or a jump, 0..1.
+        public static Func<float> WorldLoaded = () => 1;
+        public static float Brightness;                         // stops of light added to the picture, set by the player
         public static Action<int> ApplyQuality = q => { };       // 0 low, 1 medium, 2 high
         /// Profiling aid: -off planar,ssao,shadows,post,props,traffic,mirrors
         public static bool Off(string what) { var a = Environment.GetCommandLineArgs(); int i = Array.IndexOf(a, "-off"); return i >= 0 && i + 1 < a.Length && a[i + 1].Split(',').Contains(what); }
@@ -72,9 +75,13 @@ namespace HR.Core
 
     public class Bootstrap : MonoBehaviour
     {
-        void Start()
+        /// Raised just before the city is read from disk, so something can be on the screen by then.
+        public static event Action Starting;
+        System.Collections.IEnumerator Start()
         {
-            Hub.World = WorldData.Load();
+            Starting?.Invoke(); yield return null; yield return null;
+            string root = WorldData.Root; var read = System.Threading.Tasks.Task.Run(() => WorldData.Load(root)); while (!read.IsCompleted) yield return null;
+            Hub.World = read.GetAwaiter().GetResult(); yield return null;
             var types = AppDomain.CurrentDomain.GetAssemblies().Where(a => a.GetName().Name.StartsWith("HR."))
                 .SelectMany(a => a.GetTypes()).Where(t => !t.IsAbstract && typeof(IGameSystem).IsAssignableFrom(t) && typeof(MonoBehaviour).IsAssignableFrom(t));
             foreach (var s in types.Select(t => (IGameSystem)new GameObject(t.Name).AddComponent(t)).OrderBy(s => s.Order).ToList()) s.Begin(Hub.World);

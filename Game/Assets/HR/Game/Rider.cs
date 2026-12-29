@@ -86,9 +86,14 @@ namespace HR.Game
             }
         }
 
-        bool Key(KeyCode k)
+        /// Keys only move the vehicle during a ride, not behind the main menu.
+        static bool Riding => Ride.Main && Ride.Main.screen==ScreenMode.Playing;
+        bool Key(Act act)
         {
-            if (script==null) return Input.GetKey(k);
+            if (!Riding) return false;
+            if (script==null) return Keys.Held(act);
+            var k = act==Act.Throttle ? KeyCode.W : act==Act.FrontBrake ? KeyCode.S : act==Act.RearBrake ? KeyCode.Space :
+                act==Act.Left ? KeyCode.A : act==Act.Right ? KeyCode.D : act==Act.Reverse ? KeyCode.B : KeyCode.H;
             while (segment<script.Length && scriptTime>=script[segment].end) segment++;
             return segment<script.Length && script[segment].keys.IndexOf(k==KeyCode.Space ? '_' :
                 char.ToUpperInvariant((char)k))>=0;
@@ -168,11 +173,11 @@ namespace HR.Game
 
         void Update()
         {
-            horn = !controlled && Time.timeScale > 0 && Key(KeyCode.H);
-            if (!controlled && Time.timeScale > 0)
+            horn = !controlled && Time.timeScale > 0 && Key(Act.Horn);
+            if (!controlled && Time.timeScale > 0 && Riding)
             {
-                if (Streets.Down(KeyCode.V)) Switch(!auto);
-                if (Streets.Down(KeyCode.R)) ResetLane();
+                if (Keys.Down(Act.Vehicle)) Switch(!auto);
+                if (Keys.Down(Act.Reset)) ResetLane();
             }
             Blend();
         }
@@ -184,13 +189,12 @@ namespace HR.Game
             CheckGround();
             if (controlled) return;
             float dt = Time.fixedDeltaTime;
-            throttle = Key(KeyCode.W) || Input.GetKey(KeyCode.UpArrow) ? 1 : 0;
-            float turn = (Key(KeyCode.D) || Input.GetKey(KeyCode.RightArrow) ? 1 : 0)
-                - (Key(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow) ? 1 : 0);
-            float front = Key(KeyCode.S) || Input.GetKey(KeyCode.DownArrow) ? 1 : 0;
-            float rear = Key(KeyCode.Space) ? 1 : 0;
+            throttle = Key(Act.Throttle) ? 1 : 0;
+            float turn = (Key(Act.Right) ? 1 : 0)-(Key(Act.Left) ? 1 : 0);
+            float front = Key(Act.FrontBrake) ? 1 : 0;
+            float rear = Key(Act.RearBrake) ? 1 : 0;
             scriptTime += dt;
-            state.Step(throttle,turn,front,rear,auto,Hub.Wetness,dt,Key(KeyCode.B));
+            state.Step(throttle,turn,front,rear,auto,Hub.Wetness,dt,Key(Act.Reverse));
             throttle = state.controls.throttle;
             transform.rotation = Quaternion.Euler(0,state.yaw,0);
             Move(transform.forward*state.speed*dt,dt);

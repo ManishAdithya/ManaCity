@@ -1,0 +1,125 @@
+using System;
+using HR.Core;
+using UnityEngine;
+
+namespace HR.Game
+{
+    public enum Setting { Quality, Pace, Window, Brightness, Shake, Display, Size, Hints, Turning, Telugu, Volume, Engine, Wind, Horns }
+    public enum Kind { Choice, Slider, Switch }
+
+    /// Player settings. Each one is applied as soon as it changes and kept in PlayerPrefs.
+    public static class Settings
+    {
+        public const int Steps = 20; // blocks on a slider
+        public sealed class Entry
+        {
+            public Setting id; public Kind kind; public string label, about; public string[] choices; public int normal;
+            public int Top => kind==Kind.Slider ? Steps : kind==Kind.Switch ? 1 : choices.Length-1;
+        }
+
+        public static readonly Entry[] Display =
+        {
+            new() { id=Setting.Quality, label="Picture quality", choices=new[] { "Low","Medium","High" }, normal=2, about="How far and how finely the city is drawn. High is made for a laptop like an RTX 3050 at 1080p." },
+            new() { id=Setting.Pace, label="Frame pace", choices=new[] { "As fast as possible","Steady 60" }, normal=1, about="Steady 60 shows every picture for the same time. Motion is even and the laptop stays cooler." },
+            new() { id=Setting.Window, label="Screen", choices=new[] { "Window 720p","Window 1080p","Full screen" }, normal=2, about="Full screen uses the size of your display." },
+            new() { id=Setting.Brightness, kind=Kind.Slider, label="Brightness", normal=10, about="How bright the city looks. The middle is how it was made." },
+            new() { id=Setting.Shake, kind=Kind.Slider, label="Camera shake", normal=10, about="How much the view trembles with the engine and bad roads. Set it to zero if it makes you feel unwell." },
+            new() { id=Setting.Display, label="Riding display", choices=new[] { "Hidden","Only what helps","Full" }, normal=2, about="What is shown while you ride. Only what helps keeps the speed and the next turn." },
+            new() { id=Setting.Size, label="Display size", choices=new[] { "70%","80%","90%","100%","110%","120%","130%" }, normal=3, about="Size of the panels shown while you ride." },
+            new() { id=Setting.Hints, label="Key hints", choices=new[] { "Off","When useful","Always" }, normal=1, about="Small reminders of the keys, above the speed." },
+            new() { id=Setting.Turning, kind=Kind.Switch, label="Minimap turns with the bike", normal=1, about="On, the way ahead is always up. Off, north is always up." },
+            new() { id=Setting.Telugu, kind=Kind.Switch, label="Place names in Telugu", normal=1, about="Shows the names of areas in Telugu next to the English ones." }
+        };
+        public static readonly Entry[] Sound =
+        {
+            new() { id=Setting.Volume, kind=Kind.Slider, label="Overall volume", normal=20, about="Everything you hear in the game." },
+            new() { id=Setting.Engine, kind=Kind.Slider, label="Engine", normal=20, about="Your own engine." },
+            new() { id=Setting.Wind, kind=Kind.Slider, label="Wind, tyres and bumps", normal=20, about="Air at speed, tyres in hard corners and braking, and knocks." },
+            new() { id=Setting.Horns, kind=Kind.Slider, label="Horns", normal=20, about="Your horn and the horns of the traffic around you." }
+        };
+
+        static int[] values;
+        /// Raised after a setting has been applied. Screens listen to show it.
+        public static event Action<Setting> Changed;
+        /// While a test run holds the picture settings still, nothing is read or written.
+        static bool Scripted => Streets.Arg("-shots")!=null && Streets.Arg("-settings")==null || Streets.Arg("-perf")!=null;
+
+        static Entry Find(Setting id)
+        {
+            foreach (var e in Display) if (e.id==id) return e;
+            foreach (var e in Sound) if (e.id==id) return e;
+            return null;
+        }
+
+        public static void Load()
+        {
+            values = new int[Enum.GetValues(typeof(Setting)).Length];
+            foreach (var set in new[] { Display,Sound })
+                foreach (var e in set)
+                    values[(int)e.id] = Scripted ? e.normal : Mathf.Clamp(PlayerPrefs.GetInt("set."+e.id,e.normal),0,e.Top);
+        }
+
+        public static int Get(Setting id) { if (values==null) Load(); return values[(int)id]; }
+        public static bool On(Setting id) => Get(id)>0;
+        public static float Part(Setting id) => Get(id)/(float)Steps;
+        public static string Text(Entry e) => e.kind==Kind.Choice ? e.choices[Get(e.id)] : e.kind==Kind.Switch ? (On(e.id) ? "On" : "Off") : Get(e.id).ToString();
+
+        public static void Set(Setting id,int value)
+        {
+            var e = Find(id);
+            value = Mathf.Clamp(value,0,e.Top);
+            if (value==Get(id)) return;
+            values[(int)id] = value;
+            if (!Scripted) { PlayerPrefs.SetInt("set."+id,value); PlayerPrefs.Save(); }
+            Apply(id);
+            Changed?.Invoke(id);
+        }
+
+        /// Left and right on a choice go round; sliders stop at the ends.
+        public static void Step(Setting id,int by)
+        {
+            var e = Find(id);
+            int v = Get(id)+by;
+            if (e.kind!=Kind.Slider) v = (v+e.Top+1)%(e.Top+1);
+            Set(id,v);
+        }
+
+        public static void Restore(Entry[] set) { foreach (var e in set) Set(e.id,e.normal); }
+
+        public static void ApplyAll()
+        {
+            foreach (var e in Display) if (e.id!=Setting.Window || Get(e.id)!=e.normal) Apply(e.id);
+            foreach (var e in Sound) Apply(e.id);
+        }
+
+        public static float Size => .7f+.1f*Get(Setting.Size);
+
+        static void Apply(Setting id)
+        {
+            switch (id)
+            {
+                case Setting.Quality:
+                    Rider.Quality = Get(id);
+                    Hub.ApplyQuality(Rider.Quality);
+                    break;
+                case Setting.Pace:
+                    // Steady: every picture is shown for the same number of screen refreshes, close to 60 a second.
+                    float hz = (float)Screen.currentResolution.refreshRateRatio.value;
+                    bool steady = Get(id)==1 && Streets.Arg("-fps")!="free";
+                    QualitySettings.vSyncCount = steady && hz>0 ? Mathf.Clamp(Mathf.RoundToInt(hz/60),1,4) : 1;
+                    break;
+                case Setting.Window:
+                    if (Streets.Arg("-shots")!=null) break;
+                    if (Get(id)==2) { var own = Screen.currentResolution; Screen.SetResolution(own.width,own.height,FullScreenMode.FullScreenWindow); }
+                    else Screen.SetResolution(Get(id)==0 ? 1280 : 1920,Get(id)==0 ? 720 : 1080,FullScreenMode.Windowed);
+                    break;
+                case Setting.Brightness: Hub.Brightness = (Get(id)-10)*.1f; break;
+                case Setting.Shake: RiderView.Shake = Get(id)*.1f; break;
+                case Setting.Volume: AudioListener.volume = Part(id)*Part(id); break;
+                case Setting.Engine: RideAudio.EngineGain = Part(id)*Part(id); break;
+                case Setting.Wind: RideAudio.WindGain = Part(id)*Part(id); break;
+                case Setting.Horns: RideAudio.HornGain = Part(id)*Part(id); break;
+            }
+        }
+    }
+}

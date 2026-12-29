@@ -10,9 +10,15 @@ namespace HR.Game
         volatile float speed, gas, brake, turn, impact;
         volatile bool horn, distant, running, auto;
         RideAudioSynth synth;
+        /// Loudness chosen in the settings, 0..1.
+        public static volatile float EngineGain = 1, WindGain = 1, HornGain = 1;
+        /// The gear the engine is in, 1 to 4: the one that is heard.
+        public static int Gear => main && main.synth!=null ? main.synth.Gear : 1;
+        static RideAudio main;
 
         public void Begin(WorldData world)
         {
+            main = this;
             synth = new RideAudioSynth(AudioSettings.outputSampleRate);
             var source = gameObject.AddComponent<AudioSource>();
             source.spatialBlend = 0;
@@ -27,7 +33,7 @@ namespace HR.Game
             speed = s.speed;
             gas = rider.throttle;
             auto = rider.auto;
-            running = Time.timeScale>0;
+            running = Time.timeScale>0 && Ride.Main.screen==ScreenMode.Playing;
             horn = rider.horn;
             impact = rider.impact;
             distant = Traffic.Main.horn>0;
@@ -71,7 +77,8 @@ namespace HR.Game
         Resonance body, pipe, tick, panel, thud, latch;
         uint seed = 331;
         bool auto, moving;
-        int gear;
+        volatile int gear;
+        public int Gear => gear+1;
         double phase, hz, variation, load, overrun, master, shift;
         double wind, scrub, pad, chirp, reverse, crash, previousImpact;
         double bass, air, dc, bias, beep, remote, tone, farTone, whine, squeal;
@@ -201,11 +208,12 @@ namespace HR.Game
                 farTone += dt*371;
                 if (tone>=20) tone -= 20;
                 if (farTone>=10) farTone -= 10;
-                fx += beep*.094*(Math.Sin(Tau*tone)+.67*Math.Sin(Tau*1.15*tone)
+                fx *= RideAudio.WindGain;
+                fx += RideAudio.HornGain*(beep*.094*(Math.Sin(Tau*tone)+.67*Math.Sin(Tau*1.15*tone)
                     +.23*Math.Sin(Tau*3*tone))
-                    +remote*.018*(Math.Sin(Tau*farTone)+.5*Math.Sin(Tau*1.1*farTone));
+                    +remote*.018*(Math.Sin(Tau*farTone)+.5*Math.Sin(Tau*1.1*farTone)));
 
-                double mix = motor+fx;
+                double mix = motor*RideAudio.EngineGain+fx;
                 dc += dcRate*(mix-dc);
                 double x = (mix-dc)*master;
                 double limited = x/Math.Sqrt(1+1.32*x*x);

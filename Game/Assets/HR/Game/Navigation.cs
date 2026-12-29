@@ -14,6 +14,10 @@ namespace HR.Game
         public readonly List<Vector3> points = new();
         public float distance, turnDistance;
         public string instruction;
+        public readonly List<Step> steps = new();
+        /// Lane position the route was planned from, on its first road.
+        public float begin;
+        public float Seconds(bool auto) => Directions.Seconds(world,route,begin,distance,auto);
 
         public Navigation(WorldData data)
         {
@@ -115,23 +119,10 @@ namespace HR.Game
                 l.Pose(out var endpoint,out _);
                 points.Add(endpoint);
             }
-            instruction = "Arrive";
-            turnDistance = distance;
-            float along = start.edge.length-start.s;
-            for (int i=1; i<route.Count; i++)
-            {
-                var a = route[i-1];
-                var b = route[i];
-                float angle = Vector3.SignedAngle(-RoadMath.DirectionFrom(a.edge,!a.forward),
-                    RoadMath.DirectionFrom(b.edge,b.forward),Vector3.up);
-                if (Mathf.Abs(angle)>32)
-                {
-                    instruction = Mathf.Abs(angle)>145 ? "U-turn" : angle>0 ? "Turn right" : "Turn left";
-                    turnDistance = along;
-                    break;
-                }
-                along += b.edge.length;
-            }
+            begin = start.s;
+            Directions.Fill(world,route,begin,distance,steps,Streets.Map ? Streets.Map.areas : null);
+            turnDistance = steps[0].at;
+            instruction = steps[0].turn==Turn.Arrive ? "Arrive" : Directions.Say(steps[0],"");
             return true;
         }
     }
