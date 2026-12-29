@@ -17,12 +17,12 @@ namespace HR.World
         /// Meshes of one part of a tile that are shown, hidden or left to throw shadows together.
         sealed class Piece
         {
-            public readonly List<MeshRenderer> all = new List<MeshRenderer>(16), casters = new List<MeshRenderer>(12); public Bounds b; bool any; int state = -1;
+            public readonly List<MeshRenderer> all = new List<MeshRenderer>(16), casters = new List<MeshRenderer>(12); public Bounds b; bool any; int state = -1; public static int Turned;
             public void Add(MeshRenderer r) { if (any) b.Encapsulate(r.bounds); else { b = r.bounds; any = true; } all.Add(r); if (r.shadowCastingMode != ShadowCastingMode.Off) casters.Add(r); }
             /// 0 seen and casting, 1 seen only, 2 casting only, 3 neither
             public void Set(int s)
             {
-                if (s == state) return; bool was = state >= 2, off = s >= 2; state = s; if (was != off || !any) foreach (var r in all) r.forceRenderingOff = off; if (casters.Count == 0) return;
+                if (s == state) return; Turned += all.Count; bool was = state >= 2, off = s >= 2; state = s; if (was != off || !any) foreach (var r in all) r.forceRenderingOff = off; if (casters.Count == 0) return;
                 var mode = s == 0 ? ShadowCastingMode.On : s == 2 ? ShadowCastingMode.ShadowsOnly : ShadowCastingMode.Off; foreach (var r in casters) { r.shadowCastingMode = mode; r.forceRenderingOff = s == 3; }
             }
         }
@@ -132,13 +132,14 @@ namespace HR.World
         /// Works out what the buildings hide, then switches whole parts of tiles off. Parts that are out of sight but close still throw their shadows.
         void Hide(Vector3 eye)
         {
-            sky.Begin(eye); if (noHiding) sky.Ready = false; else { foreach (var t in live.Values) { float dx = Mathf.Max(t.tx * S - eye.x, 0, eye.x - t.tx * S - S), dz = Mathf.Max(t.tz * S - eye.z, 0, eye.z - t.tz * S - S); if (dx * dx + dz * dz < 190 * 190) sky.Add(t.data.walls); } sky.Finish(); }
+            sky.Begin(eye); if (noHiding) sky.Ready = false; else { foreach (var t in live.Values) { float dx = Mathf.Max(t.tx * S - eye.x, 0, eye.x - t.tx * S - S), dz = Mathf.Max(t.tz * S - eye.z, 0, eye.z - t.tz * S - S); if (dx * dx + dz * dz < 190 * 190) sky.Add(t.data.walls); } sky.Finish(); } long t3 = Cost.Start();
             foreach (var t in live.Values)
             {
                 foreach (var q in t.flat) if (q != null) q.Set(Hidden(q.b) ? 3 : 1);
                 foreach (var q in t.far) if (q != null) { bool far = q.b.SqrDistance(eye) > ShadowReach * ShadowReach; q.Set(Hidden(q.b) ? far ? 3 : 2 : far ? 1 : 0); }
                 for (int i = 0; i < t.detail.Length; i++) { var q = t.detail[i]; if (q == null || !t.near[i].activeSelf) continue; bool far = q.b.SqrDistance(eye) > DetailShadow * DetailShadow; q.Set(Hidden(q.b) ? far ? 3 : 2 : far ? 1 : 0); }
             }
+            Cost.Stop("switch", t3);
         }
         bool Hidden(in Bounds b) => sky.Ready && sky.Hidden(b.min.x, b.min.z, b.max.x, b.max.z, b.max.y);
         static readonly int EyeId = Shader.PropertyToID("_HREye");
@@ -147,7 +148,7 @@ namespace HR.World
         List<Part> Crown(int p, int lod) => lod == 0 ? parts[p] : lod < 3 ? far1[p] : far2[p];
         void DrawProps()
         {
-            var cam = Hub.Camera; if (!cam || index == null) return; var eye = cam.transform.position; Shader.SetGlobalVector(EyeId, eye); long t2 = Cost.Start(); Hide(eye); Cost.Stop("hide", t2); if (offProps) return; GeometryUtility.CalculateFrustumPlanes(cam, planes); foreach (var k in live2) { k.m.Clear(); k.shade.Clear(); foreach (var l in k.tint) l?.Clear(); } live2.Clear();
+            var cam = Hub.Camera; if (!cam || index == null) return; var eye = cam.transform.position; Shader.SetGlobalVector(EyeId, eye); long t2 = Cost.Start(); Piece.Turned = 0; Hide(eye); Cost.Stop("hide", t2); if (Cost.On && Piece.Turned > 60) Cost.Note += $"switched {Piece.Turned};"; if (offProps) return; GeometryUtility.CalculateFrustumPlanes(cam, planes); foreach (var k in live2) { k.m.Clear(); k.shade.Clear(); foreach (var l in k.tint) l?.Clear(); } live2.Clear();
             Vector3 n0 = planes[0].normal, n1 = planes[1].normal, n2 = planes[2].normal, n3 = planes[3].normal; float d0 = planes[0].distance, d1 = planes[1].distance, d2 = planes[2].distance, d3 = planes[3].distance;
             foreach (var t in live.Values) foreach (var (p, m, b) in t.props)
                 {

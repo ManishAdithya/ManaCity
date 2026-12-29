@@ -142,7 +142,7 @@ namespace HR.Game
             changing |= crowd>=0 && (crowd!=Hub.Crowd || activity!=level);
             activity = level;
             crowd = Hub.Crowd;
-            int usual = Mathf.Min(88,32+4*frontage.Count+12*stops.Count);
+            int usual = Mathf.Min(96,50+4*frontage.Count+12*stops.Count);
             capacity = Mathf.RoundToInt(Traffic.Population(usual,people.Length,crowd)*activity*.01f);
         }
 

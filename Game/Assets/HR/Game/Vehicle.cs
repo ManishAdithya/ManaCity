@@ -70,6 +70,7 @@ namespace HR.Game
                     case "Needle_Rpm": rpm = t; rpmDial = t.localRotation; break;
                     case "Light_Brake": brake = t; break;
                     case "Mirror_L": case "Mirror_R": t.localPosition += new Vector3(0,.0008f,-.0035f);
+                        if (player && !auto) t.localScale *= .905f; // the glass ends inside its frame
                         if (t.TryGetComponent<Renderer>(out var r)) glass.Add(r);
                         break;
                     default: if (t.name.StartsWith("Wheel_")) wheels.Add(t); break;
@@ -175,6 +176,7 @@ namespace HR.Game
             // the bars barely move at speed; engine and road shake them a little
             float buzz = Mathf.Sin(Time.time*83)*Mathf.Lerp(.10f,.05f,Mathf.Clamp01(pace/8))+(Mathf.PerlinNoise(Time.time*9,3)-.5f)*Mathf.Clamp01(pace/12)*.5f;
             float lockTo = Mathf.Lerp(auto ? 30 : 26,auto ? 9 : 5.5f,Mathf.Clamp01(pace/11));
+            if (whole && whole.activeSelf) lockTo = Mathf.Min(lockTo,9); // the seated rider's hands stay where they are
             if (steer) steer.localRotation = bars*Quaternion.AngleAxis(c.steer*lockTo+buzz,Rake(auto));
             if (throttle) throttle.localRotation = roll*Quaternion.AngleAxis(gas*34,Vector3.left);
             if (leverF) leverF.localRotation = restF*Quaternion.Euler(0,pullF*9.7f,0);
@@ -206,7 +208,7 @@ namespace HR.Game
         public void Animate(float speed, float turn, bool braking, float dt)
         {
             if (player) return;
-            if (steer) steer.localRotation = bars*Quaternion.Euler(0,turn*26,0);
+            if (steer) steer.localRotation = bars*Quaternion.Euler(0,turn*9,0); // no more than the hands of a seated rider can hide
             if (brake && brake.gameObject.activeSelf!=braking) brake.gameObject.SetActive(braking);
             if (dt>0 && speed!=0) Spin(speed,dt);
             sway.Hear(speed,turn,braking);

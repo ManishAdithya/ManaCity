@@ -11,6 +11,7 @@ namespace HR.Game
 {
     /// Films the running game with ffmpeg: -record clip.mp4 -recordSeconds 45. Frames are taken by the clock as the game plays,
     /// 30 a second, and a late frame is repeated, so the film shows real pace and works with the screen locked.
+    /// The sound is what the rider hears, taken from the listener and joined to the picture at the end.
     internal sealed class Recorder : MonoBehaviour
     {
         const int Rate = 30;
@@ -20,6 +21,24 @@ namespace HR.Game
         Thread writer;
         RenderTexture shot;
         int late;
+        Tap tap;
+
+        /// Copies the finished sound mix to a file. Runs on the audio thread.
+        sealed class Tap : MonoBehaviour
+        {
+            public System.IO.FileStream file;
+            public volatile int channels;
+            byte[] bytes = Array.Empty<byte>();
+            void OnAudioFilterRead(float[] data,int count)
+            {
+                var to = file;
+                if (to==null) return;
+                channels = count;
+                if (bytes.Length!=data.Length*4) bytes = new byte[data.Length*4];
+                Buffer.BlockCopy(data,0,bytes,0,bytes.Length);
+                lock (to) if (to.CanWrite) to.Write(bytes,0,bytes.Length);
+            }
+        }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Boot()
@@ -35,7 +54,8 @@ namespace HR.Game
             float seconds = string.IsNullOrEmpty(wanted) ? 45 : float.Parse(wanted,System.Globalization.CultureInfo.InvariantCulture);
             int w = Screen.width, h = Screen.height;
             shot = new RenderTexture(w,h,0,RenderTextureFormat.ARGB32);
-            film = Process.Start(new ProcessStartInfo("ffmpeg",$"-v error -y -f rawvideo -pix_fmt rgba -s {w}x{h} -r {Rate} -i - -c:v h264_nvenc -preset p5 -cq 21 -pix_fmt yuv420p -movflags +faststart \"{Streets.Arg("-record")}\"")
+            string path = Streets.Arg("-record"), picture = path+".picture.mp4", sound = path+".sound.raw";
+            film = Process.Start(new ProcessStartInfo("ffmpeg",$"-v error -y -f rawvideo -pix_fmt rgba -s {w}x{h} -r {Rate} -i - -c:v h264_nvenc -preset p5 -cq 21 -pix_fmt yuv420p -movflags +faststart \"{picture}\"")
                 { UseShellExecute = false, RedirectStandardInput = true, CreateNoWindow = true });
             writer = new Thread(() =>
             {
@@ -47,6 +67,8 @@ namespace HR.Game
                 film.StandardInput.Close();
             });
             writer.Start();
+            tap = FindAnyObjectByType<AudioListener>().gameObject.AddComponent<Tap>();
+            tap.file = new System.IO.FileStream(sound,System.IO.FileMode.Create,System.IO.FileAccess.Write,System.IO.FileShare.Read,1<<20);
             var end = new WaitForEndOfFrame();
             float begin = Time.realtimeSinceStartup;
             int last = -1, total = Mathf.RoundToInt(seconds*Rate);
@@ -68,9 +90,16 @@ namespace HR.Game
                     queue.Add((data,copies));
                 });
             }
+            var heard = tap.file;
+            tap.file = null;
+            lock (heard) heard.Dispose();
             AsyncGPUReadback.WaitAllRequests();
             queue.CompleteAdding();
             while (writer.IsAlive || !film.HasExited) yield return null;
+            film = Process.Start(new ProcessStartInfo("ffmpeg",$"-v error -y -i \"{picture}\" -f f32le -ar {AudioSettings.outputSampleRate} -ac {Mathf.Max(1,tap.channels)} -i \"{sound}\" -c:v copy -c:a aac -b:a 192k -shortest -movflags +faststart \"{path}\"")
+                { UseShellExecute = false, CreateNoWindow = true });
+            while (!film.HasExited) yield return null;
+            if (film.ExitCode==0) { System.IO.File.Delete(picture); System.IO.File.Delete(sound); }
             UnityEngine.Debug.Log($"HR RECORD {total} frames, {late} repeated");
             Application.Quit();
         }

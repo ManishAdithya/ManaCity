@@ -55,6 +55,7 @@ Needs Unity 6000.3.31f1; Blender 5.3 only to change models. The generated map an
     bash tools/unity.sh audit    # drives a box down every mapped road and turn
     bash tools/traffic.sh name   # watches every vehicle for 3 minutes at 9 places
     bash tools/trace.sh name     # records every frame at all 8 starts
+    bash tools/long.sh 20 day    # one long ride through all areas, with memory (or: 10 night)
     bash tools/shots.sh name 24  # the game rides itself and saves screenshots
     bash tools/screens.sh name menu@2,map@6 -menu -press Return@4   # pictures of the screens
     bash tools/perf.sh "" props  # frame timing, optionally with one effect off
@@ -76,7 +77,7 @@ Options of the game itself:
 | `-camera x,y,z,yaw,pitch` | a fixed camera, `x` must not be negative |
 | `-record ride.mp4 -recordSeconds 45` | film the game in real time (needs ffmpeg and an NVIDIA GPU) |
 
-The 45-second film is made with `-autoplay -rush -destination "204,529" -record ride.mp4`.
+`bash tools/film.sh` makes the showcase film from seven short rides.
 
 ## How it works
 - **Map.** `tools/fetch-osm.sh` caches OpenStreetMap; `tools/extract.mjs` turns it into a road graph and 256 m building tiles in metres around Suchitra Circle.
@@ -104,28 +105,36 @@ Road layout, mapped footprints and the position of named public places come from
 
 ## Known limits
 - The look does not reach real footage. Facades up close, tree leaves and people still look like a game.
+- Most houses are not copies. Side roads in Bolarum, Quthbullapur and Jeedimetla are the least like the real ones.
 - The ground follows a 30 m height model, so small dips and steps in a street are missing. Speed breakers are there, but the map knows only two: where the others lie is a guess.
-- In crowded junctions some vehicles still brake sharply, and now and then one stops for a moment without a clear reason.
+- In crowded lanes, above all in Alwal, a vehicle now and then stops for a moment without a clear reason. With traffic set to Rush hour, a queue at the Bowenpally crossing can stand for over a minute.
 - The clock runs with the ride, but the light stays that of the time of day you chose.
 - Arrival times are estimates from the speed of each road, not from the traffic of the moment.
 - Only the keyboard rides; the mouse works in the menus and on the map. There is no controller support.
 - Pedestrians cannot be hit. In outside views your rider leans, brakes and puts a foot down, but the hands do not turn with the bars.
 - Four of the 29 mapped petrol bunks have no room for a canopy and are left out.
-- The railway crossings have no gates and no trains run.
+- The railway crossings have no gates and no trains run. A distant train can only be heard.
 
 ## Tests
-- **Roads.** A box the size of a vehicle is driven down all mapped roads: 31,364 mapped road pieces and 118,717 turns checked, none blocked.
-- **Traffic.** Every vehicle watched for 3 minutes at 9 places. No vehicle stood for over a minute, none crossed on red, and none overlapped; the longest wait away from a red light was 27 seconds. Behind a rider who stands still in the lane, checked at three places, it was 40 seconds. A vehicle that is stuck for 25 seconds out of your sight is replaced. Two of the places, Alwal and Quthbullapur, had no signal to test. Two 10-minute runs, at Suchitra and Bowenpally, also passed, with a longest wait of 47 seconds at Bowenpally.
-- **Frame rate.** One computer: Intel Core i5-12500H, NVIDIA RTX 3050 Laptop GPU (4 GB), 16 GB memory, Windows 11. 1920x1080, high quality, 22 seconds of self-riding from each of the 8 starts, 29 December 2026. "Late" is the share of frames that missed their turn on the screen.
+Measured on the finished build of version 3, 29 December 2026.
+
+- **Roads.** A box the size of a vehicle is driven down all mapped roads: 31,364 road pieces and 118,717 turns checked, none blocked, and no street objects inside each other.
+- **Code.** 80 of 80 automatic tests pass. 356 routes between places keep to legal turns and never go the wrong way.
+- **Traffic.** Every vehicle watched for 3 minutes at 9 places. None overlapped, none crossed on red, and none was held up for over a minute except by a red light; the longest such wait was 31 seconds. Behind a rider who parks in the lane it was 47 seconds. The check for smooth driving passed at 8 of 9 places: in Alwal one auto stood for two seconds without a reason and one car steered back and forth. A vehicle that is stuck for 25 seconds out of your sight is replaced. In Rush hour, the Bowenpally crossing failed one of three runs, with a wait of 75 seconds.
+- **Frame rate.** One computer: Intel Core i5-12500H, NVIDIA RTX 3050 Laptop GPU (4 GB), 16 GB memory, Windows 11. 1920x1080, high quality, 22 seconds of self-riding from each of the 8 starts. "Late" is the share of frames that missed their turn on the screen.
 
 | | Average fps | Slowest 1% of frames | Late frames | Graphics card per frame | Worst frame, average of the starts |
 |---|---|---|---|---|---|
 | Version 1.2 | 59.8 | 48.4 | 1.2% | 13.2 ms | 32 ms |
 | Version 2 | 60.0 | 60.0 | 0% | 10.3 ms | 17 ms |
+| Version 3, morning | 60.0 | 58.9 | 0% | 10.3 ms | 20 ms |
+| Version 3, night with monsoon | 59.9 | 54.8 | 0.2% | 9.4 ms | 43 ms |
 
-Both versions are held at 60 fps on purpose (Settings > Frame pace can lift this). The table shows the run of the finished build. Single hitches still happen now and then: in four further runs at Suchitra Junction the same day, the worst frames were 125, 33, 83 and 25 ms. The game itself was not busy in those frames, so other programs may be the cause, but that is not proven.
+@LONG@
+
+All versions are held at 60 fps on purpose (Settings > Frame pace can lift this). The night average contains one bad hitch: 222 ms, three seconds into the first ride of that run, at Suchitra Junction. The same ride repeated twice had none above 25 ms. The game itself was not busy in that frame, so the cause is not proven.
 
 ## Releases
-`bash tools/release.sh all v2.0.0` packs a finished build into a ZIP, unpacks it in a folder outside the repository, compares every file, lets the game ride itself there, and creates a GitHub release **draft** from `docs/releases/v2.0.0.md`. It never publishes. For a new version: tag it, add one line to the script and write its notes.
+`bash tools/release.sh all v3.0.0` packs a finished build into a ZIP, unpacks it in a folder outside the repository, compares every file, lets the game ride itself there, and creates a GitHub release **draft** from `docs/releases/v3.0.0.md`. It never publishes. For a new version: tag it, add one line to the script and write its notes.
 
 Licences and credits: [ATTRIBUTION.md](ATTRIBUTION.md). Plan: [ROADMAP.md](ROADMAP.md).

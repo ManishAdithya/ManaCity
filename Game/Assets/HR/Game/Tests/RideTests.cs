@@ -6,6 +6,39 @@ namespace HR.Game.Tests
 {
     public class RideTests
     {
+        [TestCase(2)]
+        [TestCase(0)]
+        public void HandsStayOnTheGripsWhenTheBarsTurn(int type)
+        {
+            var street = new GameObject("street");
+            try
+            {
+                var vehicle = new Vehicle(street.transform,type,true);
+                Transform Part(string name) => System.Array.Find(street.GetComponentsInChildren<Transform>(true),t => t.name==name);
+                var bars = Part("Steer");
+                // where the grips are on the bars; the marker of the auto does not turn with them
+                Vector3 left = bars.InverseTransformPoint(Part("Grip_L").position), right = bars.InverseTransformPoint(Part("Grip_R").position);
+                foreach (float steer in new[] { 0f, 1f, -1f })
+                {
+                    for (int i=0; i<120; i++) vehicle.Animate(new Controls { steer=steer },1/60f);
+                    foreach (var (side,at) in new[] { ("L",left), ("R",right) })
+                    {
+                        var arm = Part("Arm_"+side).GetComponent<SkinnedMeshRenderer>();
+                        Assert.IsNotNull(arm,"the arms must be imported with their skin");
+                        Assert.Greater(arm.sharedMesh.blendShapeCount,1,"finger shapes");
+                        var skin = new Mesh();
+                        arm.BakeMesh(skin,true);
+                        float nearest = 9;
+                        foreach (var v in skin.vertices)
+                            nearest = Mathf.Min(nearest,Vector3.Distance(arm.transform.TransformPoint(v),bars.TransformPoint(at)));
+                        Object.DestroyImmediate(skin);
+                        Assert.Less(nearest,.02f,$"{side} hand at steer {steer}");
+                    }
+                }
+            }
+            finally { Object.DestroyImmediate(street); }
+        }
+
         [Test]
         public void ABusOnAShortLinkStillStandsInTheJunction()
         {

@@ -121,6 +121,11 @@ namespace HR.Game
                 starts[i] = Nearest(p,true,i == 0);
                 if (string.Equals(Arg("-start"),names[i],StringComparison.OrdinalIgnoreCase)) selected = i;
             }
+            // tests can also begin anywhere: -start 1390,4070
+            var free = (Arg("-start") ?? "").Split(',');
+            if (free.Length==2 && float.TryParse(free[0],System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out float sx)
+                && float.TryParse(free[1],System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out float sz))
+                starts[selected] = Nearest(new Vector3(sx,0,sz),true,false);
             Select(selected);
         }
 

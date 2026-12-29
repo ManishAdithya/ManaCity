@@ -236,7 +236,7 @@ namespace HR.World
         /// Yellow notice on two posts, facing the traffic.
         void Notice(Vector3 at, Vector3 dir)
         {
-            var n = -dir; var side = new Vector3(-n.z, 0, n.x); var x = L(at); var met = d.Near(Mat.Metal); foreach (int s in new[] { -1, 1 }) met.Box(x + side * s * .8f, side, n, .06f, 2.0f, .06f, C(210, 208, 200)); met.Box(x + Vector3.up * 1.46f, side, n, 2.1f, .56f, .05f, C(228, 172, 26), true); Letter(x + n * .035f + Vector3.up * 1.49f, side, 2.0f, .5f, 3); d.posts.Add((at, .5f, 2));
+            var n = -dir; var side = new Vector3(-n.z, 0, n.x); var x = L(at); var met = d.Near(Mat.Metal); foreach (int s in new[] { -1, 1 }) met.Box(x + side * s * .8f, side, n, .06f, 2.0f, .06f, C(210, 208, 200)); met.Box(x + Vector3.up * 1.46f, side, n, 2.1f, .56f, .05f, C(228, 172, 26), true); met.Box(x - n * .036f + Vector3.up * 1.45f, side, n, 2.12f, .58f, .02f, C(138, 138, 132), true); foreach (float r in new[] { 1.56f, 1.88f }) met.Box(x - n * .06f + Vector3.up * r, side, n, 1.9f, .04f, .03f, C(170, 168, 160)); /* bare sheet and two rails behind */ Letter(x + n * .035f + Vector3.up * 1.49f, side, 2.0f, .5f, 3); d.posts.Add((at, .5f, 2));
         }
     }
 }

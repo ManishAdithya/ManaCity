@@ -90,7 +90,7 @@ namespace HR.Game
                 {
                     var shader = Shader.Find("Universal Render Pipeline/Unlit");
                     if (!shader) break;
-                    feeds[index] = new RenderTexture(224,144,16);
+                    feeds[index] = new RenderTexture(384,248,24) { filterMode=FilterMode.Trilinear, useMipMap=true, autoGenerateMips=true };
                     mirrors[index] = new Material(shader) { mainTexture=feeds[index],
                         mainTextureScale=new Vector2(-1,1), mainTextureOffset=Vector2.right };
                 }

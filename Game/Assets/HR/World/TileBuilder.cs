@@ -348,12 +348,12 @@ namespace HR.World
                 else if (run > nextTree) { var q = p + r * (hw + (major ? walk + .3f : 1.1f) + rng.Next() * .8f); if (Free(q, 1.3f, .8f, id, .5f)) { nextTree = run + (major && BowStreet(e, p) ? rng.Range(46, 110) : earthen ? rng.Range(14, 44) : rng.Range(major ? 8 : 12, major ? 19 : 34)); Tree(q, rng.Range(major ? .95f : .65f, major ? 1.4f : 1.1f)); } else nextTree = run + 3; }
                 if (rough && !rustic && !earthen && r.x < 0) nextTree = run + 3; if (quiet && nextTree > run + 12) nextTree = run + 12; if (run > nextJunk && !quiet && !island)
                 {
-                    nextJunk = run + rng.Range(major ? 1.6f : 4, major ? 5 : 11); float off = hw + walk + rng.Range(.35f, 1.1f); var q = p + r * off; if (!Free(q, .55f, .3f, id)) continue; float roll = rng.Next(), yaw = Yaw(dir);
-                    if (roll < .30f)
-                    {   // scooters and motorcycles, nose to the shop
+                    nextJunk = run + rng.Range(major ? 1.6f : 3, major ? 5 : 8.5f); float off = hw + walk + rng.Range(.35f, 1.1f); var q = p + r * off; if (!Free(q, .55f, .3f, id)) continue; float roll = rng.Next(), yaw = Yaw(dir);
+                    if (roll < (major ? .30f : .48f))
+                    {   // scooters and motorcycles, nose to the shop, or before nearly every other house of a lane
                         q += r * (major ? .5f : .3f); int row = major ? 2 + rng.Int(6) : 1 + rng.Int(2); for (int k = 0; k < row; k++) { var z = q + dir * k * .80f; if (Free(z, .75f, .6f, id, .45f)) { Park(rng.Pick(Twos), z, Yaw(rng.Next() < .8f ? r : -r) + rng.Range(-14, 14), .5f, 1.9f, false); d.posts.Add((z, .35f, 1)); } } nextJunk += row * .8f;
                     }
-                    else if (roll < .42f)
+                    else if (roll < (major ? .42f : .60f))
                     {   // a car or a goods van, across the forecourt or along the lane
                         bool across = major && deep >= 6 && rng.Next() < .6f; var z = p + r * (hw + walk + (across ? 2.7f : 1.15f)); var v = rng.Next() < .12f ? Prop.Van : rng.Pick(Cars); if (Free(z, 1.1f, major ? 1.2f : 1.0f, id, .9f) && Free(z + (across ? r : dir) * 1.9f, .9f, .95f, id, .9f) && Free(z - (across ? r : dir) * 1.9f, .9f, .95f, id, across ? .3f : .9f)) { Park(v, z, (across ? Yaw(rng.Next() < .6f ? r : -r) : side < 0 ? yaw : yaw + 180) + rng.Range(-4, 4), 1.7f, 4, true); taken.Add(new Vector3(z.x, z.z, across ? 1.6f : 2.4f)); nextJunk = run + (across ? 2.6f : 5); }
                     }
@@ -361,7 +361,7 @@ namespace HR.World
                     {   // auto stand
                         int row = 1 + rng.Int(4); for (int k = 0; k < row; k++) { var z = p + r * (hw + walk + 1.0f) + dir * k * 3.1f; if (Free(z, 1, .9f, id, .7f) && Free(z + dir * 1.3f, .9f, .75f, id, .7f) && Free(z - dir * 1.3f, .9f, .75f, id, .7f)) { Park(Prop.Auto, z, (side < 0 ? yaw : yaw + 180) + rng.Range(-6, 6), 1.3f, 2.65f, true); taken.Add(new Vector3(z.x, z.z, 1.5f)); } } nextJunk += row * 3;
                     }
-                    else if (roll < (major ? .63f : .47f))
+                    else if (roll < (major ? .63f : .64f))
                     {   // push cart selling fruit or snacks, with a stool or two
                         var z = p + r * (hw + walk + .75f); if (Free(z, 1.1f, .65f, id, .6f) && Free(z + dir * .9f, .8f, .65f, id, .6f) && Free(z - dir * .9f, .8f, .65f, id, .6f)) { bool snack = rng.Next() < .5f; Park(snack ? Prop.Snacks : Prop.Fruit, z, Yaw(r) + rng.Range(-8, 8), 1.1f, 1.2f, false); d.posts.Add((z + dir * .5f, .55f, 1.5f)); d.posts.Add((z - dir * .5f, .55f, 1.5f)); taken.Add(new Vector3(z.x, z.z, 1.4f)); if (snack) for (int k = 0; k < 2; k++) { var c = z + dir * (1.7f + k * .8f) + r * .2f; if (Free(c, .4f, .3f, id)) d.Put(Prop.Chair, c, rng.Range(0, 360)); } nextJunk += 3; }
                     }

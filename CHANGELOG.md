@@ -32,11 +32,14 @@ The final version. No clock, no points, no task: choose a place and ride. The gr
 - **Rush hour is no longer a race.** It is only a level of traffic in the settings. Points, timers and penalties are gone.
 - Routes keep to legal turns, avoid needless U-turns, begin and end in the middle of a road piece, and follow you when you leave them. The self-riding mode follows any route, also into small streets.
 - Traffic looks further ahead: it brakes for queues, bends and speed breakers earlier, bikes filter to the stop line, buses and autos pull in to the kerb and leave again, and people cross in groups while vehicles wait.
+- More parked two-wheelers and more people in the lanes. Rain puddles are dark water with soft edges.
 - A headlamp beam that reaches down the road and has a flat upper edge, instead of a round spot before the wheel.
 - Each wheel of your bike or auto answers a speed breaker by itself.
 - Trees have one grown trunk instead of joined pieces.
 
 ### Fixed
+- The rider's hands stay on the grips when the bars turn, the wrists and elbows follow, and the fingers reach for the levers. The arms had been imported without their joints.
+- The mirror glass ends inside its frame, and its picture is sharper.
 - Walls of flyovers and underpasses stand the right way round and close at every corner.
 - Four mapped roads that ran into the ramps of flyovers were moved aside by a few metres (`tools/nudge.mjs`).
 
