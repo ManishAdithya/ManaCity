@@ -6,6 +6,15 @@ namespace HR.Game.Tests
 {
     public class RideTests
     {
+        [TestCase(1f)]
+        [TestCase(-1f)]
+        public void SteeringCanPauseButCannotReverseDuringHold(float side)
+        {
+            Assert.AreEqual(0,Traffic.Steer(0,-side,.1f,side));
+            Assert.AreEqual(.1f*side,Traffic.Steer(0,side,.1f,side));
+            Assert.AreEqual(-.1f*side,Traffic.Steer(0,-side,.1f,0));
+        }
+
         [TestCase(0f)]
         [TestCase(1.3f)]
         [TestCase(-.65f)]
