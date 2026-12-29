@@ -191,7 +191,7 @@ namespace HR.Game
                 area = map.areas.Name(p);
                 towards = map.areas.Towards(lane);
                 if (area.Length==0) area = colony.Length>0 ? colony : street;
-                location = Areas.Suchitra(p) ? "Suchitra Junction" : near.Length>0 ? "Near "+near : colony.Length>0 && colony!=area ? colony : street;
+                location = Areas.Suchitra(p) ? "Suchitra Junction" : near.Length>0 ? "Near "+near : colony.Length>0 && !Areas.Same(colony,area) ? colony : street;
                 lane.Pose(out _,out var dir);
                 bool was = wrong;
                 wrong = Vector3.Dot(dir,rider.transform.forward)<-.45f && Hub.PlayerSpeed>2;

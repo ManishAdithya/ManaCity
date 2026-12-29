@@ -171,6 +171,8 @@ namespace HR.EditorTools
             var time = Make.Node(where, "Time", 0, 0, 150, 100); time.anchorMin = time.anchorMax = time.pivot = new Vector2(1, 1); time.anchoredPosition = Vector2.zero; v.clockLine = Make.Block(time, "Line", 0, 22, 2, 56, Make.Alpha(Ivory, .25f)).rectTransform; v.clock = Make.Text(time, "", 126, 62, 34, Face.Headline, Ivory, 0, 1);
             // the small map
             var map = Panel(root, "Minimap", 48, 688, 288, 344, 0, 0); v.map = Fading(map, -30, 0); var view = Make.Node(map, "Map", 0, 0, 288, 288); v.small = view.gameObject.AddComponent<RoadMap>(); v.small.small = true; v.small.radius = 12; v.small.content = Centre(view, "Content");
+            // names of known buildings, under the rider's arrow and clear of it, of north and of the map credit
+            var names = Make.Node(view, "Landmarks", 0, 0, 0, 0); Make.Middle(names, 0, 0); v.marks = names.gameObject.AddComponent<MapMarks>(); v.marks.map = v.small; v.marks.keepClear = new[] { new Rect(-22, -80, 44, 56), new Rect(88, 88, 56, 56), new Rect(20, -144, 124, 22) };
             v.player = Make.Picture(view, "Navigation/player", 0, 0, 52, 52, Color.white); Make.Middle(v.player.rectTransform, 0, -52);
             var disc = Make.Picture(map, "Navigation/north", 236, 12, 40, 40, Color.white); v.north = disc.rectTransform; Make.Middle(v.north, 112, 140); Make.Text(map, "© OpenStreetMap", 276, 280, 14, Face.Body, Make.Alpha(Granite, .9f), 0, 1);
             v.strip = Make.Text(map, "", 18, 325, 25, Face.Body, Ivory, 158); v.stripDistance = Make.Text(map, "", 272, 325, 25, Face.Button, Amber, 0, 1); v.strip.enableAutoSizing = true; v.strip.fontSizeMin = 19; v.strip.fontSizeMax = 25;

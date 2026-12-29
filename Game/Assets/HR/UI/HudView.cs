@@ -19,6 +19,7 @@ namespace HR.UI
         public TeluguName areaTelugu;
         public RectTransform whereBox, clockLine;
         public RoadMap small;
+        public MapMarks marks;
         public Image player;
         public RectTransform north;
         public TextMeshProUGUI strip, stripDistance;
@@ -121,6 +122,7 @@ namespace HR.UI
                 small.Route(path);
             }
             small.Refresh();
+            marks.Step();
             player.rectTransform.anchoredPosition = small.offset;
             player.rectTransform.localRotation = Quaternion.Euler(0,0,turning ? 0 : -yaw);
             north.localRotation = Quaternion.Euler(0,0,small.turn);
@@ -152,7 +154,9 @@ namespace HR.UI
                 Say(turnMore,more);
                 ((RectTransform)way.transform).sizeDelta = new Vector2(520,more.Length>0 ? 146 : 120);
             }
-            Say(strip,ride.guiding ? ride.targetName : ride.location!=towards.text ? ride.location : "");
+            string below = ride.guiding ? ride.targetName : ride.location!=towards.text ? ride.location : "";
+            if (below.Length==0 && map.Shown) below = marks.Nearest(700) is { Length: >0 } known ? "Near "+known : "";
+            Say(strip,below);
             Say(stripDistance,ride.guiding ? Directions.Distance(ride.distance) : "");
             strip.rectTransform.sizeDelta = new Vector2(ride.guiding ? 158 : 254,strip.rectTransform.sizeDelta.y);
             var c = Rider.Main.state.controls;

@@ -13,8 +13,11 @@ namespace HR.Game.Tests
         static WorldData World => world ??= WorldData.Load(Application.streamingAssetsPath+"/World");
         static Areas Known => areas ??= new Areas(World,System.IO.File.ReadAllText(Application.streamingAssetsPath+"/World/areas.txt"));
 
+        int sync;
+        [SetUp]
+        public void Keep() => sync = QualitySettings.vSyncCount;
         [TearDown]
-        public void Clean() { Keys.Restore(); Settings.Restore(Settings.Display); Settings.Restore(Settings.Sound); }
+        public void Clean() { Keys.Restore(); Settings.Restore(Settings.Display); Settings.Restore(Settings.Sound); QualitySettings.vSyncCount = sync; }
 
         [Test]
         public void EveryActionStartsWithItsOwnKey()

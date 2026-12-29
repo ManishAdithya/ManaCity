@@ -201,6 +201,15 @@ namespace HR.UI
             hud.fade.Show(ride.screen==ScreenMode.Playing && Top==hud);
         }
 
+        /// The scene behind the main menu changes from one slow camera move to the next through a short dark moment.
+        void LateUpdate()
+        {
+            if (!started || still.enabled || ride.screen!=ScreenMode.Start) return;
+            float a = Mathf.Max(Top==settings ? Make.Shade(.68f) : 0,RiderView.Cut);
+            dim.enabled = a>.002f;
+            dim.color = Make.Alpha(Chowrastha.UI.Palette.Night,a);
+        }
+
         void Update()
         {
             if (!started) { if (loading && loading.splash) loading.Step(0); return; }

@@ -86,6 +86,15 @@ namespace HR.Game
             }
             return led[key] = found;
         }
+        /// The same name in another spelling: Qutubullapur and Quthbullapur, PET Bashirabad and Pet Basheerabad.
+        public static bool Same(string a,string b) => Sound(a)==Sound(b);
+        static string Sound(string s)
+        {
+            var b = new System.Text.StringBuilder(s.Length);
+            foreach (char c in s.ToLowerInvariant())
+                if (char.IsLetterOrDigit(c) && "aeiouhy".IndexOf(c)<0 && (b.Length==0 || b[^1]!=c)) b.Append(c);
+            return b.ToString();
+        }
         static string Bare(string name) => name.StartsWith("Near ") ? name.Substring(5) : name;
 
         /// A building placed from street photographs, or empty.
