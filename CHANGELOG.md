@@ -1,10 +1,19 @@
 # Changelog
 All finished versions of the game. Newest first. Dates are when the version was tagged.
 
-## [2.0.0] - 2026-12-29: Mana City, 6 PM
-North Hyderabad made recognisable: rebuilt from street photos, on the same map.
+## [2.0.0] - 2026-12-29: Chowrastha
+A new name, and North Hyderabad made recognisable: rebuilt from street photos, on the same map, with a new interface.
 
 ### Added
+- New screens in the Chowrastha design: opening logo, loading, main menu with a slow camera moving through the live city behind it, riding display, map, pause and settings.
+- Map with search, clickable destinations, directions with distances, arrival time, zoom and scale. The small map shows the route and up to four landmarks near the rider, and turns with the bike or keeps north up. Where few are close, the nearest are pinned to its edge.
+- New front for all auto-rickshaws after photos of autos in Hyderabad: narrower and taller cab, dark mask with two headlamps, caged indicators, number plate, valance and wide mudguard.
+- A Controls button at the top of every screen, also on F1, that opens the list of keys and leads back to the ride.
+- Sculpted figures for the statues of Indira Gandhi (with her island), Dr. Ambedkar, Mahatma Gandhi, Telangana Thalli and the golden figure at Kompally.
+- Full-face and open-face helmets with visors, vents and straps for all riders.
+- Settings that are kept: picture quality, frame pace, window size, brightness, camera shake, riding display and its size, key hints, Telugu names, and four volumes.
+- Every key except Esc can be changed, with a warning when a key is already in use.
+- Areas people know come first in all names and directions. Telugu names for the main areas, which can be switched off.
 - Suchitra Junction and its approaches, Kompally, Pet Basheerabad, the highway from Bowenpally, Suchitra Road with Loyola College, Old Alwal and Siddipet Road at Lothkunta, built by hand from street photos.
 - 45,000 buildings from open building outlines, and measured heights around Suchitra.
 - City buses, black-top autos, goods autos, a box truck, a water tanker, and more cars. Evening queues, kerb stops and people crossing.
@@ -12,6 +21,8 @@ North Hyderabad made recognisable: rebuilt from street photos, on the same map.
 - Three new kinds of tree, stone walls, old concrete poles with cables, hedge dividers and lit shop interiors.
 
 ### Changed
+- The game is called Chowrastha, and its program `Chowrastha.exe`. Settings of older versions are not carried over.
+- A destination is also reached from the road beside it that runs the same way.
 - Dry, dusty roads with small puddles instead of mirrors.
 - Each main road has its own divider, walls and roadside.
 - The graphics card needs less time per frame than in 1.2.
@@ -20,6 +31,7 @@ North Hyderabad made recognisable: rebuilt from street photos, on the same map.
 - Vehicles, cows and street furniture stood inside walls, poles and each other.
 - Trees, palms, hedges and bushes changed shape or size as you came closer.
 - Vehicles slid sideways while standing, and swerved back and forth beside the rider.
+- Vehicles piled up behind a rider who stood still, also behind the main menu.
 - A constant noise while riding.
 - Map tiles crossed by a very long road could take up to 30 seconds to appear.
 - Vehicles turned in front of others that were about to stop in their path.

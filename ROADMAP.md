@@ -1,11 +1,11 @@
-# Mana City, 6 PM
+# Chowrastha
 
 ## Checklist
 - [x] V1 Suchitra: ride, collisions, traffic, wet-road visuals, desktop build. Tagged `v1`; checked with scripted rides from all 8 starts.
 - [x] V1.1 "Mana City, 6 PM": realism and gameplay polish, same map. Tagged `v1.1.0`, build in `Builds/V1.1`. `Builds/HyderabadRush` is V1 and must not change (checksums in `Builds/V1.sha256`). Results and limits are in the README. Waiting for review before V2.
 - [x] V1.2 stability pass: clear roads, no traffic deadlocks, steady 60 fps, real places from street photos. Tag `v1.2.0`, build in `Builds/V1.2`. Results and limits are in the README. Waiting for review before V2.
-- [x] V2: Suchitra, Kompally, Pet Basheerabad, the Bowenpally highway and the Alwal roads rebuilt from street photos; new traffic and sound. Tag `v2.0.0`, build in `Builds/V2`. Waiting for review before V3.
-- [ ] V3 Every mapped footprint, landmarks, replay route, measured frame rate, README. Tag `v3`.
+- [x] V2: Suchitra, Kompally, Pet Basheerabad, the Bowenpally highway and the Alwal roads rebuilt from street photos; new traffic and sound; new name and interface from the Chowrastha design kit. Tag `v2.0.0`, build in `Builds/V2`. Waiting for review before V3.
+- [ ] V3 Every mapped footprint, landmarks, replay route, measured frame rate, README. Tag `v3`. Idea, agreed with ManishAdithya: real fuel that runs down and is filled up at the mapped petrol bunks, with the gauge from the design kit.
 
 ## Decisions
 - Unity 6000.3.31f1, URP, project in `Game/`. Blender for vehicles and props. Target: RTX 3050 Laptop, 16 GB RAM, 1080p.
@@ -14,11 +14,13 @@
 - Main roads get estimated shop rows where OSM has no building (`CityIndex.Frontage`).
 - Nearly all building heights are estimates (`estimated: true`); OSM has them for under 100 buildings.
 - No scene editing: `Bootstrap` starts every `IGameSystem`. Shared state goes through `Hub`.
+- Names on screen: areas and landmarks people know first (`areas.txt`), road and colony names second, English everywhere, Telugu only for main areas and the logo.
+- Screens are prefabs written by `UiPrefabs.cs`; change them there, not by hand.
 - Quality target: low sun, wet asphalt, dense two-wheelers and autos, working mirrors, OSM minimap (from the reference recording).
 
 ## Ownership
 | Path | Owner |
 |---|---|
-| `Assets/HR/Game` except `Vehicle.cs` and `ArmRig.cs` (physics, traffic, signals, pedestrians, camera, mirrors, navigation, HUD, audio, tests) | Astra |
-| `Assets/HR/World`, `Assets/HR/Editor`, `Assets/HR/Game/Vehicle.cs`, `Assets/HR/Game/ArmRig.cs`, `Assets/Resources`, `art/` (roads, buildings, lighting, models, hand and lever animation) | Opus |
+| `Assets/HR/Game` except `Vehicle.cs` and `ArmRig.cs` (physics, traffic, signals, pedestrians, camera, mirrors, navigation, audio, tests) | Astra |
+| `Assets/HR/UI`, `Assets/ChowrasthaUI`, `Assets/HR/World`, `Assets/HR/Editor`, `Assets/HR/Game/Vehicle.cs`, `Assets/HR/Game/ArmRig.cs`, `Assets/Resources`, `art/` (roads, buildings, lighting, models, hand and lever animation) | Opus |
 | `Assets/HR/Core`, `tools/`, this file | Opus; Astra proposes changes in its report |
