@@ -29,6 +29,8 @@ namespace HR.Game
         string folder;
         float seconds, elapsed, nextShot = 4, progress;
         readonly List<Lane> highway = new();
+        bool tour;
+        readonly Dictionary<int,int> visits = new();
         Navigation following;
         float stoppedAt;
         int explore;
@@ -64,7 +66,8 @@ namespace HR.Game
             tape = new Frame[Mathf.RoundToInt(60/Time.fixedDeltaTime)];
             Traffic.Main.AllocateTape(tape.Length);
             menu = Streets.Arg("-menu")!=null;
-            autoplay = Streets.Arg("-autoplay")!=null && Streets.Arg("-keys")==null && !menu;
+            tour = Streets.Arg("-tour")!=null;
+            autoplay = (tour || Streets.Arg("-autoplay")!=null) && Streets.Arg("-keys")==null && !menu;
             folder = Streets.Arg("-shots");
             shots = !string.IsNullOrEmpty(folder) && Streets.Arg("-at")==null; // the screens take their own pictures then
             perf = Streets.Arg("-perf")!=null;
@@ -76,8 +79,68 @@ namespace HR.Game
             if (autoplay)
             {
                 rider.controlled = true;
-                if (!Ride.Main.guiding) BuildHighway(w);
+                if (tour)
+                {
+                    if (!BuildTour(Streets.Map,highway,visits))
+                        throw new InvalidOperationException("Could not join all eight tour stops");
+                    progress = highway[0].s;
+                    float length = 0, local = 0;
+                    for (int i=0; i<highway.Count-1; i++)
+                    {
+                        length += highway[i].edge.length;
+                        if (!highway[i].edge.Major) local += highway[i].edge.length;
+                    }
+                    Debug.Log($"HR TOUR start {Streets.Map.names[Streets.Map.selected]} route {length:F0} m local {local:F0} m");
+                }
+                else if (!Ride.Main.guiding) BuildHighway(w);
             }
+        }
+
+        // Join directed routes on their common edge. Include a colony road near
+        // Quthbullapur to exercise small streets, junctions and speed breakers.
+        public static bool BuildTour(Streets map,List<Lane> path,Dictionary<int,int> stops)
+        {
+            int[] order = { 0,6,2,1,4,3,5,7 };
+            var nav = new Navigation(map.world);
+            int first = Array.IndexOf(order,map.selected);
+            var from = map.starts[map.selected];
+            path.Clear();
+            stops.Clear();
+            path.Add(from);
+            stops.Add(0,map.selected);
+            for (int i=1; i<=order.Length; i++)
+            {
+                int area = order[(first+i)%order.Length];
+                var goal = map.starts[area];
+                if (area==7)
+                {
+                    goal.Pose(out var point,out _);
+                    var roads = new HashSet<RoadEdge>();
+                    map.Nearby(point,500,roads);
+                    Lane via = default;
+                    float best = 500*500;
+                    foreach (var e in roads)
+                    {
+                        if (e.Major || e.oneway || e.hump<0 || e.width<5) continue;
+                        var l = new Lane { edge=e, forward=true, s=e.hump };
+                        l.Pose(out var p,out _);
+                        float distance = (p-point).sqrMagnitude;
+                        if (distance>=best || !nav.Route(from,l) || !nav.Route(l,goal)) continue;
+                        best = distance;
+                        via = l;
+                    }
+                    if (via.edge!=null && nav.Route(from,via))
+                    {
+                        for (int k=1; k<nav.route.Count; k++) path.Add(nav.route[k]);
+                        from = via;
+                    }
+                }
+                if (!nav.Route(from,goal)) return false;
+                for (int k=1; k<nav.route.Count; k++) path.Add(nav.route[k]);
+                stops[path.Count-1] = area;
+                from = goal;
+            }
+            return path.Count>1;
         }
 
         IEnumerator CheckMirrors()
@@ -145,8 +208,11 @@ namespace HR.Game
         float Weave(Lane l,Transform t,float dt)
         {
             float lane = RoadMath.LaneOffset(l.edge,0), w = (l.edge.oneway ? l.edge.width : l.edge.width*.5f)/l.edge.lanes;
-            if (l.edge.lanes==1) { side = aim = lane; return 0; }
+            if (l.edge.lanes==1 && !tour) { side = aim = lane; return 0; }
             int n = l.edge.lanes*2-1;
+            float room = tour ? Mathf.Max(0,w*.5f-rider.model.half.x-.22f) : 0;
+            float min = lane-room, max = lane+w*(l.edge.lanes-1)+room;
+            if (tour) n = Mathf.Max(2,Mathf.CeilToInt(max-min)+1);
             if (float.IsNaN(side)) side = aim = RoadMath.LaneOffset(l.edge,l.lane);
             if (Time.time>=nextLook)
             {
@@ -154,14 +220,14 @@ namespace HR.Game
                 float best = float.NegativeInfinity;
                 for (int k=0; k<n; k++)
                 {
-                    float o = lane+w*.5f*k;
+                    float o = tour ? Mathf.Lerp(min,max,k/(float)(n-1)) : lane+w*.5f*k;
                     float free = rider.Sweep(t.position,t.right*(o-side)+Vector3.up*.88f-t.forward*1.5f,new Vector3(.5f,.6f,.5f),t.forward,t.rotation,45,out var hit) ? hit.distance : 45;
                     float score = free-Mathf.Abs(o-side)*2.2f-(Mathf.Abs(o-aim)>.1f ? 5 : 0);
                     if (score>best) { best = score; aim = o; }
                 }
             }
-            side = Mathf.Clamp(side,lane,lane+w*(l.edge.lanes-1));
-            aim = Mathf.Clamp(aim,lane-w*.2f,lane+w*(l.edge.lanes-.8f));
+            side = Mathf.Clamp(side,min,max);
+            aim = tour ? Mathf.Clamp(aim,min,max) : Mathf.Clamp(aim,lane-w*.2f,lane+w*(l.edge.lanes-.8f));
             float move = Mathf.Clamp(aim-side,-1,1)*Mathf.Min(2.4f,rider.state.speed*.22f)*dt;
             var beside = t.position+Vector3.up*.88f+t.right*(Mathf.Sign(move)*.55f);
             if (!Physics.CheckBox(beside,new Vector3(.45f,.6f,1.3f),t.rotation,1<<Layers.Traffic,QueryTriggerInteraction.Ignore)) side += move;
@@ -247,7 +313,11 @@ namespace HR.Game
             while (progress>=l.edge.length && (following==null || routeIndex<highway.Count-1))
             {
                 progress -= l.edge.length;
-                if (++routeIndex>=highway.Count)
+                routeIndex++;
+                if (tour && routeIndex>=highway.Count-1) routeIndex = 0;
+                if (tour && visits.TryGetValue(routeIndex,out var area))
+                    Debug.Log($"HR TOUR entered {Streets.Map.names[area]} at {Time.time:F1}s");
+                if (routeIndex>=highway.Count)
                 {
                     l.s = l.edge.length;
                     if (!Explore(l)) { highway.Clear(); return; }

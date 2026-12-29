@@ -51,7 +51,7 @@ namespace HR.Game
         /// Raised after a setting has been applied. Screens listen to show it.
         public static event Action<Setting> Changed;
         /// While a test run holds the picture settings still, nothing is read or written.
-        static bool Scripted => Streets.Arg("-shots")!=null && Streets.Arg("-settings")==null || Streets.Arg("-perf")!=null;
+        static bool Scripted => Streets.Arg("-shots")!=null && Streets.Arg("-settings")==null || Streets.Arg("-perf")!=null || Streets.Arg("-tour")!=null;
 
         static Entry Find(Setting id)
         {

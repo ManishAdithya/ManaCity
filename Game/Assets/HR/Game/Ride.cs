@@ -112,7 +112,7 @@ namespace HR.Game
             map = Streets.Map;
             rider = Rider.Main;
             nav = new Navigation(w);
-            automation = Streets.Arg("-autoplay")!=null || Streets.Arg("-shots")!=null || Streets.Arg("-perf")!=null || Streets.Arg("-checks")!=null || Streets.Arg("-photo")!=null;
+            automation = Streets.Arg("-autoplay")!=null || Streets.Arg("-tour")!=null || Streets.Arg("-shots")!=null || Streets.Arg("-perf")!=null || Streets.Arg("-checks")!=null || Streets.Arg("-photo")!=null;
             if (Streets.Arg("-menu")!=null) Show(ScreenMode.Start);
             else if (automation || Streets.Arg("-map")!=null || Streets.Arg("-destination")!=null || Streets.Arg("-keys")!=null || Streets.Arg("-start")!=null || Streets.Arg("-rush")!=null) StartRide();
             else Show(ScreenMode.Start);

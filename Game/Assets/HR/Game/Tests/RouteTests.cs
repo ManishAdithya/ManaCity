@@ -79,6 +79,21 @@ namespace HR.Game.Tests
             {
                 var map = go.AddComponent<Streets>();
                 map.Begin(w);
+                var tour = new List<Lane>();
+                var stops = new Dictionary<int,int>();
+                Assert.IsTrue(Replay.BuildTour(map,tour,stops));
+                Assert.AreEqual(map.starts.Length,new HashSet<int>(stops.Values).Count);
+                Assert.AreSame(tour[0].edge,tour[^1].edge);
+                Assert.AreEqual(tour[0].forward,tour[^1].forward);
+                Assert.IsTrue(tour.Exists(l => !l.edge.Major && l.edge.hump>=0));
+                for (int i=1; i<tour.Count; i++)
+                {
+                    var before = tour[i-1];
+                    var lane = tour[i];
+                    Assert.IsTrue(lane.forward || !lane.edge.oneway);
+                    Assert.AreEqual(before.Exit,lane.forward ? lane.edge.a : lane.edge.b);
+                    Assert.IsTrue(Navigation.Allowed(w,before.edge.index,before.Exit,lane.edge.index));
+                }
                 var nav = new Navigation(w);
                 var random = new System.Random(445);
                 int dead = 0, openings = 0;
