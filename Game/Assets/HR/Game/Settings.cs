@@ -57,6 +57,8 @@ namespace HR.Game
             foreach (var set in new[] { Display,Sound })
                 foreach (var e in set)
                     values[(int)e.id] = Scripted ? e.normal : Mathf.Clamp(PlayerPrefs.GetInt("set."+e.id,e.normal),0,e.Top);
+            // Pictures of places are taken without the riding display: -display 0
+            if (Scripted && int.TryParse(Streets.Arg("-display"),out int shown)) values[(int)Setting.Display] = Mathf.Clamp(shown,0,2);
         }
 
         public static int Get(Setting id) { if (values==null) Load(); return values[(int)id]; }

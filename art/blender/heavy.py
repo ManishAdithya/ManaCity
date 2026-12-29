@@ -6,7 +6,7 @@ def _shell(m, L, W, z0, z1, rv=.16, rf=.32, front=0):
     w = W / 2; ys = [(L / 2, w - rf * .75, z1 - .12), (L / 2 - rf * .3, w - rf * .25, z1 - .04), (L / 2 - rf, w, z1), (-L / 2 + rf, w, z1), (-L / 2 + rf * .3, w - rf * .25, z1 - .03), (-L / 2, w - rf * .75, z1 - .08)]
     return loft(m, [ring(*a) for a in ys], sub=0, smooth=50)
 
-MATS.update(bus_blue=((.03, .16, .42), .1, .35, {}), bus_white=((.78, .79, .78), .05, .38, {}), bus_orange=((.80, .20, .02), .05, .38, {}), tank_blue=((.03, .22, .45), .1, .4, {}), bus_red=((.42, .025, .02), .1, .35, {}), bus_cream=((.74, .66, .47), .05, .38, {}), bus_board=((.1, .1, .1), 0, .4, {}), tint=((.012, .013, .015), 0, .06, {}), plate=((.8, .6, .1), 0, .4, {}), seat_blue=((.03, .07, .2), 0, .7, {}))
+MATS.update(bus_blue=((.03, .16, .42), .1, .35, {}), bus_white=((.78, .79, .78), .05, .38, {}), bus_orange=((.80, .20, .02), .05, .38, {}), tank_blue=((.03, .22, .45), .1, .4, {}), bus_red=((.42, .025, .02), .1, .35, {}), bus_cream=((.74, .66, .47), .05, .38, {}), bus_board=((.1, .1, .1), 0, .4, {}), truck_board=((.7, .5, .1), 0, .4, {}), tint=((.012, .013, .015), 0, .06, {}), plate=((.8, .6, .1), 0, .4, {}), seat_blue=((.03, .07, .2), 0, .7, {}))
 def _card(m, c, w, h, uv, back=False):
     """Printed panel facing the front of the bus, or its back. uv: x0, y0, x1, y1."""
     bm = bmesh.new(); l = bm.loops.layers.uv.new('UVMap'); s = 1 if back else -1; q = [bm.verts.new((c[0] + s * x * w / 2, c[1], c[2] + z * h / 2)) for x, z in ((-1, -1), (1, -1), (1, 1), (-1, 1))]; f = bm.faces.new(q)
@@ -60,10 +60,19 @@ def bus_white(): return _bus('bus_white', 'bus_red', 'bus_white')
 def _truck(name, load='open'):
     """Medium lorry. load: open (sides and tarpaulin), box (closed van body) or tank (water)."""
     p = []; W = 2.35; cab = _shell('paint', 1.95, W, .62, 2.75, .12, .18); move(cab, (0, 2.7, 0)); y1 = 2.7 + .975
-    fr = lambda c, n: c.y > y1 - .22; paint_region(cab, 'glass', (-1.05, y1 - .3, 1.6), (1.05, None, 2.4), fr); paint_region(cab, 'glass', (None, 2.75, 1.6), (None, 3.42, 2.3), lambda c, n: abs(n.x) > .6); paint_region(cab, 'gap', (-.75, y1 - .3, .85), (.75, None, 1.35), fr); paint_region(cab, 'gap', (None, 2.70, .75), (None, 2.708, 2.4), lambda c, n: abs(n.x) > .6); p.append(cab)
-    p += [box('chrome', (1.4, .03, .03), (0, y1 + .005, z), .008) for z in (.95, 1.08, 1.21)] + [box('auto_yellow', (W, .2, .34), (0, y1 + .04, .62), .04), box('gap', (1.9, .01, .05), (0, y1 + .145, .62), 0), box('plate_yellow', (.5, .012, .14), (0, y1 + .15, .66), .003), box('paint2', (2.0, .3, .3), (0, y1 - .35, 2.88), .06)]
-    p += both(ball('lamp', (.86, y1 + .15, .66), (.11, .04, .09), sq=.8)) + both(node('mm', [tube('black', [(1.1, y1 - .1, 2.3), (1.36, y1 + .08, 2.25), (1.36, y1 + .08, 1.7)], .016), box('black', (.17, .06, .36), (1.36, y1 + .08, 1.95), .02), box('mirror', (.14, .004, .32), (1.36, y1 + .047, 1.95), .01)]))
-    y0, L = 1.62, 5.3; c = y0 - L / 2; p += [box('steel', (.8, 7.0, .22), (0, .3, .78), .02), box('wood', (W, L, .12), (0, c, 1.06), .01)]
+    F = y1; fr = lambda c, n: c.y > y1 - .22; side = lambda c, n: abs(n.x) > .6; p.append(cab)
+    # after lorries seen on Indian roads: two panes with a pillar, a full-width grille, square lamps, a painted bumper and a crown board
+    paint_region(cab, 'black', (-1.03, F - .3, 1.52), (1.03, None, 2.40), fr); p += [box('tint', (.93, .014, .78), (s * .50, F + .004, 1.96), .05, seg=3) for s in (-1, 1)] + [box('paint', (.07, .03, .90), (0, F + .008, 1.96), .01)]
+    p += [tube('black', [(s * .50 + .10, F + .015, 1.55), (s * .50 - .05, F + .03, 1.78), (s * .50 - .22, F + .022, 2.06)], .009, seg=6) for s in (-1, 1)] + [_card('truck_board', (0, F + .012, 2.50), 2.02, .13, (0, 0, 1, .125))]
+    p += [box('black', (1.98, .03, .34), (0, F + .002, 1.24), .02)] + [box('alloy', (1.90, .022, .022), (0, F + .022, 1.11 + k * .052), .006) for k in range(6)] + [box('alloy', (.022, .024, .30), (x, F + .02, 1.24), .005) for x in (-.62, -.21, .21, .62)]
+    p += [box(m, (2.02, .012, .022), (0, F + .004, z), .003) for m, z in (('bus_red', 1.475), ('auto_yellow', 1.445))] + [box('gap', (.86, .012, .15), (0, F + .003, .94), .01)] + [box('alloy', (.84, .016, .016), (0, F + .012, .90 + k * .04), .004) for k in range(3)]
+    p += both(node('head', [box('black', (.40, .05, .25), (.76, F + .0, .94), .03, seg=3), box('chrome', (.35, .05, .20), (.76, F + .012, .94), .03, seg=3), box('lamp', (.31, .05, .16), (.76, F + .022, .94), .03, seg=3), box('lamp_amber', (.09, .04, .16), (1.02, F - .012, .94), .015)]))
+    p += [box('bus_white', (W + .04, .17, .27), (0, F + .05, .64), .03, seg=2), _card('truck_board', (0, F + .138, .64), 2.2, .235, (0, .25, 1, .5)), box('steel', (W - .2, .10, .07), (0, F + .03, .47), .01), box('plate_yellow', (.5, .012, .13), (0, F + .09, .47), .003)] + both(cyl('steel', (.55, F + .1, .47), (.55, F + .17, .47), .03, seg=12))
+    p += [box('black', (2.08, .05, .40), (0, F - .16, 2.97), .01), _card('truck_board', (0, F - .13, 2.97), 2.08, .40, (0, .5625, 1, 1)), box('paint', (2.0, .5, .05), (0, F - .40, 2.79), .02)] + both(tube('steel', [(.85, F - .18, 3.1), (.85, F - .75, 2.74)], .014, seg=6)) + [ball('lamp_amber', (x, F - .14, 3.19), (.045, .03, .03)) for x in (-.8, 0, .8)]
+    paint_region(cab, 'black', (None, 2.66, 1.52), (None, 3.46, 2.36), side); paint_region(cab, 'black', (None, 2.0, 1.62), (None, 2.44, 2.30), side)
+    p += both(node('dr', [box('tint', (.012, .72, .76), (W / 2 + .002, 3.06, 1.94), .03, seg=3), box('tint', (.012, .36, .60), (W / 2 + .002, 2.22, 1.96), .03, seg=3), box('gap', (.004, .012, 1.72), (W / 2 + .001, 2.58, 1.56), 0), box('gap', (.004, .012, .5), (W / 2 + .001, 3.50, 1.72), 0), box('chrome', (.03, .13, .025), (W / 2 + .012, 2.70, 1.36), .008), tube('steel', [(W / 2 + .01, 2.50, 1.15), (W / 2 + .05, 2.50, 1.2), (W / 2 + .05, 2.50, 2.1), (W / 2 + .01, 2.50, 2.15)], .012, seg=6), box('bus_red', (.008, 1.72, .022), (W / 2 + .002, 2.62, 1.475), 0), box('auto_yellow', (.008, 1.72, .022), (W / 2 + .002, 2.62, 1.445), 0), box('bus_red', (.008, 1.72, .05), (W / 2 + .002, 2.62, 1.20), 0), box('black', (.12, .46, .03), (W / 2 - .02, 2.02, .60), .006)]))
+    p += both(node('mm', [tube('black', [(1.1, F - .1, 2.36), (1.40, F + .10, 2.34), (1.40, F + .10, 1.62), (1.14, F - .08, 1.56)], .015), box('black', (.20, .07, .40), (1.40, F + .10, 1.98), .03, seg=3), box('mirror', (.17, .004, .35), (1.40, F + .063, 1.98), .01)]))
+    y0, L = 1.62, 5.3; c = y0 - L / 2; p += [box('steel', (.8, 6.6, .22), (0, .1, .78), .02), box('wood', (W, L, .12), (0, c, 1.06), .01)]
     if load == 'open':
         p += [box('cargo', (W, .07, 1.7), (0, y0 - .03, 1.95), .01), box('cargo', (W, .07, 1.35), (0, y0 - L, 1.78), .01)] + both(box('cargo', (.07, L, 1.35), (W / 2 - .03, c, 1.78), .01))
         for k in range(9): p += both(box('paint', (.06, .07, 1.42), (W / 2 + .02, y0 - .2 - k * .61, 1.78), .008))
@@ -82,7 +91,7 @@ def _truck(name, load='open'):
     p += both(box('lamp_red', (.2, .04, .1), (.9, y0 - L - .04, .86), .015)) + [box('auto_yellow', (W, .1, .14), (0, y0 - L - .05, .62), .02), box('plate_yellow', (.4, .012, .2), (0, y0 - L - .06, .9), .003)] + both(box('black', (.5, .02, .4), (.85, -2.95, .45), .005)) + [cyl('steel', (.75, .9, .65), (.75, .1, .65), .24, bevel=.03), both(box('black', (.05, 1.7, .3), (1.05, .25, .6), .01))]
     r = .48; cut(cab, cyl('gap', (-W, 2.75, r), (W, 2.75, r), r + .1, seg=36)); root = node(name, p)
     for s, t in ((-1, 'L'), (1, 'R')): put_wheel('Wheel_F' + t, (s * 1.0, 2.75, r), root, r=r, w=.25, style='steel', side=s); put_wheel('Wheel_R' + t, (s * .98, -1.75, r), root, r=r, w=.36, style='steel', side=s)
-    empty('Light_Head', (0, y1 + .2, .66), root); empty('Light_Brake', (0, y0 - L - .06, .86), root); return root
+    empty('Light_Head', (0, y1 + .08, .94), root); empty('Light_Brake', (0, y0 - L - .06, .86), root); return root
 
 def truck(): return _truck('truck')
 def truck_box(): return _truck('truck_box', 'box')

@@ -10,7 +10,8 @@ A new name, and North Hyderabad made recognisable: rebuilt from street photos, o
 - New front for all auto-rickshaws after photos of autos in Hyderabad: narrower and taller cab, dark mask with two headlamps, caged indicators, number plate, valance and wide mudguard.
 - A Controls button at the top of every screen, also on F1, that opens the list of keys and leads back to the ride.
 - Sculpted figures for the statues of Indira Gandhi (with her island), Dr. Ambedkar, Mahatma Gandhi, Telangana Thalli and the golden figure at Kompally.
-- Full-face and open-face helmets with visors, vents and straps for all riders.
+- Full-face and open-face helmets for all riders, modelled after photos of real ones, with visors, vents, painted stripes and straps.
+- New cabs for all lorries: two-pane windscreen, wide grille, painted bumper and "Goods Carrier" board.
 - Settings that are kept: picture quality, frame pace, window size, brightness, camera shake, riding display and its size, key hints, Telugu names, and four volumes.
 - Every key except Esc can be changed, with a warning when a key is already in use.
 - Areas people know come first in all names and directions. Telugu names for the main areas, which can be switched off.
@@ -32,6 +33,7 @@ A new name, and North Hyderabad made recognisable: rebuilt from street photos, o
 - Trees, palms, hedges and bushes changed shape or size as you came closer.
 - Vehicles slid sideways while standing, and swerved back and forth beside the rider.
 - Vehicles piled up behind a rider who stood still, also behind the main menu.
+- The destination board of the city buses was cut off at the edge.
 - A constant noise while riding.
 - Map tiles crossed by a very long road could take up to 30 seconds to appear.
 - Vehicles turned in front of others that were about to stop in their path.

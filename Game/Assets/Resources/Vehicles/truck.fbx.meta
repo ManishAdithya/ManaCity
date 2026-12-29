@@ -7,6 +7,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: alloy
+    second: {fileID: 2100000, guid: f7e3f2155aa6f6f4ebd6d1080e0edd86, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: auto_yellow
     second: {fileID: 2100000, guid: 1fe94b4cb48d50e47bc5e7f74b171d7f, type: 2}
   - first:
@@ -14,6 +19,16 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: black
     second: {fileID: 2100000, guid: dd0174e84dadb75408b25ec0963e4d73, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: bus_red
+    second: {fileID: 2100000, guid: 3bfe2d8a40bb4da498cbdf870951f22d, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: bus_white
+    second: {fileID: 2100000, guid: c7d76cc6f1ab79544a067c14960bc22d, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
@@ -44,6 +59,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: lamp
     second: {fileID: 2100000, guid: d6acd201f179e3b4987cc2eb8648f1d7, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: lamp_amber
+    second: {fileID: 2100000, guid: 9755256676234d4418966463ffd9d071, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
@@ -79,6 +99,16 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: steel
     second: {fileID: 2100000, guid: d43ca45736468a3448ae0c7523d1fbbf, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: tint
+    second: {fileID: 2100000, guid: 7c614a8913ccb7841911f1397ef5bed9, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: truck_board
+    second: {fileID: 2100000, guid: 3baa8455ca6327a43b88ee8d90096a05, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
@@ -186,6 +216,6 @@ ModelImporter:
   importBlendShapeDeformPercent: 1
   remapMaterialsIfMaterialImportModeIsNone: 0
   additionalBone: 0
-  userData: hr4 348940
+  userData: hr4 517660
   assetBundleName: 
   assetBundleVariant: 
