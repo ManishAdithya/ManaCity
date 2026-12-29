@@ -6,6 +6,24 @@ namespace HR.Game.Tests
 {
     public class RideTests
     {
+        [TestCase(0f)]
+        [TestCase(1.3f)]
+        [TestCase(-.65f)]
+        public void SteeringRequiresWheelTravel(float distance)
+        {
+            Assert.AreEqual(.24f*Mathf.Abs(distance),Traffic.SteeringLimit(false,distance),.00001f);
+            Assert.AreEqual(.42f*Mathf.Abs(distance),Traffic.SteeringLimit(true,distance),.00001f);
+        }
+
+        [Test]
+        public void OversizeBusKeepsOneCentreOnANarrowRoad()
+        {
+            var lane = new Lane { edge=new RoadEdge { width=4, lanes=1 } };
+            float centre = Traffic.RoadOffset(lane,1.3f,-2);
+            Assert.AreEqual(centre,Traffic.RoadOffset(lane,1.3f,2),.00001f);
+            Assert.AreEqual(centre,Traffic.RoadOffset(lane,1.3f,centre),.00001f);
+        }
+
         [Test]
         public void EveningPoolMixIncludesAllEightBodyTypes()
         {
