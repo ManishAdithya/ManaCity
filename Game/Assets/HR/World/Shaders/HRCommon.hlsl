@@ -47,11 +47,22 @@ half3 HRNormal(half3 n, half3 ts, float3 t)
     float3 T = normalize(t - n * dot(t, n)); float3 B = cross(n, T); return normalize(ts.x * T + ts.y * B + ts.z * n);
 }
 
+/// The rider's dipped beam. A plain spot light burns the asphalt before the wheel and leaves the road beyond dark, so its shape is drawn here:
+/// a flat upper edge that rises to the left, a wide near field, and a long reach along the lane.
+float4 _HRBeamAt, _HRBeamTo; // lamp and strength, direction
+half3 HRBeam(float3 ws, half3 n)
+{
+    float3 q = ws - _HRBeamAt.xyz, f = _HRBeamTo.xyz; float z = dot(q, f); [branch] if (_HRBeamAt.w <= 0 || z < .5 || z > 62) return 0;
+    float3 r = normalize(float3(f.z, 0, -f.x)); float u = dot(q, r) / z, v = -dot(q, cross(f, r)) / z;
+    float cut = lerp(.035, 1, smoothstep(-.012, .030, v + saturate(-u) * .16)), wide = exp(-u * u * 11) + .22 * exp(-u * u * 1.6);
+    return half3(1, .90, .74) * (_HRBeamAt.w * cut * wide * smoothstep(.8, 5, z) * smoothstep(62, 26, z) / (1 + z * z / 230) * lerp(.45, 1, saturate(dot(n, -normalize(q)))));
+}
+
 half4 HRLit(HV i, half3 n, half3 albedo, half smooth, half occ, half metal, half3 emit)
 {
     InputData d = (InputData)0; d.positionWS = i.ws; d.positionCS = i.cs; d.normalWS = n; d.viewDirectionWS = GetWorldSpaceNormalizeViewDir(i.ws); d.shadowCoord = TransformWorldToShadowCoord(i.ws);
     d.fogCoord = i.fog; d.bakedGI = SampleSH(n); d.normalizedScreenSpaceUV = GetNormalizedScreenSpaceUV(i.cs); d.shadowMask = 1;
     SurfaceData s = (SurfaceData)0; s.albedo = albedo; s.metallic = metal; s.smoothness = smooth; s.occlusion = occ; s.emission = emit; s.alpha = 1; s.normalTS = half3(0, 0, 1);
-    half4 c = UniversalFragmentPBR(d, s); c.rgb = MixFog(c.rgb, i.fog); return half4(c.rgb, 1);
+    half4 c = UniversalFragmentPBR(d, s); c.rgb += albedo * (1 - metal) * occ * HRBeam(i.ws, n); c.rgb = MixFog(c.rgb, i.fog); return half4(c.rgb, 1);
 }
 #endif

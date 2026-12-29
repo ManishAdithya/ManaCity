@@ -32,7 +32,7 @@ The final version. No clock, no points, no task: choose a place and ride. The gr
 - **Rush hour is no longer a race.** It is only a level of traffic in the settings. Points, timers and penalties are gone.
 - Routes keep to legal turns, avoid needless U-turns, begin and end in the middle of a road piece, and follow you when you leave them. The self-riding mode follows any route, also into small streets.
 - Traffic looks further ahead: it brakes for queues, bends and speed breakers earlier, bikes filter to the stop line, buses and autos pull in to the kerb and leave again, and people cross in groups while vehicles wait.
-- A brighter, longer headlamp beam at night.
+- A headlamp beam that reaches down the road and has a flat upper edge, instead of a round spot before the wheel.
 - Each wheel of your bike or auto answers a speed breaker by itself.
 - Trees have one grown trunk instead of joined pieces.
 

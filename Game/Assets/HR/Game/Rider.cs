@@ -53,6 +53,7 @@ namespace HR.Game
         readonly Vehicle[] models = new Vehicle[2];
         readonly RoadSurface[] surfaces = new RoadSurface[2];
         internal Transform Art => surfaces[auto ? 1 : 0].art;
+        static readonly int BeamAt = Shader.PropertyToID("_HRBeamAt"), BeamTo = Shader.PropertyToID("_HRBeamTo");
         UnityEngine.Light headlamp;
         BoxCollider box;
         GameObject ground;
@@ -73,11 +74,11 @@ namespace HR.Game
             surfaces[1] = new RoadSurface(transform,0,true,out models[1]);
             headlamp = new GameObject("Dipped beam").AddComponent<UnityEngine.Light>();
             headlamp.type = LightType.Spot;
-            // URP's attenuation is already close to zero near the end of the
-            // declared range. Keep the useful 30 m inside the falloff.
-            headlamp.range = 44;
-            headlamp.spotAngle = 46;
-            headlamp.innerSpotAngle = 21;
+            // Only a faint fill for vehicles and people. The beam on the road
+            // and the walls is shaped in HRCommon.hlsl (HRBeam).
+            headlamp.range = 26;
+            headlamp.spotAngle = 60;
+            headlamp.innerSpotAngle = 4;
             headlamp.color = new Color(1,.9f,.73f);
             headlamp.enabled = false;
             Switch(Streets.Arg("-vehicle")=="auto");
@@ -124,7 +125,7 @@ namespace HR.Game
             foreach (var surface in surfaces) surface.art.gameObject.SetActive(surface.art==Art);
             headlamp.transform.SetParent(model.root,false);
             headlamp.transform.localPosition = new Vector3(0,auto ? .74f : .96f,model.half.z+.03f);
-            headlamp.transform.localRotation = Quaternion.Euler(4,-1,0);
+            headlamp.transform.localRotation = Quaternion.Euler(1.2f,-1,0);
             Draw(true);
             box.size = new Vector3(model.half.x*2,auto ? 1.64f : 1.45f,model.half.z*2);
             box.center = Vector3.up*(box.size.y*.5f+.13f);
@@ -148,7 +149,12 @@ namespace HR.Game
         {
             surfaces[auto ? 1 : 0].Draw(transform.position,transform.rotation,Time.deltaTime,snap);
             headlamp.enabled = Hub.Dark>.03f;
-            headlamp.intensity = Mathf.SmoothStep(0,1,Hub.Dark)*Mathf.Lerp(108,137,Hub.Rain);
+            headlamp.intensity = Mathf.SmoothStep(0,1,Hub.Dark)*9;
+            var lamp = headlamp.transform;
+            Vector4 at = lamp.position, to = lamp.forward;
+            at.w = headlamp.enabled ? Mathf.SmoothStep(0,1,Hub.Dark)*Mathf.Lerp(1.7f,2.6f,Hub.Rain) : 0;
+            Shader.SetGlobalVector(BeamAt,at);
+            Shader.SetGlobalVector(BeamTo,to);
         }
 
         internal void Snap()
