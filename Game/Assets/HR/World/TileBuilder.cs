@@ -23,7 +23,7 @@ namespace HR.World
             {
                 var l = props[i]; if (l == null) continue; int grid = i <= (int)Prop.Palm ? 5 : 7;
                 var cells = new Dictionary<int, List<Matrix4x4>>(); foreach (var m in l) { int k = Mathf.Clamp((int)((m.m03 - origin.x) / S * grid), 0, grid - 1) + grid * Mathf.Clamp((int)((m.m23 - origin.z) / S * grid), 0, grid - 1); if (!cells.TryGetValue(k, out var q)) cells[k] = q = new List<Matrix4x4>(); q.Add(m); }
-                foreach (var q in cells.Values) for (int a = 0; a < q.Count; a += 400) { var arr = q.GetRange(a, Mathf.Min(400, q.Count - a)).ToArray(); var b = new Bounds(arr[0].GetColumn(3), Vector3.zero); foreach (var m in arr) b.Encapsulate(m.GetColumn(3)); b.Expand(new Vector3(8, 20, 8)); batches.Add(((Prop)i, arr, b)); }
+                foreach (var q in cells.Values) for (int a = 0; a < q.Count; a += 400) { var arr = q.GetRange(a, Mathf.Min(400, q.Count - a)).ToArray(); var b = new Bounds(arr[0].GetColumn(3), Vector3.zero); float tallest = 1; foreach (var m in arr) { b.Encapsulate(m.GetColumn(3)); tallest = Mathf.Max(tallest, m.m11); } b.Expand(i <= (int)Prop.Palm ? new Vector3(12, 24, 12) * tallest : new Vector3(8, 20, 8)); batches.Add(((Prop)i, arr, b)); }
                 props[i] = null;
             }
         }

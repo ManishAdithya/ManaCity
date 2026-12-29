@@ -18,7 +18,7 @@ Shader "HR/Foliage"
         float Fall(float d, float a, float b, float va, float vb) { return va * pow(vb / va, saturate((d - a) / (b - a))); }
         float3 Leaf(float3 p, float4 card, float rank, bool shade)
         {
-            if (card.w < .5) return p; float d = distance(_HREye, TransformObjectToWorld(float3(0, 0, 0)));
+            if (card.w < .5 || dot(card.xyz, card.xyz) < 1e-6) return p; /* palms, bushes and hedges have no card centres: they read as zero and must keep their shape */ float d = distance(_HREye, TransformObjectToWorld(float3(0, 0, 0)));
             float v = shade ? Fall(d, 24, 40, .355, .128) : d < 45 ? Fall(d, 13, 34, 1.12, .355) : Fall(d, 48, 82, .355, .128); float w = saturate((v - rank) / (.1 * v)); return card.xyz + (p - card.xyz) * (w * pow(min(v, 1), -.42));
         }
         ENDHLSL
