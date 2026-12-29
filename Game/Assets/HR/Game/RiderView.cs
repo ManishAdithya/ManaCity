@@ -41,9 +41,11 @@ namespace HR.Game
             UpdateView();
         }
 
+        internal void PreparePhoto() => UpdateView();
         void LateUpdate() => UpdateView();
         void UpdateView()
         {
+            if (Photo.On || PhotoMode.ClosedFrame==Time.frameCount) { rear.enabled = false; return; }
             var bike = Rider.Main;
             var t = bike.transform;
             var m = bike.model;

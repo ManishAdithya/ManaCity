@@ -245,7 +245,7 @@ namespace HR.Game
 
         void Update()
         {
-            if (browsing || screen!=ScreenMode.Playing || Signals.ReplayTime>=0 || !Hub.WorldReady()) return;
+            if (Photo.On || browsing || screen!=ScreenMode.Playing || Signals.ReplayTime>=0 || !Hub.WorldReady()) return;
             float dt = Time.deltaTime;
             clock += dt;
             Vector3 p = rider.transform.position;

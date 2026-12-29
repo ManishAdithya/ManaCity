@@ -7,6 +7,25 @@ namespace HR.Game.Tests
     public class RideTests
     {
         [Test]
+        public void PhotoCameraStaysAboveGroundWithinReachAndOutsideFlatWalls()
+        {
+            Vector3 flat = new(88,0,64);
+            Vector3 bike = Relief.Lift(flat), eye = bike+Vector3.up*1.5f;
+            Assert.AreEqual(bike.y+.25f,PhotoMode.Constrain(bike,eye,bike-Vector3.up).y,.001f);
+            Assert.AreEqual(60,Vector3.Distance(bike,PhotoMode.Constrain(bike,eye,bike+Vector3.up*100)),.001f);
+            var wall = new GameObject("Wall") { layer=Layers.Static };
+            try
+            {
+                wall.transform.position = flat+Vector3.up*2+Vector3.right*2;
+                wall.AddComponent<BoxCollider>().size = new Vector3(.1f,4,10);
+                Physics.SyncTransforms();
+                Assert.AreEqual(eye,PhotoMode.Constrain(bike,eye,eye+Vector3.right*4));
+                Assert.AreEqual(eye+Vector3.left,PhotoMode.Constrain(bike,eye,eye+Vector3.left));
+            }
+            finally { Object.DestroyImmediate(wall); }
+        }
+
+        [Test]
         public void GradeChangesCoastingButNeverStartsAStoppedBike()
         {
             var up = new Handling { speed=12 };
