@@ -439,6 +439,8 @@ namespace HR.Game.Tests
             var road = new RoadEdge { width=6, length=50 };
             Assert.IsTrue(Traffic.CanTurnBack(road,3.8f));
             Assert.IsFalse(Traffic.CanTurnBack(road,10.5f));
+            Assert.IsFalse(Traffic.CanTurnBack(new RoadEdge { width=11,length=86 },7.5f));
+            Assert.IsTrue(Traffic.CanTurnBack(new RoadEdge { width=14,length=86 },7.5f));
             road.oneway = true;
             Assert.IsFalse(Traffic.CanTurnBack(road,1.8f));
         }

@@ -419,7 +419,9 @@ namespace HR.Game
             }
         }
 
-        public static bool CanTurnBack(RoadEdge road,float length) => !road.oneway && road.width>=length+.6f
+        // A long rigid body needs the outside sweep of its front axle as well
+        // as its own length. A truck can't reverse direction in an 11 m stub.
+        public static bool CanTurnBack(RoadEdge road,float length) => !road.oneway && road.width>=(length>5 ? length*1.55f : length)+.6f
             && road.length-road.trimA-road.trimB>=length*2+5;
 
         // Prune dead ends backwards, once per body size. One-hop lookahead can
@@ -1367,6 +1369,7 @@ namespace HR.Game
             a.reaction -= dt;
             if (entry && !red && nose<4) a.queued += dt;
             bool impatient = a.wait>3 || a.priority>0;
+            Agent turningAcross = null;
             for (int i=0; i<count; i++)
             {
                 var b = neighbours[i];
@@ -1375,6 +1378,12 @@ namespace HR.Game
                 diff.y = 0;
                 float ahead = Vector3.Dot(diff,a.d);
                 if (entry && !red && GiveWay(a,b)) priority = b;
+                // A dead end has no junction trim. Let one nose swing across
+                // the whole turning head before the parallel queue pulls up.
+                if (entry && a.next.edge==a.path.edge && b.path.edge==a.path.edge &&
+                    b.path.forward==a.path.forward && b.next.edge==b.path.edge &&
+                    (b.committed || b.path.s>a.path.s && b.path.Stop-b.path.s<10 && b.blocker!=a))
+                    turningAcross = b;
                 if (ahead<=0) continue;
                 float lateral = Mathf.Abs(Vector3.Dot(diff,right));
                 float alignment = Vector3.Dot(b.d,a.d);
@@ -1459,6 +1468,11 @@ namespace HR.Game
             // first row of cars, spreading across the seams and the kerb lane.
             float inset = a.Small ? 4.5f : 7.2f;
             float lineGap = red && a.path.edge.Major && a.path.edge.length>=24 && nose>inset+a.speed*a.speed/10 ? nose-inset : nose;
+            if (turningAcross!=null && !red)
+            {
+                priority = turningAcross;
+                lineGap -= Mathf.Min(10,turningAcross.Half.z*2+2);
+            }
             if ((red || entry) && lineGap<gap)
             {
                 Stop reason = red ? Stop.Red : a.next.edge==null ? Stop.NoExit :
