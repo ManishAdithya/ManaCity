@@ -61,13 +61,20 @@ namespace HR.Game
             {
                 tour.Flush();
                 using var process = System.Diagnostics.Process.GetCurrentProcess();
-                Debug.Log(FormattableString.Invariant($"HR TOUR sample {minute++} t {t:F2} pid {process.Id} ws {process.WorkingSet64} mono {UnityEngine.Profiling.Profiler.GetMonoUsedSizeLong()} unity {UnityEngine.Profiling.Profiler.GetTotalAllocatedMemoryLong()} size {Screen.width}x{Screen.height} quality {Rider.Quality} hour {Hub.Hour} rain {Hub.Rain:F2} at {x:F0} {z:F0}"));
+                // Mono's Process.WorkingSet64 returns zero on Windows. The
+                // launcher samples the native PID and both WDDM heaps instead.
+                Debug.Log(FormattableString.Invariant($"HR TOUR sample {minute++} t {t:F2} pid {process.Id} mono {UnityEngine.Profiling.Profiler.GetMonoUsedSizeLong()} unity {UnityEngine.Profiling.Profiler.GetTotalAllocatedMemoryLong()} size {Screen.width}x{Screen.height} quality {Rider.Quality} hour {Hub.Hour} rain {Hub.Rain:F2} at {x:F0} {z:F0}"));
             }
         }
 
         void Update()
         {
-            if ((start<0 || tour==null) && (Ride.Main.screen!=ScreenMode.Playing || !Hub.WorldReady())) { Cost.Now.Clear(); return; }
+            if ((start<0 || tour==null) && (Ride.Main.screen!=ScreenMode.Playing || !Hub.WorldReady()))
+            {
+                Cost.Now.Clear();
+                Cost.Note = "";
+                return;
+            }
             if (start<0) start = Time.realtimeSinceStartup;
             float t = Time.realtimeSinceStartup-start;
             FrameTimingManager.CaptureFrameTimings();
