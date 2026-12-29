@@ -19,6 +19,9 @@ namespace HR.Game
         readonly List<double> street = new(20000);
         long vehicles, nearby;
         ProfilerRecorder alloc, draws, tris; int collections;
+        StreamWriter tour;
+        readonly char[] number = new char[64];
+        int minute;
 
         public void Begin(WorldData w)
         {
@@ -26,11 +29,45 @@ namespace HR.Game
             Cost.On = true; alloc = ProfilerRecorder.StartNew(ProfilerCategory.Memory,"GC Allocated In Frame"); draws = ProfilerRecorder.StartNew(ProfilerCategory.Render,"Draw Calls Count"); tris = ProfilerRecorder.StartNew(ProfilerCategory.Render,"Triangles Count");
             if (!float.TryParse(Streets.Arg("-seconds"),NumberStyles.Float,CultureInfo.InvariantCulture,out float s)) s = 60;
             due = s-.3f; collections = GC.CollectionCount(0);
+            if (Streets.Arg("-tour")!=null)
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path)));
+                tour = new StreamWriter(path,false,new UTF8Encoding(false),65536);
+                tour.WriteLine("t,ms,cpu,render,gpu,alloc,gc,draws,tris,x,z,note");
+                due = s+3; // collect the requested duration after warm-up
+            }
+        }
+
+        // Long rides keep neither an ever-growing frame list nor a second copy
+        // of the CSV. Write into the stream's fixed buffer without boxing.
+        void Value(double value)
+        {
+            if (!value.TryFormat(number,out int length,"0.000",CultureInfo.InvariantCulture))
+                throw new InvalidDataException("Frame value outside trace range");
+            tour.Write(number,0,length);
+            tour.Write(',');
+        }
+
+        void TourFrame(float t,float ms,bool have,int gc,float x,float z,string note)
+        {
+            Value(t); Value(ms);
+            Value(have ? timing[0].cpuMainThreadFrameTime : 0);
+            Value(have ? timing[0].cpuRenderThreadFrameTime : 0);
+            Value(have ? timing[0].gpuFrameTime : 0);
+            Value(alloc.LastValue); Value(gc-collections); Value(draws.LastValue); Value(tris.LastValue);
+            Value(x); Value(z);
+            tour.WriteLine(note);
+            if (t>=minute*60)
+            {
+                tour.Flush();
+                using var process = System.Diagnostics.Process.GetCurrentProcess();
+                Debug.Log(FormattableString.Invariant($"HR TOUR sample {minute++} t {t:F2} pid {process.Id} ws {process.WorkingSet64} mono {UnityEngine.Profiling.Profiler.GetMonoUsedSizeLong()} unity {UnityEngine.Profiling.Profiler.GetTotalAllocatedMemoryLong()} size {Screen.width}x{Screen.height} quality {Rider.Quality} hour {Hub.Hour} rain {Hub.Rain:F2} at {x:F0} {z:F0}"));
+            }
         }
 
         void Update()
         {
-            if (Ride.Main.screen!=ScreenMode.Playing || !Hub.WorldReady()) { Cost.Now.Clear(); return; }
+            if ((start<0 || tour==null) && (Ride.Main.screen!=ScreenMode.Playing || !Hub.WorldReady())) { Cost.Now.Clear(); return; }
             if (start<0) start = Time.realtimeSinceStartup;
             float t = Time.realtimeSinceStartup-start;
             FrameTimingManager.CaptureFrameTimings();
@@ -40,16 +77,28 @@ namespace HR.Game
             {
                 float ms = Time.unscaledDeltaTime*1000; string note = "";
                 Cost.Now.TryGetValue("street",out double cost);
-                street.Add(cost);
+                if (tour==null) street.Add(cost);
                 vehicles += Traffic.Main.activeCount;
                 nearby += Traffic.Main.within60;
                 if (ms>18) { var b = new StringBuilder(); foreach (var c in Cost.Now) if (c.Value>.4) b.Append(c.Key).Append(' ').Append(c.Value.ToString("0.0",CultureInfo.InvariantCulture)).Append(' '); note = b.Append(Cost.Note.Replace(',',';')).ToString(); }
                 var p = Hub.Player.position;
-                rows.Add((t,ms,have ? (float)timing[0].cpuMainThreadFrameTime : 0,have ? (float)timing[0].cpuRenderThreadFrameTime : 0,have ? (float)timing[0].gpuFrameTime : 0,alloc.LastValue,gc-collections,(int)draws.LastValue,(int)tris.LastValue,p.x,p.z,note));
+                if (tour!=null) TourFrame(t-3,ms,have,gc,p.x,p.z,note);
+                else rows.Add((t,ms,have ? (float)timing[0].cpuMainThreadFrameTime : 0,have ? (float)timing[0].cpuRenderThreadFrameTime : 0,have ? (float)timing[0].gpuFrameTime : 0,alloc.LastValue,gc-collections,(int)draws.LastValue,(int)tris.LastValue,p.x,p.z,note));
                 foreach (var c in Cost.Now) { sums.TryGetValue(c.Key,out var o); sums[c.Key] = (o.total+c.Value,Math.Max(o.worst,c.Value)); }
             }
             collections = gc; Cost.Now.Clear(); Cost.Note = "";
-            if (t>=due) { Write(); enabled = false; if (Streets.Arg("-shots")==null) Application.Quit(); }
+            if (t>=due)
+            {
+                if (tour!=null)
+                {
+                    tour.Dispose();
+                    tour = null;
+                    Debug.Log("HR TOUR finished");
+                }
+                else Write();
+                enabled = false;
+                if (Streets.Arg("-shots")==null) Application.Quit();
+            }
         }
         readonly Dictionary<string,(double total,double worst)> sums = new();
 
@@ -68,6 +117,6 @@ namespace HR.Game
                 n,1000*n/Sum(k=>rows[k].ms),1000*one/tail,ms[n/2],ms[(int)(n*.95f)],ms[(int)(n*.99f)],ms[n-1],100f*late/n,slow,bad,Sum(k=>rows[k].cpu)/n,Sum(k=>rows[k].render)/n,Sum(k=>rows[k].gpu)/n,Sum(k=>rows[k].alloc)/n/1024,Sum(k=>rows[k].gc),Sum(k=>rows[k].draws)/n,Sum(k=>rows[k].tris)/n/1000,systems,ScalableBufferManager.widthScaleFactor);
             Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))); File.WriteAllText(path,c.ToString()); File.WriteAllText(Path.ChangeExtension(path,".json"),json); Debug.Log("HR TRACE "+json);
         }
-        void OnDestroy() { if (!on) return; alloc.Dispose(); draws.Dispose(); tris.Dispose(); }
+        void OnDestroy() { if (!on) return; tour?.Dispose(); alloc.Dispose(); draws.Dispose(); tris.Dispose(); }
     }
 }
