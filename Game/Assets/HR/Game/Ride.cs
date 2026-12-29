@@ -211,7 +211,7 @@ namespace HR.Game
                     nextRoute = Time.time+1.5f;
                 }
             }
-            float travel = Vector3.Distance(p,previous);
+            float travel = Mathf.Sqrt(RoadSurface.Squared(p,previous));
             previous = p;
             ridden += travel;
             if (guiding) distance = Mathf.Max(0,distance+(wrong ? travel : -travel));

@@ -21,10 +21,14 @@ namespace HR.Game
             main = this;
             synth = new RideAudioSynth(AudioSettings.outputSampleRate);
             var source = gameObject.AddComponent<AudioSource>();
-            source.spatialBlend = 0;
+            source.spatialBlend = .25f;
+            source.minDistance = 4;
+            source.dopplerLevel = 0;
             source.loop = true;
             source.Play();
         }
+
+        void LateUpdate() => transform.position = Rider.Main.Art.position;
 
         void Update()
         {

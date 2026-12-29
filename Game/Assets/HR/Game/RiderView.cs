@@ -57,17 +57,20 @@ namespace HR.Game
             bool menu = Ride.Main && Ride.Main.screen==ScreenMode.Start;
             m.Outside(Cinematic || menu);
             view.fieldOfView = menu ? 34 : 73;
+            var art = bike.Art;
             if (menu) Portrait(t);
             else if (Cinematic)
             {
                 Vector3 target = t.TransformPoint(1.8f,2.3f,-5.8f);
-                if (Physics.Linecast(eye,target,out var hit,1<<Layers.Static)) target = hit.point+hit.normal*.2f;
-                transform.SetPositionAndRotation(target,Quaternion.LookRotation(eye+t.forward*4-target));
+                Vector3 flatEye = t.TransformPoint(art.InverseTransformPoint(eye));
+                if (Physics.Linecast(flatEye,target,out var hit,1<<Layers.Static)) target = hit.point+hit.normal*.2f;
+                target = Relief.Lift(target);
+                transform.SetPositionAndRotation(target,Quaternion.LookRotation(eye+art.forward*4-target));
             }
             else
             {
-                transform.SetPositionAndRotation(eye+Vector3.up*shake+t.forward*(s.dive*.018f),
-                    t.rotation*Quaternion.Euler(9+s.dive+shake*9,look+s.steer*3,s.lean*.34f));
+                transform.SetPositionAndRotation(eye+art.up*shake+art.forward*(s.dive*.018f),
+                    art.rotation*Quaternion.Euler(9+s.dive+shake*9,look+s.steer*3,s.lean*.34f));
             }
             var still = Hub.View;
             if (still!=null && still.Length>5) view.fieldOfView = still[5];
@@ -75,6 +78,7 @@ namespace HR.Game
             int frame = Time.frameCount;
             rear.enabled = !offMirrors && Rider.Quality>0 && m.glass.Count>0 && (frame&1)==0 && !Cinematic && !menu;
             if (!rear.enabled) return;
+            rear.cullingMask = ~((1<<Layers.Player) | (t.position.y>0 ? (1<<Layers.Traffic)|(1<<Layers.Pedestrian) : 1<<RoadSurface.DeckTraffic));
             int side = (frame>>1)&1;
             foreach (var pane in m.glass)
             {
@@ -91,8 +95,8 @@ namespace HR.Game
                 pane.sharedMaterial = mirrors[index];
                 rear.targetTexture = feeds[index];
                 Vector3 origin = pane.bounds.center;
-                float outward = Mathf.Clamp(Mathf.Abs(t.InverseTransformPoint(origin).x)*20,10,22);
-                rear.transform.SetPositionAndRotation(origin,t.rotation*Quaternion.Euler(5,180+(index==0 ? outward : -outward),0));
+                float outward = Mathf.Clamp(Mathf.Abs(art.InverseTransformPoint(origin).x)*20,10,22);
+                rear.transform.SetPositionAndRotation(origin,art.rotation*Quaternion.Euler(5,180+(index==0 ? outward : -outward),0));
                 return;
             }
             rear.enabled = false;
@@ -122,7 +126,14 @@ namespace HR.Game
             Cut = Cut*Cut*(3-2*Cut);
             view.fieldOfView = shot.lens;
             Aim(t,shot,k,out var spot,out var turn);
-            transform.SetPositionAndRotation(spot,turn);
+            Vector3 lifted = Relief.Lift(spot);
+            if (shot.facing)
+            {
+                var body = t.position+Vector3.up*(Rider.Main.auto ? .95f : .82f);
+                turn = Quaternion.FromToRotation(body-spot,Relief.Lift(body)-lifted)*turn;
+            }
+            else turn = Relief.Tilt(spot,t.rotation)*Quaternion.Inverse(t.rotation)*turn;
+            transform.SetPositionAndRotation(lifted,turn);
         }
         /// How dark the picture is while one move gives way to the next.
         public static float Cut;

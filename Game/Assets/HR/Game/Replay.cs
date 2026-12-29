@@ -151,8 +151,7 @@ namespace HR.Game
                 for (int k=0; k<n; k++)
                 {
                     float o = lane+w*.5f*k;
-                    float free = Physics.BoxCast(t.position+t.right*(o-side)+Vector3.up*.88f-t.forward*1.5f,new Vector3(.5f,.6f,.5f),t.forward,out var hit,t.rotation,45,
-                        (1<<Layers.Traffic)|(1<<Layers.Static),QueryTriggerInteraction.Ignore) ? hit.distance : 45;
+                    float free = rider.Sweep(t.position,t.right*(o-side)+Vector3.up*.88f-t.forward*1.5f,new Vector3(.5f,.6f,.5f),t.forward,t.rotation,45,out var hit) ? hit.distance : 45;
                     float score = free-Mathf.Abs(o-side)*2.2f-(Mathf.Abs(o-aim)>.1f ? 5 : 0);
                     if (score>best) { best = score; aim = o; }
                 }
@@ -178,8 +177,7 @@ namespace HR.Game
                     gap = Mathf.Min(gap,line);
                 along += approach.edge.length;
             }
-            if (Physics.BoxCast(t.position+Vector3.up*.88f,new Vector3(.4f,.6f,1),t.forward,
-                out var hit,t.rotation,40,(1<<Layers.Traffic)|(1<<Layers.Static),QueryTriggerInteraction.Ignore))
+            if (rider.Sweep(t.position,Vector3.up*.88f,new Vector3(.4f,.6f,1),t.forward,t.rotation,40,out var hit))
                 gap = Mathf.Min(gap,hit.distance);
             float v = Traffic.Follow(rider.state.speed,Mathf.Min(18,l.edge.speed/3.6f),gap,0,dt);
             progress += v*dt;
@@ -202,9 +200,12 @@ namespace HR.Game
             rider.throttle = v>=rider.state.speed ? .7f : 0;
             rider.state.Step(rider.throttle,turn,rider.throttle==0 ? 1 : 0,0,rider.auto,Hub.Wetness,dt);
             rider.state.speed = v;
-            t.SetPositionAndRotation(Vector3.MoveTowards(t.position,point,(v*1.25f+.4f)*dt),
+            var here = t.position;
+            here.y = point.y;
+            t.SetPositionAndRotation(Vector3.MoveTowards(here,point,(v*1.25f+.4f)*dt),
                 Quaternion.RotateTowards(t.rotation,Quaternion.LookRotation(dir),dt*78));
             rider.state.yaw = t.eulerAngles.y;
+            rider.Suspension(dt);
             rider.Animate(dt);
         }
 
@@ -227,6 +228,7 @@ namespace HR.Game
             Signals.TimeOffset = Time.time-resume.signalTime;
             Signals.ReplayTime = -1;
             Restore(resume);
+            rider.Snap();
             Traffic.Main.Playback(-1);
         }
 
@@ -238,6 +240,7 @@ namespace HR.Game
                 if (remaining==0) { StopReplay(); return; }
                 Signals.ReplayTime = tape[index].signalTime;
                 Restore(tape[index]);
+                if (remaining==count) rider.Snap();
                 Traffic.Main.Playback(index);
                 index = (index+1)%tape.Length;
                 remaining--;

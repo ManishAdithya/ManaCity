@@ -6,6 +6,23 @@ namespace HR.Game.Tests
 {
     public class RideTests
     {
+        [Test]
+        public void GradeChangesCoastingButNeverStartsAStoppedBike()
+        {
+            var up = new Handling { speed=12 };
+            var down = up;
+            var stopped = new Handling();
+            for (int i=0; i<100; i++)
+            {
+                up.Step(0,0,0,0,false,0,.02f,grade:.055f);
+                down.Step(0,0,0,0,false,0,.02f,grade:-.055f);
+                stopped.Step(0,0,1,0,false,0,.02f,grade:-.1f);
+            }
+            Assert.Less(up.speed,down.speed);
+            Assert.AreEqual(0,stopped.speed);
+            Assert.IsFalse(Walkers.CanCross(new RoadEdge { level=Relief.Storey }));
+        }
+
         [TestCase(1f)]
         [TestCase(-1f)]
         public void SteeringCanPauseButCannotReverseDuringHold(float side)

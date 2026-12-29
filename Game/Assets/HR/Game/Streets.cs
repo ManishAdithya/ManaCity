@@ -181,6 +181,7 @@ namespace HR.Game
                 for (int k = 1; k < e.line.Length; k++)
                 {
                     Vector3 a = e.line[k-1], dir = (e.line[k]-a).normalized;
+                    a.y = e.level;
                     float t = Mathf.Clamp(Vector3.Dot(p-a,dir),0,e.dist[k]-e.dist[k-1]);
                     float middle = (p-a-dir*t).magnitude, outside = Mathf.Max(0,middle-e.width*.5f);
                     bool f = e.oneway || Vector3.Dot(p-a,RoadMath.Right(dir)) <= 0;
@@ -206,6 +207,7 @@ namespace HR.Game
                     for (int k = 1; k < e.line.Length; k++)
                     {
                         Vector3 a = e.line[k-1], dir = (e.line[k]-a).normalized;
+                        a.y = e.level;
                         float t = Mathf.Clamp(Vector3.Dot(p-a,dir),0,e.dist[k]-e.dist[k-1]);
                         float score = (p-a-dir*t).sqrMagnitude + (start && !e.Major ? 10000 : 0);
                         if (score >= cost) continue;

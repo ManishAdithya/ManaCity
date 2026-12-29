@@ -78,7 +78,7 @@ namespace HR.Game
                 var pose = frame>=0 ? tape[frame*people.Length+i] : new Pose(p);
                 if (p.body.gameObject.activeSelf!=pose.active) p.body.gameObject.SetActive(pose.active);
                 if (!pose.active) continue;
-                p.body.SetPositionAndRotation(pose.position,Quaternion.LookRotation(pose.facing));
+                p.body.SetPositionAndRotation(Relief.Lift(pose.position),Quaternion.LookRotation(pose.facing));
                 p.ShowGait(pose.walking);
             }
         }
@@ -151,11 +151,21 @@ namespace HR.Game
                 span.sqrMagnitude<.00001f ? Quaternion.identity : Quaternion.LookRotation(span),mask,QueryTriggerInteraction.Ignore);
         }
 
+        static bool Ramp(Vector3 p)
+        {
+            if (!Relief.Rough(p.x,p.z)) return false;
+            foreach (var r in Relief.Banks)
+                if (r.Near(p.x,p.z,r.half+1,out float s,out _) && r.Along(s)>.05f && Relief.Cut(p.x,p.z,out _)==null) return true;
+            foreach (var r in Relief.Decks)
+                if (r.Near(p.x,p.z,r.half+1,out float s,out _) && !Relief.Run.past && r.height>0 && r.Along(s)<3) return true;
+            return false;
+        }
+
         bool Occupied(Vector3 at)
         {
             foreach (var p in people)
                 if (p.active && (p.pos-at).sqrMagnitude<.64f) return true;
-            return Blocked(at,at,Static|Moving);
+            return Ramp(at) || Blocked(at,at,Static|Moving);
         }
 
         void Place(int index,Vector3 rider)
@@ -174,7 +184,7 @@ namespace HR.Game
                     l = Streets.Map.Nearest(point);
                 }
                 l.lane = 0;
-                if (l.edge.bridge || l.Stop-l.Start<10) continue;
+                if (l.edge.level>0 || l.edge.bridge || l.Stop-l.Start<10) continue;
                 l.s = Mathf.Clamp(l.s+(Random01()-.5f)*(waiting ? 10 : 34),l.Start+3,l.Stop-4);
                 float inset = l.edge.Major ? .52f+Random01()*.78f : .38f+Random01()*.32f;
                 var at = Kerb(l,inset);
@@ -216,14 +226,14 @@ namespace HR.Game
             p.crossAt = CanCross(l.edge) && !Hub.Signalled(l.Exit,l.edge.index) && rng.Next(3)==0
                 ? Mathf.Lerp(l.s,l.Stop-2.7f,.45f) : l.Stop-2.7f;
             p.facing = facing.normalized;
-            p.body.SetPositionAndRotation(pos,Quaternion.LookRotation(p.facing));
+            p.body.SetPositionAndRotation(Relief.Lift(pos),Quaternion.LookRotation(p.facing));
             p.body.gameObject.SetActive(true);
             p.started = false;
             p.Animate(!stands);
         }
 
         // The right edge of a divided carriageway is a median, never a destination.
-        public static bool CanCross(RoadEdge e) => !e.bridge && !(e.Major && e.oneway);
+        public static bool CanCross(RoadEdge e) => e.level==0 && !e.bridge && !(e.Major && e.oneway);
 
         void TurnBack(Walker p)
         {
@@ -242,6 +252,8 @@ namespace HR.Game
             if (Hub.Signalled(l.Exit,l.edge.index) && Hub.SignalState(l.Exit,l.edge.index)!=HR.Core.Light.Red) return;
             l.Pose(out _,out var d);
             var across = p.pos+RoadMath.Right(d)*(l.edge.width+2*p.inset);
+            for (float s=0; s<=l.edge.width+2*p.inset+1; s++)
+                if (Ramp(p.pos+RoadMath.Right(d)*s)) { TurnBack(p); return; }
             // Include the descent from the pavement to road level in the sweep.
             if (Blocked(p.pos,across,Static) || Blocked(new Vector3(p.pos.x,0,p.pos.z),
                 new Vector3(across.x,0,across.z),Static)) { TurnBack(p); return; }
@@ -272,7 +284,7 @@ namespace HR.Game
                 float edge = Mathf.Min(left,l.edge.width+2*p.inset-left);
                 next.y = .165f*Mathf.Clamp01((p.inset+.15f-edge)*3);
             }
-            if (Blocked(p.pos,next,p.crossing ? Moving : Static|Moving))
+            if (!p.crossing && Ramp(next) || Blocked(p.pos,next,p.crossing ? Moving : Static|Moving))
             {
                 p.Animate(false);
                 p.wait += dt;
@@ -297,7 +309,8 @@ namespace HR.Game
             if (dir.sqrMagnitude>.000001f)
                 p.body.forward = p.facing = Vector3.RotateTowards(p.facing,dir.normalized,dt*5,0);
             p.Animate(true);
-            p.body.position = p.pos = next;
+            p.pos = next;
+            p.body.position = Relief.Lift(next);
             if (!p.crossing || (p.target-next).sqrMagnitude>.0001f) return;
             p.crossing = false;
             crossing.Remove(p);
