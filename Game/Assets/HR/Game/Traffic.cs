@@ -955,6 +955,9 @@ namespace HR.Game
         // vehicle claims the junction, and the others brake for it in time.
         public static bool Claims(float nose,float speed) => speed>1.5f && nose<.3f+speed*speed/7;
 
+        static bool MayClaim(Agent a,float nose) => Claims(nose,a.speed) && (!Hub.Signalled(a.path.Exit,a.path.edge.index) ||
+            Signals.Main.GreenLeft(a.path.Exit,a.path.edge.index)>.5f+nose/a.speed);
+
         public static bool MergeSpace(float gap,float speed,float following)
             => gap>=1+Mathf.Max(0,following-speed)*1.5f;
 
@@ -1261,6 +1264,30 @@ namespace HR.Game
             offset = a.offset+shift;
             a.filter = offset;
             a.adjust = 4;
+            return true;
+        }
+
+        // A bus turning into a narrow road cannot get past the nose of another
+        // one waiting to come out of it. The waiting driver backs up a little.
+        static bool InTheWay(Agent a)
+        {
+            var b = a.blocker;
+            return a.reason==Stop.Exit && !a.turning && !a.committed && b!=null && b.turning && b.next.edge==a.path.edge &&
+                b.wait>3 && b.blocker==a && b.reason==Stop.Footprint;
+        }
+
+        bool SetBack(Agent a,ref Vector3 p,ref Vector3 d,ref float offset,float dt)
+        {
+            var l = a.path;
+            l.s -= dt*.49f;
+            if (l.s<l.Start+a.Half.z) return false;
+            l.Pose(out var at,out var facing);
+            at += RoadMath.Right(facing)*a.offset;
+            if (!Clear(a,at,facing,.1f)) return false;
+            a.path.s = l.s;
+            p = at;
+            d = facing;
+            offset = a.offset;
             return true;
         }
 
@@ -1591,10 +1618,11 @@ namespace HR.Game
                     gap = lineGap;
                     lead = 0;
                 }
-                else if (Claims(nose,old) && turningAcross==null && !Hub.Signalled(a.path.Exit,a.path.edge.index)) a.committed = true;
+                else if (turningAcross==null && MayClaim(a,nose)) a.committed = true;
             }
+            else if (entry && !red && priority==null && turningAcross==null && lead>2 && MayClaim(a,nose) && ExitFree(a)) a.committed = true;
             // Something else stopped it short of the line, so the claim lapses.
-            else if (approach && a.committed && nose>.1f && old<.1f && !Hub.Signalled(a.path.Exit,a.path.edge.index)) a.committed = false;
+            else if (approach && a.committed && nose>.1f && old<.1f) a.committed = false;
             float pedestrian = Walkers.Main.Gap(a.p,a.d,a.Half,gap);
             if (pedestrian<gap)
             {
@@ -1727,10 +1755,12 @@ namespace HR.Game
                 (a.reason==Stop.Rider || a.reason==Stop.Exit && a.blocker==null || a.reason==Stop.Leader && (a.priority>0 ||
                 a.blocker.standing>2 && Vector3.Dot(a.d,a.blocker.d)<.8f))) nudge = true;
             if (backing && !red && a.reason!=Stop.Pedestrian) nudge = true;
-            if (nudge)
+            bool setBack = !red && InTheWay(a);
+            if (nudge || setBack)
             {
+                nudge = true;
                 a.speed = old;
-                if (!EaseAside(a,a.blocker,ref p,ref d,ref offset,dt)) { a.speed = 0; return; }
+                if (setBack ? !SetBack(a,ref p,ref d,ref offset,dt) : !EaseAside(a,a.blocker,ref p,ref d,ref offset,dt)) { a.speed = 0; return; }
                 step = 0;
                 float advance = Vector3.Dot(p-a.p,a.d);
                 a.reversing = advance<0;
