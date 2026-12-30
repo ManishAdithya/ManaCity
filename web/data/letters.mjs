@@ -1,0 +1,9 @@
+// Data for the page: gzipped, logo letters apart from the area names
+import fs from 'fs';import zlib from 'zlib';const O='Builds/web3/out/',D='site/data/';const gz=(n,b)=>{const z=zlib.gzipSync(b,{level:9});fs.writeFileSync(D+n,z);console.log(n,b.length,'->',z.length)};
+gz('city.bin',fs.readFileSync(O+'city.bin'));gz('roads.bin',fs.readFileSync(O+'roads.bin'));
+const b=fs.readFileSync(O+'letters.bin'),m=JSON.parse(fs.readFileSync(O+'letters.json'));const[np,nn,ni]=new Int32Array(b.buffer.slice(b.byteOffset,b.byteOffset+16));let o=b.byteOffset+16;const P=new Int16Array(b.buffer.slice(o,o+np*2));o+=np*2;const N=new Int8Array(b.buffer.slice(o,o+nn));o+=nn;const I=new Uint16Array(b.buffer.slice(o,o+ni*2));
+const cut=(file,names)=>{const p=[],n=[],x=[],meta={};let v=0,k=0;for(const a of names)meta[a]=m[a].map(([v0,vc,i0,ic,fc])=>{for(let i=v0*3;i<(v0+vc)*3;i++){p.push(P[i]);n.push(N[i])}for(let i=i0;i<i0+ic;i+=3)x.push(I[i],I[i+2],I[i+1]);const r=[v,vc,k,ic,fc];v+=vc;k+=ic;return r});if(p.length%2)p.push(0);while(n.length%4)n.push(0);
+ gz(file,Buffer.concat([Buffer.from(Int32Array.from([p.length,n.length,x.length,0]).buffer),Buffer.from(Int16Array.from(p).buffer),Buffer.from(Int8Array.from(n).buffer),Buffer.from(Uint16Array.from(x).buffer)]));return meta};
+const names=Object.keys(m);fs.writeFileSync('web/src/letters.json',JSON.stringify({...cut('logo.bin',['logo_latin']),...cut('areas.bin',names.filter(n=>n!='logo_latin'))}));
+fs.writeFileSync('web/src/nh.json',fs.readFileSync(O+'nh.json'));fs.writeFileSync('web/src/water.json',fs.readFileSync(O+'water.json'));
+const nh=JSON.parse(fs.readFileSync(O+'nh.json'));console.log('nh rows',nh.length,'odd',nh.filter(l=>l.length!=3).map(l=>l.join(' ')).join(' | '),'gap',Math.min(...nh.map(l=>l.at(-1)-l[1])),Math.max(...nh.map(l=>l.at(-1)-l[1])));

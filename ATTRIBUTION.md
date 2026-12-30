@@ -15,6 +15,7 @@
 - Many shop names on signs are invented. Real places carry their real names, in plain lettering or in lettering and colours that resemble their usual boards, taken from OpenStreetMap or from street photos that ManishAdithya looked up. Those names belong to their owners, no logos are used, and none of them endorses this project.
 - For the road from Suchitra to Alwal, ManishAdithya also looked up street views in Google Maps. They were looked at for building shapes, colours, walls and shop names. No picture or part of one is in the game or in this repository.
 - The hand-built places were modelled by eye from those photos. No photo or part of one is in the game or in this repository.
+- The website shows lighter copies of some of these models: the player motorcycle by drydoctoregg, the cars and scooter from the list below (CC BY 4.0), a rider from Microsoft Rocketbox (MIT), and the auto-rickshaw of this project. It draws them with three.js (https://threejs.org), MIT License, Copyright © 2010-2026 three.js authors, and reads them with meshoptimizer (https://github.com/zeux/meshoptimizer), MIT License, Copyright (c) 2016-2026 Arseny Kapoulkine.
 
 ## Models under Creative Commons Attribution 4.0
 Licence: https://creativecommons.org/licenses/by/4.0/. All were cut apart, simplified, recoloured and rebuilt for the game by the scripts in `art/blender`. Badges the scripts recognise were removed, but others may remain. The same list is in `art/licensed.json`.

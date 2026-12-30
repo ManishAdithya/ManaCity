@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Chowrastha: ride through North Hyderabad. Free game for Windows</title>
+<meta name="description" content="A free riding game on the real streets of North Hyderabad and Secunderabad. Pick Suchitra, Kompally, Alwal or five other places, take a motorcycle or an auto, and just ride.">
+<meta name="theme-color" content="#161514">
+<link rel="canonical" href="https://chowrastha.vercel.app/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://chowrastha.vercel.app/">
+<meta property="og:title" content="Chowrastha: ride through North Hyderabad">
+<meta property="og:description" content="A free riding game on the real streets of North Hyderabad and Secunderabad. Download it for Windows.">
+<meta property="og:image" content="https://chowrastha.vercel.app/img/share-3d.jpg">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A motorcycle rides towards Suchitra Junction at sunset, under the word Chowrastha in large 3D letters">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../favicon.ico" sizes="any"><link rel="icon" href="../img/icon.svg" type="image/svg+xml">
+<link rel="preload" href="../fonts/anek.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="../img/sunset.webp" as="image">
+<link rel="stylesheet" href="style.css">
+<script>document.documentElement.className='js'+(/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)||(/Mac/.test(navigator.platform)&&navigator.maxTouchPoints>1)?' phone':/Win/i.test(navigator.platform)?'':' other')</script>
+</head>
+<body>
+<a class="skip" href="#install">Skip to how to install</a>
+
+<header class="bar" id="bar">
+  <a class="home" href="#top" aria-label="Chowrastha, back to the top"><img src="../img/wordmark.svg" alt="" width="170" height="24"></a>
+  <nav aria-label="Page">
+    <a href="#trailer">Trailer</a><a href="#places">Find your place</a><a href="#install">How to install</a><a href="#help">Help</a>
+  </nav>
+  <a class="btn small get" data-get href="https://github.com/ManishAdithya/ManaCity/releases/download/v3.0.1/Chowrastha-v3.0.1-win-x64.zip">Download</a>
+  <button class="btn small send" data-send type="button">Send to my PC</button>
+</header>
+
+<main id="top">
+
+<section class="hero" aria-label="Chowrastha">
+  <div class="scene" id="scene" aria-hidden="true">
+    <img src="../img/sunset.webp" alt="" class="on" data-t="sunset">
+  </div>
+  <div class="menu">
+    <h1><img src="../img/wordmark.svg" alt="Chowrastha" width="1621" height="228"></h1>
+    <p class="lead">Ride the real streets of North Hyderabad, on a motorcycle or in an auto.</p>
+    <div class="cta">
+      <a class="btn get" data-get href="https://github.com/ManishAdithya/ManaCity/releases/download/v3.0.1/Chowrastha-v3.0.1-win-x64.zip">Download for Windows</a>
+      <button class="btn send" data-send type="button">Send this page to my PC</button>
+      <a class="btn line" href="#trailer">Watch the trailer</a>
+    </div>
+    <p class="fine get">Free. <span data-size>444 MB</span> ZIP for Windows 10 and 11. <a href="#install">How to install it</a></p>
+    <p class="fine send" role="status" data-sent>Chowrastha runs on Windows PCs and laptops. Send yourself the link and open it there.</p>
+    <p class="fine notwin">This is a Windows game. It does not run on Mac or Linux by itself.</p>
+  </div>
+  <fieldset class="time" id="time">
+    <legend>Suchitra Junction, filmed in the game</legend>
+    <label><input type="radio" name="t" value="morning"><span>Morning</span></label>
+    <label><input type="radio" name="t" value="sunset" checked><span>Sunset</span></label>
+    <label><input type="radio" name="t" value="night"><span>Night</span></label>
+    <label><input type="radio" name="t" value="monsoon"><span>Monsoon</span></label>
+  </fieldset>
+</section>
+
+<section class="about wrap" id="trailer">
+  <div class="say">
+    <h2>No missions.<br>No timers.<br>No score.</h2>
+    <p>A chowrastha is where four roads meet. This game starts at the one in Suchitra and lets you go wherever you like: to Kompally, to Alwal, down the lane behind your school, or nowhere in particular.</p>
+  </div>
+  <div class="film" id="film">
+    <video id="trailerVideo" preload="none" poster="../img/trailer.webp" playsinline width="1600" height="900"></video>
+    <button type="button" id="play"><span>Play the trailer</span><small>70 seconds, with sound</small></button>
+  </div>
+</section>
+
+<section class="stones" aria-label="The size of the game">
+  <ul>
+    <li><b>1,900</b><span>km of real mapped roads</span></li>
+    <li><b>120,800</b><span>building footprints</span></li>
+    <li><b>174</b><span>well-known places on the map</span></li>
+    <li><b>8</b><span>places to start from</span></li>
+  </ul>
+</section>
+
+<section class="places" id="places">
+  <canvas id="map" role="img" aria-label="Map of all roads in the game, from Bowenpally in the south to beyond Kompally in the north"></canvas>
+  <div class="over">
+    <h2>Is your place in it?</h2>
+    <p>Every line on this map is a road you can ride. Search for your area, your school or your theatre.</p>
+    <form class="find" id="find" role="search" autocomplete="off">
+      <label for="q">Search a place</label>
+      <input id="q" type="search" placeholder="Try Loyola College" enterkeyhint="search">
+      <ul id="hits" aria-label="Matching places"></ul>
+    </form>
+    <div class="sign">
+      <p><span>Start from</span><span>km from Suchitra</span></p>
+      <ul id="sign"></ul>
+    </div>
+  </div>
+  <figure class="card" id="card"><img src="../img/sunset.webp" alt="" width="1600" height="900" loading="lazy"><figcaption><b>Suchitra</b><span>My Friend’s Circle, the signal, the cup statue and Karachi Bakery</span></figcaption></figure>
+  <p class="osm">Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a></p>
+</section>
+
+<section class="rides">
+  <h2 class="wrap">Take the bike. Or take the auto.</h2>
+  <div class="pair">
+    <figure><video data-once src="../video/bike.mp4" poster="../img/bike.webp" muted playsinline preload="none" width="1120" height="630"></video><figcaption><b>Motorcycle</b>Quick between the buses and easy in the narrow lanes.</figcaption></figure>
+    <figure><video data-once src="../video/auto.mp4" poster="../img/auto.webp" muted playsinline preload="none" width="1120" height="630"></video><figcaption><b>Auto-rickshaw</b>Three wheels, a garland on the windscreen, and a horn you will use a lot.</figcaption></figure>
+  </div>
+</section>
+
+<section class="life wrap">
+  <h2>It feels like here</h2>
+  <div class="shots">
+    <figure class="a"><img src="../img/ride.webp" alt="Rider's view between a white van and a yellow auto at Suchitra at sunset" loading="lazy" width="1920" height="1080"><figcaption>Stuck behind an auto at Suchitra, as usual.</figcaption></figure>
+    <figure class="b"><img src="../img/monsoon-ride.webp" alt="The same traffic at night in the rain, with lights mirrored on the wet road" loading="lazy" width="1600" height="900"><figcaption>Monsoon nights, with wet roads and mirrored lights.</figcaption></figure>
+    <figure class="c"><img src="../img/people.webp" alt="A cow beside parked scooters on a shop-lined street" loading="lazy" width="1920" height="1080"><figcaption>Not everyone on the road is in a hurry.</figcaption></figure>
+    <figure class="d"><img src="../img/statue.webp" alt="The Telangana Thalli statue at a junction at sunset" loading="lazy" width="1920" height="1080"><figcaption>Photo mode: stop anywhere and take the picture.</figcaption></figure>
+    <figure class="e"><img src="../img/auto-eyes.webp" alt="View from the driver's seat of an auto on the highway" loading="lazy" width="1920" height="1080"><figcaption>The view from the driver’s seat.</figcaption></figure>
+  </div>
+</section>
+
+<section class="install" id="install">
+  <div class="wrap">
+    <p class="started" id="started" role="status" hidden></p>
+    <h2>How to install it</h2>
+    <p class="intro">Four steps, and you never need to open GitHub. There is no sign-up, and nothing else to download.</p>
+    <ol>
+      <li>
+        <div class="pic"><div class="win dl"><i></i><div class="row"><em class="zip"></em><p><b>Chowrastha-v3.0.1-win-x64.zip</b><span class="prog"><u></u></span><small>Downloading, 444 MB</small></p></div></div></div>
+        <h3>Download the game</h3>
+        <p>On your Windows PC, press the Download button and wait for it to finish. It takes about 1 minute at 50 Mbps, or 6 minutes at 10 Mbps.</p>
+        <a class="btn get" data-get href="https://github.com/ManishAdithya/ManaCity/releases/download/v3.0.1/Chowrastha-v3.0.1-win-x64.zip">Download for Windows</a>
+        <button class="btn send" data-send type="button">Send this page to my PC</button>
+      </li>
+      <li>
+        <div class="pic"><div class="win ex"><i></i><em class="zip"></em><ul><li>Open</li><li class="hot">Extract All…</li><li>Cut</li><li>Copy</li></ul></div></div>
+        <h3>Extract it</h3>
+        <p>Open your <b>Downloads</b> folder. Right-click the file, choose <b>Extract All</b>, then <b>Extract</b>. Don’t skip this: the game can’t start from inside the ZIP.</p>
+      </li>
+      <li>
+        <div class="pic"><div class="win fo"><i></i><ul><li><em class="folder"></em>Chowrastha_Data</li><li><em class="folder"></em>D3D12</li><li class="hot"><img src="../img/icon.svg" alt="" width="26" height="26">Chowrastha</li><li><em class="file"></em>UnityPlayer.dll</li></ul></div></div>
+        <h3>Open Chowrastha</h3>
+        <p>A new folder opens. Double-click <b>Chowrastha</b>, the file with the C logo. Leave the other files next to it.</p>
+      </li>
+      <li>
+        <div class="pic"><div class="blue"><b>Windows protected your PC</b><p>Microsoft Defender SmartScreen prevented an unrecognized app from starting.</p><u>More info</u><span>Run anyway</span></div></div>
+        <h3>If Windows shows a blue box</h3>
+        <p>Click <b>More info</b>, then <b>Run anyway</b>. Windows shows this for games without a paid certificate, and this one is free. Only do it for the file you got from this page.</p>
+      </li>
+    </ol>
+    <div class="stuck">
+      <h3>Something in the way?</h3>
+      <details><summary>The browser says the file is “not commonly downloaded”</summary><p>Point at the download in the list, open the <b>⋯</b> menu and choose <b>Keep</b>. In Edge you may have to confirm with <b>Show more</b> and <b>Keep anyway</b>.</p></details>
+      <details><summary>Nothing happens, or it says a file is missing</summary><p>The game was probably started from inside the ZIP. Do step 2 again and pick a short folder such as <code>C:\Games</code>, then open the new folder and start Chowrastha there.</p></details>
+      <details><summary>I want to check the file first</summary><p>Open PowerShell in your Downloads folder and run <code>Get-FileHash .\Chowrastha-v3.0.1-win-x64.zip</code>. The result must be:</p><p><code class="hash" data-hash>6c36766d4eaa21da0c58c43adbe83d93e388023416a0247a2d1f543e23357c56</code></p></details>
+    </div>
+  </div>
+</section>
+
+<section class="keys wrap" id="keys">
+  <div>
+    <h2>Riding takes four keys</h2>
+    <p>The arrow keys work too, and you can change the riding keys in Settings. In the game, F1 shows the full list.</p>
+  </div>
+  <div class="pad" role="list">
+    <div role="listitem" class="k w"><kbd>W</kbd>Go</div>
+    <div role="listitem" class="k l"><kbd>A</kbd>Left</div>
+    <div role="listitem" class="k s"><kbd>S</kbd>Brake</div>
+    <div role="listitem" class="k r"><kbd>D</kbd>Right</div>
+  </div>
+  <dl>
+    <div><dt><kbd>H</kbd></dt><dd>Horn</dd></div>
+    <div><dt><kbd>M</kbd></dt><dd>Map and directions</dd></div>
+    <div><dt><kbd>V</kbd></dt><dd>Motorcycle or auto</dd></div>
+    <div><dt><kbd>P</kbd></dt><dd>Photo mode</dd></div>
+    <div><dt><kbd>C</kbd></dt><dd>Look back</dd></div>
+    <div><dt><kbd>B</kbd></dt><dd>Reverse</dd></div>
+    <div><dt><kbd>R</kbd></dt><dd>Back to the lane</dd></div>
+    <div><dt><kbd>F9</kbd></dt><dd>Replay the last minute</dd></div>
+    <div><dt><kbd>Space</kbd></dt><dd>Rear brake</dd></div>
+    <div><dt><kbd>Esc</kbd></dt><dd>Pause</dd></div>
+  </dl>
+</section>
+
+<section class="pc">
+  <div class="wrap">
+    <h2>Will it run on my computer?</h2>
+    <div class="cols">
+      <div>
+        <h3>You need</h3>
+        <ul>
+          <li>Windows 10 or 11, 64-bit</li>
+          <li>A graphics card or chip with DirectX 11</li>
+          <li>About 1.5 GB of free space while installing</li>
+          <li>A keyboard. Controllers don’t work yet</li>
+        </ul>
+      </div>
+      <table>
+        <caption>Measured on the test laptop, a Core i5-12500H with 16 GB of memory, at Suchitra</caption>
+        <thead><tr><th scope="col">Graphics</th><th scope="col">Setting</th><th scope="col">Speed</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">NVIDIA RTX 3050</th><td>High, 1080p</td><td><b>60</b> fps</td></tr>
+          <tr><th scope="row">Built-in Intel Iris Xe</th><td>Low, 720p</td><td><b>48</b> fps</td></tr>
+          <tr><th scope="row">Built-in Intel Iris Xe</th><td>Low, 1080p</td><td><b>38</b> fps</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note">It has only been tested on this one laptop. If your first ride isn’t smooth, the game lowers the picture quality by itself.</p>
+  </div>
+</section>
+
+<section class="help wrap" id="help">
+  <h2>Good to know</h2>
+  <div>
+    <details><summary>Is it really free?</summary><p>Yes. There are no ads, no purchases and no account.</p></details>
+    <details><summary>Does it work on a phone or a Mac?</summary><p>No, only on Windows PCs and laptops. On a phone you can still watch the trailer and look for your place on the map above.</p></details>
+    <details><summary>Do I need the internet to play?</summary><p>Only for the download. After that the game works offline.</p></details>
+    <details><summary>Is my house in it?</summary><p>If it’s on the open map, there’s a building where it stands. It probably won’t look exactly like yours: the main junctions are built by hand from photos, and most houses only follow the local style. Side roads in Bolarum, Quthbullapur and Jeedimetla are the least like the real ones.</p></details>
+    <details><summary>How do I remove it?</summary><p>Delete the folder. The game has no installer, so there is nothing to uninstall.</p></details>
+    <details><summary>Who made it?</summary><p>ManishAdithya, who lives here, directed and tested it. The code, world and testing were done with two AI models, Astra 6.3 and Claude Opus 5.6, in Unity and Blender, using open map data and freely licensed models.</p></details>
+    <details><summary>Something is wrong on my street. Where do I say it?</summary><p>Write a comment under the LinkedIn post, or <a href="https://github.com/ManishAdithya/ManaCity/issues">open an issue on GitHub</a>. The street name and what’s different is all we need.</p></details>
+  </div>
+</section>
+
+<section class="end">
+  <img src="../img/night.webp" alt="" loading="lazy" width="1600" height="900">
+  <div class="wrap">
+    <h2>See if you can find your way home.</h2>
+    <div class="cta">
+      <a class="btn get" data-get href="https://github.com/ManishAdithya/ManaCity/releases/download/v3.0.1/Chowrastha-v3.0.1-win-x64.zip">Download for Windows</a>
+      <button class="btn send" data-send type="button">Send this page to my PC</button>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <img src="../img/lockup.svg" alt="Chowrastha" width="200" height="66" loading="lazy">
+    <p>Version <span data-ver>3.0.1</span>. All street pictures and scenes on this page were made in the game; the two vehicles are renders of its models. Names and boards belong to their owners, who have no part in this game. Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, ODbL. Building outlines also from Microsoft.</p>
+    <ul>
+      <li><a href="../">The 3D page</a></li>
+      <li><a href="https://github.com/ManishAdithya/ManaCity">Source on GitHub</a></li>
+      <li><a href="https://github.com/ManishAdithya/ManaCity/releases">All versions</a></li>
+      <li><a href="https://github.com/ManishAdithya/ManaCity/blob/main/CHANGELOG.md">What changed</a></li>
+      <li><a href="https://github.com/ManishAdithya/ManaCity/blob/main/ATTRIBUTION.md">Credits and licences</a></li>
+    </ul>
+  </div>
+</footer>
+<script src="app.js" defer></script>
+</body>
+</html>
