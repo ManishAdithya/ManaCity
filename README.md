@@ -1,9 +1,9 @@
 # Chowrastha
 Ride freely through the real streets of North Hyderabad: Suchitra, Kompally, Pet Basheerabad, Alwal, Bolarum, Bowenpally, Jeedimetla and Quthbullapur. No missions, no clock, no points. A chowrastha is a place where four roads meet. This is version 3, the newest.
 
-[![Watch the trailer](docs/trailer-preview.webp)](docs/trailer.mp4)
+[![Scenes from the trailer](docs/trailer-preview.webp)](https://github.com/ManishAdithya/ManaCity/releases/download/v3.0.0/Chowrastha-Trailer-small-720p.mp4)
 
-**[Watch the trailer](docs/trailer.mp4)** (70 seconds, with sound), or download it in [1080p at 60 fps](https://github.com/ManishAdithya/ManaCity/releases/download/v3.0.0/Chowrastha-Trailer-1080p60.mp4) (117 MB). The street and riding scenes were filmed in the game with a film camera; the city map, the logo at the end and the vehicle studio are 3D renders of the game's own data and models.
+**Trailer**, 70 seconds with sound, to download: [720p, 28 MB](https://github.com/ManishAdithya/ManaCity/releases/download/v3.0.0/Chowrastha-Trailer-small-720p.mp4) or [1080p at 60 fps, 117 MB](https://github.com/ManishAdithya/ManaCity/releases/download/v3.0.0/Chowrastha-Trailer-1080p60.mp4). The street and riding scenes were filmed in the game with a film camera; the city map, the logo at the end and the vehicle studio are 3D renders of the game's own data and models.
 
 **[Download the game](https://github.com/ManishAdithya/ManaCity/releases/latest)** · [How to install](docs/INSTALL.md) · [What changed](CHANGELOG.md) · [From version 1 to version 3](#from-version-1-to-version-3)
 
