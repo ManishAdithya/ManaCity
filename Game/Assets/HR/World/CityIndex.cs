@@ -38,7 +38,7 @@ namespace HR.World
             foreach (var l in railsByTile.Values) { l.Sort(); for (int i = l.Count - 1; i > 0; i--) if (l[i] == l[i - 1]) l.RemoveAt(i); } Places();
             for (int i = 0; i < w.nodes.Length; i++) Put(nodesByTile, TileAt(w.nodes[i].x, w.nodes[i].z), i);
             foreach (var n in w.nodes) if (n.edges.Count > 1) { long key = Key(C(n.x), C(n.z)); if (!corners.TryGetValue(key, out var l)) corners[key] = l = new List<Vector2>(); l.Add(new Vector2(n.x, n.z)); }
-            foreach (var a in w.areas) { var q = new Vector2[a.pts.Length / 2]; Vector2 lo = Vector2.one * 1e9f, hi = -lo; for (int k = 0; k < q.Length; k++) { q[k] = new Vector2(a.pts[k * 2], a.pts[k * 2 + 1]); lo = Vector2.Min(lo, q[k]); hi = Vector2.Max(hi, q[k]); } closed.Add((q, Rect.MinMaxRect(lo.x, lo.y, hi.x, hi.y))); }
+            foreach (var a in w.areas) { var q = new Vector2[a.pts.Length / 2]; Vector2 lo = Vector2.one * 1e9f, hi = -lo; for (int k = 0; k < q.Length; k++) { q[k] = new Vector2(a.pts[k * 2], a.pts[k * 2 + 1]); lo = Vector2.Min(lo, q[k]); hi = Vector2.Max(hi, q[k]); } closed.Add((q, Rect.MinMaxRect(lo.x, lo.y, hi.x, hi.y))); if (a.kind == "water") waters.Add(closed[^1]); }
             for (int i = 0; i < w.areas.Length; i++) { var p = w.areas[i].pts; float x = 0, z = 0; for (int k = 0; k < p.Length; k += 2) { x += p[k]; z += p[k + 1]; } Put(areasByTile, TileAt(x * 2 / p.Length, z * 2 / p.Length), i); }
         }
         /// Known places by the building that houses them, the most famous first, and the blocks built for those that have none.
@@ -137,6 +137,9 @@ namespace HR.World
         }
         // ---------------------------------------------------------------- estimated frontage
 
+        readonly List<(Vector2[] p, Rect r)> waters = new List<(Vector2[], Rect)>();
+        /// Whether this spot lies in a lake or pond.
+        public bool Wet(float x, float z) { var q = new Vector2(x, z); foreach (var (poly, box) in waters) if (box.Contains(q) && Geo.Inside(q, poly)) return true; return false; }
         readonly List<(Vector2[] p, Rect r)> closed = new List<(Vector2[], Rect)>(); readonly ConcurrentDictionary<int, Building[]> rows = new ConcurrentDictionary<int, Building[]>();
 
         /// Low stall rows assumed along main roads where no building is known. Everything taller comes from the map, open footprints or measured heights. Marked estimated, never placed on

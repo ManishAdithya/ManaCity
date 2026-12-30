@@ -40,7 +40,8 @@ namespace HR.World
         public MeshBuf Near(Mat m) => near[(int)m] ??= MeshBuf.New();
         /// Hatchbacks, sedans and SUVs come in two shapes each; the place decides which one stands there.
         static Prop Shape(Prop p, Vector3 at) => p is Prop.Hatch or Prop.Sedan or Prop.Suv && (Mathf.FloorToInt(at.x * 1.7f + at.z * 2.3f) & 3) != 0 ? p == Prop.Hatch ? Prop.HatchC : p == Prop.Sedan ? Prop.SedanB : Prop.SuvC : p;
-        public void Put(Prop p, Vector3 at, float yaw, float scale = 1) => (props[(int)(p = Shape(p, at))] ??= new List<Matrix4x4>()).Add(Matrix4x4.TRS(at, Quaternion.Euler(0, yaw, 0), Vector3.one * scale));
+        public Func<float, float, bool> wet; // nothing but poles stands in a lake
+        public void Put(Prop p, Vector3 at, float yaw, float scale = 1) { if (p is not (Prop.Pole or Prop.Lamp) && at.y < 30 && wet != null && wet(at.x, at.z)) return; (props[(int)(p = Shape(p, at))] ??= new List<Matrix4x4>()).Add(Matrix4x4.TRS(at, Quaternion.Euler(0, yaw, 0), Vector3.one * scale)); }
     }
 
     /// Turns one 256 m tile of map data into geometry. Runs on worker threads.
@@ -55,7 +56,7 @@ namespace HR.World
         static Color32 C(int r, int g, int b) => new Color32((byte)r, (byte)g, (byte)b, 255);
         static Color32 Shade(Color32 c, float k) => new Color32((byte)Mathf.Min(255, c.r * k), (byte)Mathf.Min(255, c.g * k), (byte)Mathf.Min(255, c.b * k), c.a);
 
-        TileBuilder(CityIndex i, string key) { ix = i; d = new TileData { key = key }; rng = new Rng(Geo.Hash(key)); }
+        TileBuilder(CityIndex i, string key) { ix = i; d = new TileData { key = key, wet = i.Wet }; rng = new Rng(Geo.Hash(key)); }
 
         public static TileData Build(CityIndex ix, int tx, int tz)
         {
@@ -70,7 +71,7 @@ namespace HR.World
             if (ix.edgesByTile.TryGetValue(key, out var el)) foreach (int e in el) { var g = ix.w.edges[e]; if (g.level > 0) continue; bool dive = Dives(g); var m = dive ? b.d.Mark() : null; b.Road(g); if (dive) b.d.Stand(m, Lifting.Keep); }
             if (ix.nodesByTile.TryGetValue(key, out var nl)) foreach (int n in nl) { int dives = 0; foreach (int e in ix.w.nodes[n].edges) if (Dives(ix.w.edges[e])) dives++; var m = dives > 1 ? b.d.Mark() : null; b.Junction(ix.w.nodes[n]); if (m != null) b.d.Stand(m, Lifting.Keep); }
             b.Towers(S); foreach (var q in ix.Buildings(key)) if (!b.Tank(q)) b.Stands(q); if (el != null) foreach (int e in el) foreach (var q in ix.Frontage(e)) { b.Stands(q); b.Forecourt(q); }
-            b.Scrub(S); b.Untangle(S); Lifting.Apply(b.d, S); b.d.Cut(S); return b.d;
+            b.Scrub(S); b.d.posts.RemoveAll(q => q.Item3 == 3 && q.Item1.y < 30 && ix.Wet(q.Item1.x, q.Item1.z)); b.Untangle(S); Lifting.Apply(b.d, S); b.d.Cut(S); return b.d;
         }
 
         void Block(Building q) { if (Landmarks.ContainsKey(q.id)) Reserve(q); var p = Poly(q.pts); Vector2 lo = p[0], hi = p[0]; foreach (var v in p) { lo = Vector2.Min(lo, v); hi = Vector2.Max(hi, v); } if (!Shelters(q) && hi.x > O.x - 50 && lo.x < O.x + ix.w.tileSize + 50 && hi.y > O.z - 50 && lo.y < O.z + ix.w.tileSize + 50) houses.Add((p, Rect.MinMaxRect(lo.x, lo.y, hi.x, hi.y))); Solid(p, Rect.MinMaxRect(lo.x - 2, lo.y - 2, hi.x + 2, hi.y + 2)); }
