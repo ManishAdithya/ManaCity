@@ -182,3 +182,4 @@ dialog{margin:auto;width:min(94vw,calc(88vh*16/9));border:0;background:none;max-
  .ride{top:66px;bottom:auto;max-width:40vw}.ride h2{font-size:40px}.ride p{font-size:16px;margin-top:8px}.try{bottom:18px}.try p{margin-bottom:8px;font-size:15px}#pad kbd{width:46px;height:44px;font-size:21px}#pad{gap:7px}#pad button:last-child{margin-left:8px}
  .snap{top:66px;font-size:36px}.last{bottom:22px;max-width:48vw}.last h2{font-size:38px;margin-bottom:16px}
 }
+@media (min-width:641px) and (max-aspect-ratio:85/100){.ride{bottom:auto;top:clamp(96px,11svh,140px)}.try{left:0;right:0;text-align:center}#pad{justify-content:center}}

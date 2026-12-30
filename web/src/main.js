@@ -26,7 +26,7 @@ const start = async () => {
   // ---------- Load: the city, the letters, the rider and the traffic
   const need = { 'data/city.bin': 840, 'data/roads.bin': 218, 'data/logo.bin': 171, 'data/suchitra.bin': 514, 'data/bike.glb': 859, 'data/rider.glb': 250, 'data/traffic.glb': 174 }, got = {}, all = Object.values(need).reduce((a, b) => a + b); const bar = $('#load i');
   const tellP = (u, k) => { got[u] = k; bar.style.transform = `scaleX(${Math.min(1, Object.values(got).reduce((a, b) => a + b, 0) / all)})`; }, bin = u => unpack(u, n => tellP(u, Math.min(need[u], n / 1000))).then(b => (tellP(u, need[u]), b)), model = u => glb(u).then(b => (tellP(u, need[u]), b));
-  const s0 = sAt(112), sLogo = s0 + 56, sBoard = sAt(46) + 470, RUN = sBoard + 50 - s0; q.keep = [[s0 - 40, s0 + 20, 1], [sBoard - 240, sBoard + 60, 1]]; const city = new City(q); scene.add(makeSky(), city.g);
+  const s0 = sAt(112), sLogo = s0 + 56, sBoard = sAt(46) + 470, RUN = sBoard + 50 - s0; q.keep = [[s0 - 40, s0 + 20, 1], [s0 + 225, sBoard + 60, 1]]; const city = new City(q); scene.add(makeSky(), city.g);
   const LANE = 3.1, o0 = at(s0), oL = at(sLogo), oB = at(sBoard), heading = Math.atan2(oL.x - o0.x, -(oL.z - o0.z));
   const bw = 34, bh = bw * 9 / 16, bV = oB.g + HALF + 5 + bw / 2, oBc = at(sBoard, bV), bAz = Math.atan2(oBc.x - at(sBoard - 90, oB.g).x, -(oBc.z - at(sBoard - 90, oB.g).z)), clear = [];
   clear.push([0, 0, HOLE + 2, 0]); for (let i = -6; i < 90; i += 9) clear.push([oBc.x - Math.sin(bAz) * i, oBc.z + Math.cos(bAz) * i, 15 + (i < 12 ? 6 : 0), 0]); for (let i = 12; i < 420; i += 12) clear.push([oBc.x + Math.sin(bAz) * i, oBc.z - Math.cos(bAz) * i, 16, Math.min(60, 5 + i * .22)]);
@@ -140,7 +140,7 @@ const start = async () => {
     P.labels(which === 'map' ? seg(pm2, .30, .40) * (1 - seg(pr, -.05, -.004)) : 0, project, picked, pk);
     city.update(cam); junction.update(cam); post.render(scene, cam); meter(raw);
   };
-  const clearWay = () => { const v = { p: new T.Vector3() }, way = []; if (tall) for (let p = .10; p < .98; p += .008) { const d = ride(v, p), r = at(s0 + d, at(s0 + d, 0, tmp).g + LANE, {}); way.push([v.p.x, v.p.z]); if (p > .22 && p < .64) for (const k of [.3, .6]) way.push([lerp(v.p.x, r.x, k), lerp(v.p.z, r.z, k)]); } junction.open(way); };
+  const clearWay = () => { const v = { p: new T.Vector3() }, way = []; for (let p = .10; p < .98; p += .006) { const d = ride(v, p), r = at(s0 + d, at(s0 + d, 0, tmp).g + LANE, {}); way.push([v.p.x, v.p.z]); if (p > .22 && p < .64) for (const k of [.3, .6]) way.push([lerp(v.p.x, r.x, k), lerp(v.p.z, r.z, k)]); } junction.open(way, !tall); };
   const sNear = p => sAt(clamp(p.z, -5380, 580));
   // When the pictures come too slowly, fewer dots are drawn, step by step
   const meter = raw => { if (raw > 400) return; slow += raw; if (++frames < 45) return; const ms = slow / frames; slow = frames = 0; if (intro < 5) return; if (phone) { if (ms > 36 && steps < 4) { steps++; sc = [2.1, 1.85, 1.65, 1.65, 1.4][steps]; post.q.msaa = [4, 4, 2, 0, 0][steps]; post.q.bloom = 3; q.lod *= .8; size(true); } return; } if (ms > 27 && steps < 6) { steps++; sc = Math.max(.6, Math.min(sc, devicePixelRatio || 1) * .84); if (steps === 2) { post.q.msaa = 0; q.lod *= .8; } if (steps === 4) { post.q.bloom = 3; q.lod *= .8; } size(true); } };
