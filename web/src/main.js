@@ -142,8 +142,12 @@ const start = async () => {
   };
   const clearWay = () => { const v = { p: new T.Vector3() }, way = []; for (let p = .10; p < .98; p += .006) { const d = ride(v, p), r = at(s0 + d, at(s0 + d, 0, tmp).g + LANE, {}); way.push([v.p.x, v.p.z]); if (p > .22 && p < .64) for (const k of [.3, .6]) way.push([lerp(v.p.x, r.x, k), lerp(v.p.z, r.z, k)]); } junction.open(way, !tall); };
   const sNear = p => sAt(clamp(p.z, -5380, 580));
-  // When the pictures come too slowly, fewer dots are drawn, step by step
-  const meter = raw => { if (raw > 400) return; slow += raw; if (++frames < 45) return; const ms = slow / frames; slow = frames = 0; if (intro < 5) return; if (phone) { if (ms > 36 && steps < 4) { steps++; sc = [2.1, 1.85, 1.65, 1.65, 1.4][steps]; post.q.msaa = [4, 4, 2, 0, 0][steps]; post.q.bloom = 3; q.lod *= .8; size(true); } return; } if (ms > 27 && steps < 6) { steps++; sc = Math.max(.6, Math.min(sc, devicePixelRatio || 1) * .84); if (steps === 2) { post.q.msaa = 0; q.lod *= .8; } if (steps === 4) { post.q.bloom = 3; q.lod *= .8; } size(true); } };
+  // When the pictures come too slowly, fewer dots are drawn, step by step. When it was only a short jam, the sharp picture comes back
+  const lod0 = q.lod, sc0 = Math.min(q.dpr, devicePixelRatio || 1), level = n => { steps = n; if (phone) { sc = [2.1, 1.85, 1.65, 1.65, 1.4][n]; post.q.msaa = [4, 4, 2, 0, 0][n]; post.q.bloom = n ? 3 : 4; q.lod = lod0 * .8 ** n; } else { sc = n ? Math.max(.6, sc0 * .84 ** n) : q.dpr; post.q.msaa = n > 1 ? 0 : 4; post.q.bloom = n > 3 ? 3 : 5; q.lod = lod0 * (n > 1 ? .8 : 1) * (n > 3 ? .8 : 1); } size(true); };
+  let good = 0, raised = false, missed = 0; const meter = raw => {
+    if (raw > 400) return; slow += raw; if (++frames < 45) return; const ms = slow / frames; slow = frames = 0; if (intro < 5) return;
+    if (ms > (phone ? 36 : 27)) { good = 0; if (raised) { raised = false; missed++; } if (steps < (phone ? 4 : 6)) level(steps + 1); } else if (steps && missed < 2 && ms < (phone ? 24 : 19)) { if (++good > 4) { good = 0; raised = true; level(steps - 1); } } else good = 0;
+  };
   clearWay(); root.classList.add('ready'); measure(); setGantry(); document.fonts?.ready.then(() => { measure(); setGantry(); }); sy = scrollY; if (sy > 100) intro = 5; gl.compile(scene, cam); requestAnimationFrame(t => { last = t; frame(t); }); P.start(); lit = 1;
   window.chowrastha = { gl, post, V, cam, info: () => ({ ms: slow / Math.max(1, frames), dpr: sc, steps, calls: gl.info.render.calls, tris: gl.info.render.triangles, w: post.w, h: post.h }) };
 };
