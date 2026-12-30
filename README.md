@@ -1,11 +1,16 @@
 # Chowrastha
 Ride freely through the real streets of North Hyderabad: Suchitra, Kompally, Pet Basheerabad, Alwal, Bolarum, Bowenpally, Jeedimetla and Quthbullapur. No missions, no clock, no points. A chowrastha is a place where four roads meet. This is version 3.0.1, the newest.
 
+### [chowrastha.vercel.app](https://chowrastha.vercel.app)
+**The easiest way to get the game:** one download button, an install guide with pictures, and a map to search for your own street.
+
+[![The website of the game](docs/screenshots/website.jpg)](https://chowrastha.vercel.app)
+
 [![Scenes from the trailer](docs/trailer-preview.webp)](https://github.com/ManishAdithya/ManaCity/releases/download/v3.0.0/Chowrastha-Trailer-small-720p.mp4)
 
 **Trailer**, 70 seconds with sound, to download: [720p, 28 MB](https://github.com/ManishAdithya/ManaCity/releases/download/v3.0.0/Chowrastha-Trailer-small-720p.mp4) or [1080p at 60 fps, 117 MB](https://github.com/ManishAdithya/ManaCity/releases/download/v3.0.0/Chowrastha-Trailer-1080p60.mp4). The street and riding scenes were filmed in the game with a film camera; the city map, the logo at the end and the vehicle studio are 3D renders of the game's own data and models.
 
-**[Download the game](https://github.com/ManishAdithya/ManaCity/releases/latest)** · [How to install](docs/INSTALL.md) · [What changed](CHANGELOG.md) · [From version 1 to version 3](#from-version-1-to-version-3)
+**[Download the game](https://chowrastha.vercel.app)** · [All versions](https://github.com/ManishAdithya/ManaCity/releases) · [How to install](docs/INSTALL.md) · [What changed](CHANGELOG.md) · [From version 1 to version 3](#from-version-1-to-version-3)
 
 ## Play
 Run `Chowrastha.exe` (Windows, DirectX 11). Choose where to start, the time of day and whether it rains, then ride. A destination on the map is optional.
@@ -246,6 +251,9 @@ Measured on the finished build of version 3.0.1, 30 December 2026. The 10-minute
 Memory grows during the first 7 minutes, then moves between 2.8 and 4.2 GB.
 
 All versions are held at 60 fps on purpose (Settings > Frame pace can lift this). The night average of version 3.0.0 contains one bad hitch: 208 ms, five seconds into the first ride of that run, at Alwal. The first morning round of version 3.0.1 contains a freeze of 0.8 seconds, also about five seconds into its first ride, at Suchitra. It did not come back in the second round or in six more starts there and at Alwal. Hitches of this kind come now and then in the first seconds of the first ride, mostly while Windows or the graphics driver is busy. Their cause is not proven.
+
+## Website
+The folder `site` holds [chowrastha.vercel.app](https://chowrastha.vercel.app): plain HTML, CSS and JavaScript, no build step. Its pictures and films were made in the game. The download button asks GitHub for the newest published release, so it needs no change for a new version. `node tools/site.mjs` makes the map data again from the world of the game, and `vercel deploy --prod` in `site` publishes the page.
 
 ## Releases
 `bash tools/release.sh all v3.0.1` packs a finished build into a ZIP, unpacks it in a folder outside the repository, compares every file, lets the game ride itself there, and creates a GitHub release **draft** from `docs/releases/v3.0.1.md`. It never publishes. For a new version: tag it, add one line to the script and write its notes.

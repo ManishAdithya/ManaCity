@@ -1,4 +1,5 @@
 # Installing and playing
+New to this? [chowrastha.vercel.app](https://chowrastha.vercel.app/#install) shows the same steps with pictures.
 
 ## What you need
 - Windows 10 or 11, 64-bit, with a graphics card that supports DirectX 11.
