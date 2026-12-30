@@ -1,6 +1,24 @@
 # Changelog
 All finished versions of the game. Newest first. Dates are when the version was tagged.
 
+## [3.0.1] - 2026-12-30: Steady hands
+Vehicles drive straight, the well-known places of the area are on the map and on the street, and slower computers get a smoother and cleaner picture.
+
+### Fixed
+- **Vehicles no longer swing from side to side.** The drivers steered harder than they could straighten up again, so after a bend scooters, autos, cars and lorries weaved along the road, some of them by more than 60 degrees. They now start to turn a little before a bend and settle on their line. The traffic test measures this from now on; it was blind to it before.
+- Drivers go back to the middle of their lane gently, and no longer twitch where the mapped road gets wider or narrower. A motorcycle squeezing past you no longer jerks from side to side.
+- **White flashes on low quality.** Single broken pixels on overhead wires were blown up by the glow into large white spots.
+- On low quality the mirrors were blank, or black on an Intel graphics chip. They now show the road.
+
+### Added
+- **Known places.** 174 well-known places, chosen by hand from OpenStreetMap: police stations, schools and colleges, hospitals, railway stations, theatres, malls and shops, markets, function halls, churches, lakes and parks. The small map shows a symbol for each of them and names the nearest, the big map and the search know them all.
+- **Buildings that look like what they are.** 135 of these places now have a building of their kind with the right name on it: schools with open corridors, police stations with blue and red bands, hospitals, theatres, markets, function halls, and 8 railway stations with platforms. 41 have their gate on the road. Positions and names are real, the shapes are typical of their kind and not portraits.
+- Alwal Lake, Ramaram Cheruvu and a third lake have their water. They were missing because the map stores them in another way than the rest.
+- Boards of well-known shops and banks in their familiar colours and lettering. No official logo is used.
+- The search finds "St Anns" as well as "St. Ann's".
+- **The picture quality finds its level.** When the first ride is not smooth, the game lowers the picture quality by itself and says so. It never touches a quality that you have chosen.
+- Launch options `-quality 0` to `2` and `-ease`, for testing.
+
 ## [3.0.0] - 2026-12-30: Free to ride
 The final version. No clock, no points, no task: choose a place and ride. The ground has its real shape, every street has more of its own character, and there is morning, evening, sunset, night and monsoon.
 

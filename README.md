@@ -1,5 +1,5 @@
 # Chowrastha
-Ride freely through the real streets of North Hyderabad: Suchitra, Kompally, Pet Basheerabad, Alwal, Bolarum, Bowenpally, Jeedimetla and Quthbullapur. No missions, no clock, no points. A chowrastha is a place where four roads meet. This is version 3, the newest.
+Ride freely through the real streets of North Hyderabad: Suchitra, Kompally, Pet Basheerabad, Alwal, Bolarum, Bowenpally, Jeedimetla and Quthbullapur. No missions, no clock, no points. A chowrastha is a place where four roads meet. This is version 3.0.1, the newest.
 
 [![Scenes from the trailer](docs/trailer-preview.webp)](https://github.com/ManishAdithya/ManaCity/releases/download/v3.0.0/Chowrastha-Trailer-small-720p.mp4)
 
@@ -29,6 +29,20 @@ The riding keys can be changed in Settings > Controls.
 |---|---|
 | ![Main menu](docs/screenshots/v3-menu.jpg) | ![Riding display](docs/screenshots/v3-riding.jpg) |
 | ![Map and route](docs/screenshots/v3-map.jpg) | ![Settings](docs/screenshots/v3-settings.jpg) |
+
+## New in 3.0.1
+- **Known places.** 174 police stations, schools, colleges, hospitals, railway stations, theatres, malls, shops, markets, function halls, churches, lakes and parks, chosen by hand. The small map shows a symbol for each and names the nearest; the big map and the search know them all.
+- **Buildings that look like what they are.** 135 of them have a building of their kind with the right name on it. Names and positions are real; the shapes are typical of their kind, not copies.
+- **Steady traffic.** Vehicles no longer swing from side to side after a bend.
+- **Slower computers.** A cleaner picture on low quality, and the game finds a fitting quality by itself when the first ride is not smooth.
+
+| | |
+|---|---|
+| ![Karkhana police station](docs/screenshots/v3.0.1-police.jpg) | ![Gate of St. Ann's School in Pet Basheerabad](docs/screenshots/v3.0.1-school.jpg) |
+| ![Asian Cinemas](docs/screenshots/v3.0.1-theatre.jpg) | ![Bolarum railway station](docs/screenshots/v3.0.1-station.jpg) |
+| ![Bus depot at Jeedimetla](docs/screenshots/v3.0.1-depot.jpg) | ![Known places around Alwal on the map](docs/screenshots/v3.0.1-map.jpg) |
+
+Taken in the game with a fixed camera.
 
 ## New in 3
 - **Free to ride.** No clock, points or penalties. "Rush hour" is only a level of traffic now.
@@ -130,7 +144,8 @@ How the pictures were made: every version ran on its own finished build. Version
 Needs Unity 6000.3.31f1; Blender 5.3 only to change models. The generated map and models are in the repository.
 
     bash tools/unity.sh setup    # materials, model import settings, scene
-    bash tools/unity.sh build    # writes Builds/V3
+    bash tools/unity.sh build    # writes Builds/V3.0.1
+    bash tools/unity.sh sites    # plans where the known places of known.txt stand
     bash tools/unity.sh ui       # builds only the screens, then the game
     bash tools/unity.sh test     # EditMode tests
     bash tools/unity.sh probe    # quick pictures of every model, in Builds/probe
@@ -149,6 +164,7 @@ Options of the game itself:
 |---|---|
 | `-start "Alwal"`, `-vehicle auto` | choose the ride |
 | `-hour Night`, `-monsoon`, `-crowd 2` | time of day (Morning, Evening, Sunset, Night), rain, traffic from 0 to 2 |
+| `-quality 0`, `-ease` | picture quality from 0 (low) to 2 (high); `-ease` lets the game lower it in a scripted ride |
 | `-photo 8`, `-superSize 2` | open photo mode after 8 seconds and take a picture, at double size |
 | `-destination Kompally` or `-destination "204,529"` | set a route to a place or to map metres |
 | `-autoplay`, `-seconds 40` | the game rides itself, then quits |
@@ -177,6 +193,7 @@ Road layout, mapped footprints and the position of named public places come from
 - Heights of most buildings. Around Suchitra they are measured from open data, elsewhere estimated.
 - Facades, walls and paint, except for the hand-built places and 1,216 buildings whose colours, storeys and kind of front were read by eye from open street photos. Those are listed with their photos in `Game/Assets/StreamingAssets/World/fronts.txt`. Open street photos (49,492 looked up) pass within 20 m of about 11% of the road length, and within 25 m of about 6% of the 120,800 buildings; the others are invented in a local style, not copies.
 - The height of the ground. It comes from a 30 m surface model, smoothed; the depth of underpasses and the height of flyovers are typical values, not measured.
+- The buildings of the known places (new in 3.0.1). The place is real and its kind is right, but the building is a typical one of that kind, and boards imitate the familiar colours of a shop without its official logo. The list is `Game/Assets/StreamingAssets/World/known.txt`.
 - Which building carries a named board: it is the mapped building nearest to the place.
 - The places built by hand are approximations made by eye from street photos: colours, boards and proportions, not measured copies. Positions are good to about 8 m. Depths, back sides and many heights are estimated.
 - The photos are not all from one year. Kompally and the Bowenpally highway follow photos from June 2024, Siddipet Road from February 2020, and the flyover works a later state. Shops may have changed since.
@@ -198,22 +215,28 @@ Road layout, mapped footprints and the position of named public places come from
 - The railway crossings have no gates and no trains run. A distant train can only be heard.
 
 ## Tests
-Measured on the finished build of version 3, 30 December 2026.
+Measured on the finished build of version 3.0.1, 30 December 2026. The 10-minute traffic test and the long rides are from version 3.0.0 and were not repeated.
 
 - **Roads.** A box the size of a vehicle is driven down all mapped roads: 31,364 road pieces and 118,717 turns checked, none blocked, and no street objects inside each other.
-- **Code.** 84 of 84 automatic tests pass. 356 routes between places keep to legal turns and never go the wrong way.
-- **Traffic, 3 minutes at 9 places.** None of the 340 crossings of a stop line was on red and no vehicle was held up for over a minute except by a red light: the longest other wait was 29 seconds. The check for smooth driving passed at 8 of 9 places. In Quthbullapur one motorcycle stood for two seconds without a reason.
-- **Traffic, 10 minutes at the same 9 places, and at 5 of them in Rush hour.** In these 140 minutes no vehicle waited for over a minute except at a red light. The longest wait was 56 seconds, in Bolarum at Rush hour. The price is the way out of a wedged junction (see [Known limits](#known-limits)): two vehicles touched for 40 seconds in all in 90 minutes of normal traffic, and for 50 seconds in 50 minutes of Rush hour. A vehicle that is stuck for 25 seconds out of your sight is replaced.
+- **Code.** 92 of 92 automatic tests pass. 356 routes between places keep to legal turns and never go the wrong way.
+- **Traffic, 3 minutes at 9 places.** None of the 226 crossings of a stop line was on red, the longest wait other than at a red light was 25 seconds, and the check for smooth driving passed at all 9 places. No vehicles touched.
+- **Rush hour, 3 minutes at 5 of them.** 252 crossings, none on red, longest other wait 25 seconds, no vehicles touched, smooth driving passed at all 5.
+- **Swinging vehicles, one minute at each of the 8 starts.** Quick swings from side to side fell from 126 with the steering of version 3.0.0 to 12. In the 3-minute test there were 61 at the same starts, most of them small ones by motorcycles.
+- **Traffic in version 3.0.0, 10 minutes at the same 9 places, and at 5 of them in Rush hour.** In these 140 minutes no vehicle waited for over a minute except at a red light. The longest wait was 56 seconds, in Bolarum at Rush hour. The price is the way out of a wedged junction (see [Known limits](#known-limits)): two vehicles touched for 40 seconds in all in 90 minutes of normal traffic, and for 50 seconds in 50 minutes of Rush hour. A vehicle that is stuck for 25 seconds out of your sight is replaced.
 - **Frame rate.** One computer: Intel Core i5-12500H, NVIDIA RTX 3050 Laptop GPU (4 GB), 16 GB memory, Windows 11. 1920x1080, high quality, 22 seconds of self-riding from each of the 8 starts. "Late" is the share of frames that missed their turn on the screen.
 
 | | Average fps | Slowest 1% of frames | Late frames | Graphics card per frame | Worst frame, average of the starts |
 |---|---|---|---|---|---|
 | Version 1.2 | 59.8 | 48.4 | 1.2% | 13.2 ms | 32 ms |
 | Version 2 | 60.0 | 60.0 | 0% | 10.3 ms | 17 ms |
-| Version 3, morning | 60.0 | 59.4 | 0% | 10.6 ms | 18 ms |
-| Version 3, night with monsoon | 59.9 | 54.4 | 0.1% | 9.6 ms | 46 ms |
+| Version 3.0.0, morning | 60.0 | 59.4 | 0% | 10.6 ms | 18 ms |
+| Version 3.0.0, night with monsoon | 59.9 | 54.4 | 0.1% | 9.6 ms | 46 ms |
+| Version 3.0.1, morning, first round | 59.7 | 53.6 | 0% | 10.0 ms | 117 ms |
+| Version 3.0.1, morning, second round | 60.0 | 59.4 | 0% | 10.1 ms | 18 ms |
+| Version 3.0.1, night with monsoon | 60.0 | 56.6 | 0% | 9.3 ms | 32 ms |
 
-- **Long rides.** The self-riding mode went through the areas without a break, on the same computer and settings.
+- **Built-in graphics.** The Intel Iris Xe chip of the same computer, 1920x1080, Suchitra: 38 fps on low quality, 26 on medium and 24 on high. At 1280x720 on low quality it reaches 48 fps.
+- **Long rides in version 3.0.0.** The self-riding mode went through the areas without a break, on the same computer and settings.
 
 | | Average fps | Slowest 1% | Slowest 0.1% | Worst frame | Frames over 33.4 ms | Highest memory | Highest graphics memory |
 |---|---|---|---|---|---|---|---|
@@ -222,9 +245,9 @@ Measured on the finished build of version 3, 30 December 2026.
 
 Memory grows during the first 7 minutes, then moves between 2.8 and 4.2 GB.
 
-All versions are held at 60 fps on purpose (Settings > Frame pace can lift this). The night average contains one bad hitch: 208 ms, five seconds into the first ride of that run, at Alwal. Hitches of this kind come now and then in the first seconds of the first ride, mostly while Windows or the graphics driver is busy. Their cause is not proven.
+All versions are held at 60 fps on purpose (Settings > Frame pace can lift this). The night average of version 3.0.0 contains one bad hitch: 208 ms, five seconds into the first ride of that run, at Alwal. The first morning round of version 3.0.1 contains a freeze of 0.8 seconds, also about five seconds into its first ride, at Suchitra. It did not come back in the second round or in six more starts there and at Alwal. Hitches of this kind come now and then in the first seconds of the first ride, mostly while Windows or the graphics driver is busy. Their cause is not proven.
 
 ## Releases
-`bash tools/release.sh all v3.0.0` packs a finished build into a ZIP, unpacks it in a folder outside the repository, compares every file, lets the game ride itself there, and creates a GitHub release **draft** from `docs/releases/v3.0.0.md`. It never publishes. For a new version: tag it, add one line to the script and write its notes.
+`bash tools/release.sh all v3.0.1` packs a finished build into a ZIP, unpacks it in a folder outside the repository, compares every file, lets the game ride itself there, and creates a GitHub release **draft** from `docs/releases/v3.0.1.md`. It never publishes. For a new version: tag it, add one line to the script and write its notes.
 
 Licences and credits: [ATTRIBUTION.md](ATTRIBUTION.md). Plan: [ROADMAP.md](ROADMAP.md).

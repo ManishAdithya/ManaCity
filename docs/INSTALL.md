@@ -5,10 +5,10 @@
 - About 1.5 GB of free disk space: the ZIP and the unpacked game.
 - A keyboard, and a mouse for the map. There is no controller support. From version 2 the keys can be changed.
 
-The only computer the game has been tested on is an Intel Core i5-12500H laptop with an NVIDIA RTX 3050 Laptop GPU and 16 GB of memory, on Windows 11. That is the recommended level. Slower computers have not been tested, so there is no measured minimum; try **Settings > Picture quality: Low** first.
+The only computer the game has been tested on is an Intel Core i5-12500H laptop with an NVIDIA RTX 3050 Laptop GPU and 16 GB of memory, on Windows 11. That is the recommended level, for 60 fps on high quality. On the built-in Intel Iris Xe graphics of the same laptop it ran at 38 fps on low quality and 24 fps on high, at 1920x1080. If your first ride is not smooth, the game lowers the picture quality by itself; you can change it in **Settings > Picture quality**.
 
 ## Install
-1. Download the ZIP of the version you want from the [Releases page](https://github.com/ManishAdithya/ManaCity/releases). `Chowrastha-v3.0.0-win-x64.zip` is version 3, the newest and last. `Chowrastha-v2.0.0-win-x64.zip` is version 2, `ManaCity6PM-v1.2.0-win-x64.zip` is version 1.2, `ManaCity6PM-v1.1.0-win-x64.zip` is version 1.1, `HyderabadRush-v1-win-x64.zip` is version 1.
+1. Download the ZIP of the version you want from the [Releases page](https://github.com/ManishAdithya/ManaCity/releases). `Chowrastha-v3.0.1-win-x64.zip` is version 3.0.1, the newest. `Chowrastha-v2.0.0-win-x64.zip` is version 2, `ManaCity6PM-v1.2.0-win-x64.zip` is version 1.2, `ManaCity6PM-v1.1.0-win-x64.zip` is version 1.1, `HyderabadRush-v1-win-x64.zip` is version 1.
 2. Right-click the ZIP, choose **Extract All**, and pick a folder. Do not start the game from inside the ZIP.
 3. Open the new folder and run `Chowrastha.exe` (versions 1.1 and 1.2: `ManaCity6PM.exe`, version 1: `HyderabadRush.exe`). Keep the `.exe` together with the folders next to it.
 
@@ -16,7 +16,7 @@ There is no installer, and the game needs no other downloads and no internet con
 
 **"Windows protected your PC".** The game is not signed with a paid certificate, so Windows may show this the first time. If the ZIP came from the Releases page above, choose **More info**, then **Run anyway**. To check the download first, compare its checksum with the one in the release notes:
 
-    Get-FileHash .\Chowrastha-v3.0.0-win-x64.zip
+    Get-FileHash .\Chowrastha-v3.0.1-win-x64.zip
 
 ## Play
 Choose one of eight starting places with Q and E, the time of day and whether it rains, then ride. There is no clock, no points and no task. (Versions 1 and 2 also have **Rush hour**, a race against the clock.) The menus work with the arrow keys and Enter, or with the mouse.

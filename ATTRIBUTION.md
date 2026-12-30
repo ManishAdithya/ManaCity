@@ -12,7 +12,7 @@
 - Vehicle, street, animal, railway and weather sounds are synthesised at runtime by `RideAudio.cs` and `StreetSound.cs`. No sound recordings or music are included.
 - The Chowrastha logo, icon and interface pictures come from the design kit that ManishAdithya supplied for this game.
 - Fonts, all under the SIL Open Font License 1.1, from Google Fonts: Anek Telugu (Copyright 2021 The Anek Project Authors, https://github.com/EkType/Anek) and Hind Guntur (Copyright (c) 2015 Indian Type Foundry). Liberation Sans comes with the text system of Unity. The licence texts are in `docs/licenses`.
-- Many shop names on signs are invented. Real places carry their real names in plain lettering, taken from OpenStreetMap or from street photos that ManishAdithya looked up. Those names belong to their owners, no logos are used, and none of them endorses this project.
+- Many shop names on signs are invented. Real places carry their real names, in plain lettering or in lettering and colours that resemble their usual boards, taken from OpenStreetMap or from street photos that ManishAdithya looked up. Those names belong to their owners, no logos are used, and none of them endorses this project.
 - For the road from Suchitra to Alwal, ManishAdithya also looked up street views in Google Maps. They were looked at for building shapes, colours, walls and shop names. No picture or part of one is in the game or in this repository.
 - The hand-built places were modelled by eye from those photos. No photo or part of one is in the game or in this repository.
 
