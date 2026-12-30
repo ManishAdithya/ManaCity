@@ -41,10 +41,10 @@ const start = async () => {
 
   // ---------- The hoarding that turns: Suchitra filmed in the game, in four lights
   const board = new Board(bw, bh, 20), bg = new T.Group(), by = 17.5; bg.position.set(oBc.x, 0, oBc.z); bg.rotation.y = -bAz; const bf = new T.Mesh(hoardingGeo(bw, bh, by, 2.2), propMat({ gloss: .4, emi: 5 })); bf.frustumCulled = false; bf.renderOrder = 10; board.mesh.position.set(0, by, 1.2); const bl = glows(5); for (let i = 0; i < 5; i++) bl.put(i, (i - 2) * bw / 5, by + bh / 2 + 1.3, 3.1, 1.2, .72, .30, 4.2); bl.sent(); bg.add(bf, board.mesh, bl); scene.add(bg);
-  const back = bf.geometry.clone(); const films = ['morning', 'sunset', 'night', 'monsoon'].map(n => ({ n })); const film = i => {
-    const f = films[i]; if (!f || f.tex) return f && f.tex; const im = new T.TextureLoader().load(`img/${f.n}.webp`); im.generateMipmaps = false; im.minFilter = T.LinearFilter; f.tex = im;
+  const back = bf.geometry.clone(); const films = ['morning', 'sunset', 'night', 'monsoon'].map(n => ({ n })); const film = (i, live) => {
+    const f = films[i]; if (!f) return; if (!f.tex) { const im = new T.TextureLoader().load(`img/${f.n}.webp`); im.generateMipmaps = false; im.minFilter = T.LinearFilter; f.tex = im; } if (!live || f.v) return f.tex;
     const v = f.v = Object.assign(document.createElement('video'), { muted: true, loop: true, playsInline: true, preload: 'auto', src: `video/${f.n}-hd.mp4` }); v.setAttribute('muted', ''); v.setAttribute('playsinline', ''); const go = () => { if (f.on) return; f.on = 1; const t = new T.VideoTexture(v); t.minFilter = t.magFilter = T.LinearFilter; t.generateMipmaps = false; f.tex = t; }; if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(go); else v.addEventListener('timeupdate', go, { once: true }); return f.tex;
-  }; film(1);
+  }; film(0);
   const play = (list) => films.forEach((f, i) => { if (!f.v) return; const on = list.includes(i); if (on && f.v.paused) { const lead = films.find((x, k) => x.v && !x.v.paused && k !== i); if (lead) try { f.v.currentTime = lead.v.currentTime; } catch { /* not ready */ } f.v.play().catch(() => {}); } else if (!on && !f.v.paused) f.v.pause(); });
 
   // ---------- The areas
@@ -114,7 +114,7 @@ const start = async () => {
     intro += dt; mx += (ptx - mx) * (1 - Math.exp(-dt * 3)); my += (pty - my) * (1 - Math.exp(-dt * 3)); P.tick(sy, t, dt);
     const pr = prog('rides'), inG = pr > .085 && sy < box.rides[0] + box.rides[2] - 2, vis = P.open(sy); if (!vis) { play([]); P.labels(0); return; }
     const pe = prog('end'), pt = prog('top'), pg = prog('game'), pp = prog('places'), pm2 = prog('map'); let which = 'top', d = 0;
-    if (sy + innerHeight > box.rides[0] - innerHeight * 2) wantGarage(); if (sy > box.top[1] * .35) { wantAreas(); [0, 1, 2, 3].forEach(film); }
+    if (sy + innerHeight > box.rides[0] - innerHeight * 2) wantGarage(); if (sy > box.top[1] * .35) wantAreas(); if (pt > .30 && pg < 1) { film(0, 1); film(1, 1); if (pg > .08) film(2, 1); if (pg > .30) film(3, 1); }
     if (inG) { garage.update(pr, t, dt, W / H, { mx, my }, P, H); post.u.uWarp.value = 0; post.u.uB.value = .07; post.u.uVig.value = 1; post.render(garage.scene, garage.cam); play([]); P.labels(0); return meter(raw); }
     // the city wakes up from Suchitra outwards
     const gr = softer(clamp(intro / 3.4)); U.uGrow.value = sy > innerHeight * 1.5 ? 20000 : Math.max(U.uGrow.value === 20000 ? 20000 : 0, lerp(30, 9000, gr * gr) + (gr >= 1 ? 11000 : 0));
