@@ -26,7 +26,7 @@ Shader "HR/Surface"
             half4 frag(HV i) : SV_Target
             {
                 float over = i.ws.y - HRGround(i.ws.xz); float2 uv = (_Mode > .5 ? i.ws.xz : i.uv.xy) * _Tile; half3 a = SAMPLE_TEXTURE2D(_Albedo, sampler_Albedo, uv).rgb; half3 m = SAMPLE_TEXTURE2D(_Mask, sampler_Albedo, uv).rgb;
-                half3 ts = UnpackNormalScale(SAMPLE_TEXTURE2D(_Normal, sampler_Albedo, uv), _Bump); float3 N = normalize(i.n);
+                half3 ts = UnpackNormalScale(SAMPLE_TEXTURE2D(_Normal, sampler_Albedo, uv), _Bump); float3 N = HRUnit(i.n);
                 float big = fbm(i.ws.xz * .11 + i.ws.y * .07), fine = fbm(i.ws.xz * .9 + i.ws.y);
                 if (_Mix > .5)
                 {   // bare plots: red earth, trodden mud and dry scrub in patches

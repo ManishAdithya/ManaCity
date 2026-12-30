@@ -42,9 +42,13 @@ HV HRVert(HA i)
     o.ws = TransformObjectToWorld(i.pos.xyz); o.cs = TransformWorldToHClip(o.ws); o.n = TransformObjectToWorldNormal(i.n); o.uv = i.uv; o.uv1 = i.uv1; o.col = i.col; o.fog = ComputeFogFactor(o.cs.z); return o;
 }
 
+/// A direction that is never nothing. Across a thin wire the normals of its two sides cancel out; a plain normalize then
+/// gives a broken pixel, and the glow makes a white flash of it.
+float3 HRUnit(float3 v) { float l = dot(v, v); return l > 1e-8 ? v * rsqrt(l) : float3(0, 1, 0); }
+
 half3 HRNormal(half3 n, half3 ts, float3 t)
 {
-    float3 T = normalize(t - n * dot(t, n)); float3 B = cross(n, T); return normalize(ts.x * T + ts.y * B + ts.z * n);
+    float3 T = HRUnit(t - n * dot(t, n)); float3 B = cross(n, T); return HRUnit(ts.x * T + ts.y * B + ts.z * n);
 }
 
 /// The rider's dipped beam. A plain spot light burns the asphalt before the wheel and leaves the road beyond dark, so its shape is drawn here:
@@ -63,6 +67,6 @@ half4 HRLit(HV i, half3 n, half3 albedo, half smooth, half occ, half metal, half
     InputData d = (InputData)0; d.positionWS = i.ws; d.positionCS = i.cs; d.normalWS = n; d.viewDirectionWS = GetWorldSpaceNormalizeViewDir(i.ws); d.shadowCoord = TransformWorldToShadowCoord(i.ws);
     d.fogCoord = i.fog; d.bakedGI = SampleSH(n); d.normalizedScreenSpaceUV = GetNormalizedScreenSpaceUV(i.cs); d.shadowMask = 1;
     SurfaceData s = (SurfaceData)0; s.albedo = albedo; s.metallic = metal; s.smoothness = smooth; s.occlusion = occ; s.emission = emit; s.alpha = 1; s.normalTS = half3(0, 0, 1);
-    half4 c = UniversalFragmentPBR(d, s); c.rgb += albedo * (1 - metal) * occ * HRBeam(i.ws, n); c.rgb = MixFog(c.rgb, i.fog); return half4(c.rgb, 1);
+    half4 c = UniversalFragmentPBR(d, s); c.rgb += albedo * (1 - metal) * occ * HRBeam(i.ws, n); c.rgb = MixFog(c.rgb, i.fog); if (AnyIsNaN(c.rgb) || AnyIsInf(c.rgb)) c.rgb = albedo * .3; return half4(min(c.rgb, 64), 1);
 }
 #endif

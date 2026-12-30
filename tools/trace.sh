@@ -3,7 +3,7 @@
 # Results: Builds/trace/<name>/<start>.csv (one line per frame, with the cause of slow ones) and .json, summary on the screen.
 cd "$(dirname "$0")/.." || exit 1
 N="$1"; shift; [ $# = 0 ] && set -- "Suchitra Junction" Kompally "Pet Basheerabad" Alwal Bolarum Bowenpally "Jeedimetla Village" Quthbullapur
-EXE="${EXE:-Builds/V3/Chowrastha.exe}"; D="$PWD/Builds/trace/$N"; mkdir -p "$D"
+EXE="${EXE:-Builds/V3.0.1/Chowrastha.exe}"; D="$PWD/Builds/trace/$N"; mkdir -p "$D"
 for s in "$@"; do f="$D/${s// /_}"; rm -f "$f.csv" "$f.json"
   if [ "${TOUR:-0}" = 1 ]; then
     # Keep the player and its per-process sampler together under one lock.

@@ -83,10 +83,12 @@ namespace HR.Game
             if (still!=null && still.Length>5) view.fieldOfView = still[5];
             if (still!=null) transform.SetPositionAndRotation(still[1]>55 && still[1]<90 ? Relief.Lift(new Vector3(still[0],still[1],still[2])) : new Vector3(still[0],still[1]+Relief.Ground(still[0],still[2]),still[2]),Quaternion.Euler(still[4],still[3],0));
             int frame = Time.frameCount;
-            rear.enabled = !offMirrors && Rider.Quality>0 && m.glass.Count>0 && (frame&1)==0 && !Cinematic && !menu;
+            // On low quality the mirrors are drawn half as often, but never left blank.
+            int beat = Rider.Quality>0 ? 1 : 2;
+            rear.enabled = !offMirrors && m.glass.Count>0 && (frame&((1<<beat)-1))==0 && !Cinematic && !menu;
             if (!rear.enabled) return;
             rear.cullingMask = ~((1<<Layers.Player) | (t.position.y>0 ? (1<<Layers.Traffic)|(1<<Layers.Pedestrian) : 1<<RoadSurface.DeckTraffic));
-            int side = (frame>>1)&1;
+            int side = (frame>>beat)&1;
             foreach (var pane in m.glass)
             {
                 int index = pane.transform.name=="Mirror_L" ? 0 : 1;

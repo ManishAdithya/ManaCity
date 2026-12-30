@@ -31,7 +31,7 @@ namespace HR.UI
         public Sprite[] turns; // in the order of Turn
         Ride ride;
         float refresh, messageUntil, started, still, moved, cinematicSince, zoom = RoadMap.SmallZoom;
-        int kph = -1, reroutes, arrivals;
+        int kph = -1, reroutes, arrivals, lowered;
         bool wrong, mapUsed, routed;
         string hinted = "", lastTarget;
         List<Vector3> path;
@@ -180,6 +180,11 @@ namespace HR.UI
                 else messageUntil = 0;
             }
             if (ride.guiding) lastTarget = ride.targetName;
+            if (Comfort.Main && Comfort.Main.lowered!=lowered)
+            {
+                lowered = Comfort.Main.lowered;
+                if (!wrong) Tell("settings",Palette.Amber,"Picture quality: "+HR.Game.Settings.Text(HR.Game.Settings.Display[0]),"Lowered for a smoother ride",7);
+            }
             if (ride.arrivals!=arrivals) { arrivals = ride.arrivals; Tell("location",Palette.Amber,"You have arrived",lastTarget ?? "",6); }
             else if (ride.reroutes!=reroutes) { reroutes = ride.reroutes; if (!wrong) Tell("route",Palette.Amber,"New route","You left the old one",4); }
             else if (ride.guiding && !routed) Tell("route",Palette.Amber,ride.targetName,Directions.Distance(ride.distance)+", there at "+Directions.Clock(ride.clock+ride.SecondsLeft),4);

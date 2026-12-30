@@ -72,6 +72,7 @@ namespace HR.Game
             if (Streets.Arg("-monsoon")!=null) values[(int)Setting.Monsoon] = 1;
             if (int.TryParse(Streets.Arg("-crowd"),out int crowd)) values[(int)Setting.Crowd] = Mathf.Clamp(crowd,0,2);
             if (Streets.Arg("-rush")!=null) values[(int)Setting.Crowd] = 2;
+            if (int.TryParse(Streets.Arg("-quality"),out int quality)) values[(int)Setting.Quality] = Mathf.Clamp(quality,0,2);
             foreach (var e in Air) WriteAir(e.id);
             Hub.ApplyAir();
             // Pictures of places are taken without the riding display: -display 0
@@ -101,6 +102,8 @@ namespace HR.Game
         }
 
         public static int Get(Setting id) { if (values==null) Load(); return values[(int)id]; }
+        /// The player, or an earlier ride, has set it. Until then it is as the game comes.
+        public static bool Chosen(Setting id) => !Scripted && PlayerPrefs.HasKey("set."+id);
         public static bool On(Setting id) => Get(id)>0;
         public static float Part(Setting id) => id==Setting.PhotoFov ? Mathf.InverseLerp(12,100,Get(id)) : Get(id)/(float)Steps;
         public static string Text(Entry e) => e.kind==Kind.Choice ? e.choices[Get(e.id)] : e.kind==Kind.Switch ? (On(e.id) ? "On" : "Off") : Get(e.id).ToString();

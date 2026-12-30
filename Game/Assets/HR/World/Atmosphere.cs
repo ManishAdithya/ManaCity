@@ -37,7 +37,7 @@ namespace HR.World
             Terrain(); lib = Library.Get; if (!lib) return; sun = new GameObject("Sun").AddComponent<UnityEngine.Light>(); sun.type = LightType.Directional; sun.shadows = LightShadows.Soft; RenderSettings.sun = sun; sun.shadowBias = .6f; sun.shadowNormalBias = .5f;
             RenderSettings.ambientMode = AmbientMode.Trilight; RenderSettings.defaultReflectionMode = DefaultReflectionMode.Custom; RenderSettings.fog = false; // HR/Haze does this in one pass
             volume = new GameObject("Post").AddComponent<Volume>(); volume.isGlobal = true; var p = volume.profile = ScriptableObject.CreateInstance<VolumeProfile>();
-            var tone = p.Add<Tonemapping>(true); tone.mode.value = TonemappingMode.ACES; bloom = p.Add<Bloom>(true); bloom.threshold.value = 1.25f; bloom.scatter.value = .68f; grade = p.Add<ColorAdjustments>(true); grade.contrast.value = 5; grade.saturation.value = -4; white = p.Add<WhiteBalance>(true); var vig = p.Add<Vignette>(true); vig.intensity.value = .2f; vig.smoothness.value = .5f; var grain = p.Add<FilmGrain>(true); grain.intensity.value = .08f; soft = p.Add<DepthOfField>(true); soft.mode.value = DepthOfFieldMode.Bokeh; soft.active = false;
+            var tone = p.Add<Tonemapping>(true); tone.mode.value = TonemappingMode.ACES; bloom = p.Add<Bloom>(true); bloom.threshold.value = 1.25f; bloom.scatter.value = .68f; bloom.clamp.overrideState = true; bloom.clamp.value = 40; grade = p.Add<ColorAdjustments>(true); grade.contrast.value = 5; grade.saturation.value = -4; white = p.Add<WhiteBalance>(true); var vig = p.Add<Vignette>(true); vig.intensity.value = .2f; vig.smoothness.value = .5f; var grain = p.Add<FilmGrain>(true); grain.intensity.value = .08f; soft = p.Add<DepthOfField>(true); soft.mode.value = DepthOfFieldMode.Bokeh; soft.active = false;
             lamps = gameObject.AddComponent<Lamps>(); gameObject.AddComponent<Beams>(); rain = gameObject.AddComponent<Downpour>(); Hub.ApplyQuality += Apply; Hub.ApplyAir += Change; Apply(2); Change();
         }
         void OnDestroy() { Hub.ApplyQuality -= Apply; Hub.ApplyAir -= Change; }
@@ -65,7 +65,7 @@ namespace HR.World
             quality = q; if (GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset a) { a.renderScale = q == 0 ? .75f : 1; float reach = now.sun == 0 || now.sun > 1 ? 105 : now.sun < .1f ? 0 : 52; Shade = Mathf.Min(reach, q == 0 ? 60 : q == 1 ? 80 : 105); a.shadowDistance = Shade; if (sun) sun.shadows = reach > 0 ? LightShadows.Soft : LightShadows.None; a.msaaSampleCount = 1; if (Hub.Off("shadows")) a.shadowDistance = 0; if (Hub.Off("half")) a.renderScale = .5f; }
             if (main) Setup(main);
         }
-        void Setup(Camera c) { var d = c.GetUniversalAdditionalCameraData(); d.renderPostProcessing = !offPost; d.antialiasing = quality == 0 ? AntialiasingMode.FastApproximateAntialiasing : AntialiasingMode.TemporalAntiAliasing; d.taaSettings.quality = TemporalAAQuality.High; d.taaSettings.contrastAdaptiveSharpening = .35f; d.taaSettings.baseBlendFactor = .86f; d.dithering = true; d.renderShadows = true; }
+        void Setup(Camera c) { var d = c.GetUniversalAdditionalCameraData(); d.renderPostProcessing = !offPost; d.antialiasing = quality == 0 ? AntialiasingMode.FastApproximateAntialiasing : AntialiasingMode.TemporalAntiAliasing; d.taaSettings.quality = TemporalAAQuality.High; d.taaSettings.contrastAdaptiveSharpening = .35f; d.taaSettings.baseBlendFactor = .86f; d.dithering = true; d.stopNaN = true; d.renderShadows = true; }
 
         void LateUpdate()
         {

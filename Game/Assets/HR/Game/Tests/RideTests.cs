@@ -209,6 +209,49 @@ namespace HR.Game.Tests
         }
 
         [Test]
+        public void OneHitchIsNotASlowComputer()
+        {
+            var frames = new float[16];
+            for (int i=0; i<9; i++) frames[i] = 1/60f;
+            frames[3] = frames[7] = .4f;
+            Assert.Less(Comfort.Median(frames,9),Comfort.Slow);
+            for (int i=0; i<9; i++) frames[i] = 1/30f;
+            Assert.Greater(Comfort.Median(frames,9),Comfort.Slow);
+            Assert.AreEqual(0,Comfort.Median(frames,0));
+        }
+
+        // A bend in the road, or a line one metre to the side: the vehicle turns onto it and stays there.
+        [TestCase(.95f,true)]
+        [TestCase(1.35f,false)]
+        [TestCase(2.2f,false)]
+        [TestCase(3.75f,false)]
+        [TestCase(5.25f,false)]
+        public void DriversSettleOnTheirLineWithoutWeaving(float half,bool small)
+        {
+            foreach (float speed in new[] { 1.5f,3.7f,8,12 })
+            foreach (float corner in new[] { 0,15,30 })
+            {
+                const float dt = .02f;
+                float x = corner==0 ? -1 : 0, facing = -corner*Mathf.Deg2Rad, rate = 0, widest = 0, before = 0;
+                int turns = 0;
+                for (int i=0; i<700; i++)
+                {
+                    x += Mathf.Sin(facing)*speed*dt;
+                    rate = Traffic.TurnRate(rate,-x,-facing,speed,half,small,dt);
+                    facing += rate*dt;
+                    // Reversals of the nose bigger than a degree on the other side of the road's direction.
+                    if (Mathf.Abs(facing)>Mathf.Deg2Rad && facing*before<0) turns++;
+                    if (Mathf.Abs(facing)>Mathf.Deg2Rad) before = facing;
+                    if (i>=500) widest = Mathf.Max(widest,Mathf.Abs(facing));
+                }
+                string where = $"half {half} at {speed} m/s, corner {corner}";
+                Assert.LessOrEqual(turns,1,where);
+                Assert.Less(widest,.02f,where);
+                Assert.Less(Mathf.Abs(x),.3f,where);
+            }
+        }
+
+        [Test]
         public void OversizeBusKeepsOneCentreOnANarrowRoad()
         {
             var lane = new Lane { edge=new RoadEdge { width=4, lanes=1 } };

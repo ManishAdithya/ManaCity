@@ -161,7 +161,7 @@ namespace HR.EditorTools
         [MenuItem("Chowrastha/Build Windows game")]
         public static void Build()
         {
-            var r = BuildPipeline.BuildPlayer(new BuildPlayerOptions { scenes = new[] { Scene }, locationPathName = "../Builds/V3/Chowrastha.exe", target = BuildTarget.StandaloneWindows64, options = BuildOptions.CompressWithLz4 });
+            var r = BuildPipeline.BuildPlayer(new BuildPlayerOptions { scenes = new[] { Scene }, locationPathName = "../Builds/V3.0.1/Chowrastha.exe", target = BuildTarget.StandaloneWindows64, options = BuildOptions.CompressWithLz4 });
             Debug.Log($"HR BUILD {r.summary.result} {r.summary.totalSize / 1048576} MB, {r.summary.totalErrors} errors"); if (Application.isBatchMode) EditorApplication.Exit(r.summary.result == BuildResult.Succeeded ? 0 : 1);
         }
     }

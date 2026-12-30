@@ -32,7 +32,7 @@ Shader "HR/Hide"
                 {
                     a = lerp(a, half3(.42, .385, .33) * lerp(.80, 1.12, fine), patch); half3 coat = who < .40 ? half3(1.30, 1.32, 1.34) : who < .58 ? half3(.72, .74, .78) : who < .76 ? half3(.62, .33, .17) : who < .9 ? half3(.95, .70, .45) : half3(.17, .155, .15); a = lerp(a * coat * lerp(.82, 1.08, big), a, pink * .7); if (who >= .9) a = lerp(half3(.030, .026, .024), half3(.052, .044, .038), big) * lerp(.75, 1.2, fine);
                 }
-                a *= lerp(.7, 1, saturate(i.n.y * .5 + .75)); return HRLit(i, normalize(i.n), a, .22, 1, 0, 0);
+                a *= lerp(.7, 1, saturate(i.n.y * .5 + .75)); return HRLit(i, HRUnit(i.n), a, .22, 1, 0, 0);
             }
             ENDHLSL
         }

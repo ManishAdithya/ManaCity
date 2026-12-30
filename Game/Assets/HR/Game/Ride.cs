@@ -106,13 +106,16 @@ namespace HR.Game
         Streets map;
         Rider rider;
 
+        /// Nobody is at the keyboard: a test, a film or a picture.
+        public static bool Automatic => Streets.Arg("-autoplay")!=null || Streets.Arg("-tour")!=null || Streets.Arg("-shots")!=null || Streets.Arg("-perf")!=null || Streets.Arg("-checks")!=null || Streets.Arg("-photo")!=null;
+
         public void Begin(WorldData w)
         {
             Main = this;
             map = Streets.Map;
             rider = Rider.Main;
             nav = new Navigation(w);
-            automation = Streets.Arg("-autoplay")!=null || Streets.Arg("-tour")!=null || Streets.Arg("-shots")!=null || Streets.Arg("-perf")!=null || Streets.Arg("-checks")!=null || Streets.Arg("-photo")!=null;
+            automation = Automatic;
             if (Streets.Arg("-menu")!=null) Show(ScreenMode.Start);
             else if (automation || Streets.Arg("-map")!=null || Streets.Arg("-destination")!=null || Streets.Arg("-keys")!=null || Streets.Arg("-start")!=null || Streets.Arg("-rush")!=null) StartRide();
             else Show(ScreenMode.Start);

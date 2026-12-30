@@ -2,7 +2,7 @@
 # The showcase film: short rides through several areas at different times of day, with the game's own sound, between two title cards.
 # Usage: bash tools/film.sh [number of one clip to film again | join]   Result: Builds/film/chowrastha-v3.mp4   Needs ffmpeg, Microsoft Edge (for the cards) and an NVIDIA GPU.
 cd "$(dirname "$0")/.." || exit 1
-. tools/lock.sh; EXE="${EXE:-Builds/V3/Chowrastha.exe}"; D="$PWD/Builds/film"; mkdir -p "$D"; n=0; only=$1
+. tools/lock.sh; EXE="${EXE:-Builds/V3.0.1/Chowrastha.exe}"; D="$PWD/Builds/film"; mkdir -p "$D"; n=0; only=$1
 clip() { # seconds, then game arguments
   n=$((n+1)); local s=$1; shift; [ -n "$only" ] && [ "$only" != $n ] && return 0
   timeout $((s + 60)) "$EXE" -screen-fullscreen 0 -screen-width 1920 -screen-height 1080 -autoplay -record "$(cygpath -w "$D/$n.mp4")" -recordSeconds "$s" -logFile "$(cygpath -w "$D/$n.log")" "$@" >/dev/null

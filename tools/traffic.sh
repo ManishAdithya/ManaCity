@@ -12,7 +12,7 @@ if [ "$1" = menu ]; then
   for start in "$@"; do bash tools/traffic.sh "$N" "bike-$start" "auto-$start"; done
   exit
 fi
-EXE="${EXE:-Builds/V3/Chowrastha.exe}"; D="$PWD/Builds/traffic/$N"; mkdir -p "$D"
+EXE="${EXE:-Builds/V3.0.1/Chowrastha.exe}"; D="$PWD/Builds/traffic/$N"; mkdir -p "$D"
 one() { local f="$D/${1// /_}.log" p="" at="$1" mode=-autoplay;
   case "$1" in
     bike-*) mode=-menu; at="${1#bike-}" ;;

@@ -20,6 +20,21 @@ namespace HR.Game.Tests
         public void Clean() { Keys.Restore(); Settings.Restore(Settings.Display); Settings.Restore(Settings.Sound); QualitySettings.vSyncCount = sync; }
 
         [Test]
+        public void QualityIsOnlyChosenOnceSomebodySetIt()
+        {
+            bool had = PlayerPrefs.HasKey("set.Quality");
+            int was = PlayerPrefs.GetInt("set.Quality",2);
+            PlayerPrefs.DeleteKey("set.Quality");
+            Settings.Load();
+            Assert.IsFalse(Settings.Chosen(Setting.Quality));
+            Assert.AreEqual(2,Settings.Get(Setting.Quality));
+            Settings.Set(Setting.Quality,0);
+            Assert.IsTrue(Settings.Chosen(Setting.Quality));
+            if (had) PlayerPrefs.SetInt("set.Quality",was); else PlayerPrefs.DeleteKey("set.Quality");
+            Settings.Load();
+        }
+
+        [Test]
         public void EveryActionStartsWithItsOwnKey()
         {
             Keys.Restore();

@@ -134,6 +134,8 @@ namespace HR.Game
             public Vector3 previous, facing;
             public float priorSpeed, lateralRun, lastMove, unexplained;
             public int lastSide;
+            public float swung, swingAge; // heading since its last reversal, and how long ago that was
+            public float back, lastYaw;
             public float pickup, dwell, pause, reaction, stalled, animationTime, passSpeed;
             public float headway, passing, steering, lean, yaw, travel, acceleration, cornerSpeed;
             public bool braking;
@@ -723,9 +725,10 @@ namespace HR.Game
         struct Manner
         {
             public float slide, seconds;
-            public int flips, stops, drops;
-            public override string ToString() => $"{slide:F2}/{flips}/{stops}/{drops}";
-            public bool Pass => slide<=.1f+seconds*.001f && flips<=1+seconds/120 && stops==0 && drops<=1+seconds/30;
+            public int flips, stops, drops, swings;
+            public float widest;
+            public override string ToString() => $"{slide:F2}/{flips}/{stops}/{drops}/{swings}({widest:F0})";
+            public bool Pass => slide<=.1f+seconds*.001f && flips<=1+seconds/120 && stops==0 && drops<=1+seconds/30 && swings<=2+seconds/60;
         }
         int squeezes;
         float brushed;
@@ -782,9 +785,35 @@ namespace HR.Game
                 }
             }
             else { a.lastSide = 0; a.lastMove = a.lateralRun = a.unexplained = 0; }
+            Swing(a,ref m,dt);
             a.previous = a.p;
             a.facing = a.d;
             a.priorSpeed = a.speed;
+        }
+
+        // The nose going one way and back within two seconds. A few are lane
+        // changes and bends; many are vehicles weaving along the road.
+        void Swing(Agent a,ref Manner m,float dt)
+        {
+            if (a.facing==default) { a.swung = 0; a.swingAge = 9; a.lastYaw = a.yaw; return; }
+            a.swingAge += dt;
+            float turned = Vector3.SignedAngle(a.facing,a.d,Vector3.up)+a.yaw-a.lastYaw;
+            a.lastYaw = a.yaw;
+            float was = a.swung;
+            if (turned==0) return;
+            if (was==0 || turned*was>=0) { a.swung += turned; a.back = 0; return; }
+            a.back += turned;
+            if (Mathf.Abs(a.back)<4) return;
+            // Turning at a junction, or round a circle, the road itself swings.
+            bool straight = !a.turning && !circle[a.path.edge.index] && a.path.s-a.path.Start>12 && a.path.Stop-a.path.s>4;
+            if (Mathf.Abs(was)>=4 && a.swingAge<2 && straight)
+            {
+                m.swings++;
+                m.widest = Mathf.Max(m.widest,Mathf.Abs(was));
+                if (trace) Debug.Log($"HR SWING t={ticks*dt:F2} width={was:F1} after={a.swingAge:F2} {About(a)}");
+            }
+            a.swung = a.back;
+            a.back = a.swingAge = 0;
         }
 
         void Observe(float dt)
@@ -824,7 +853,7 @@ namespace HR.Game
             string lines = crossings==0 ? "no coverage" : violations==0 ? "PASS" : "FAIL";
             bool good = true;
             foreach (var m in manner) good &= m.Pass;
-            Debug.Log($"HR CHECK manner {(good ? "PASS" : "FAIL")} slideM/flips/stops/drops bikes {manner[0]} autos {manner[1]} cars {manner[2]} long {manner[3]}");
+            Debug.Log($"HR CHECK manner {(good ? "PASS" : "FAIL")} slideM/flips/stops/drops/swings(widest) bikes {manner[0]} autos {manner[1]} cars {manner[2]} long {manner[3]}");
             Debug.Log($"HR CHECK observed vehicle-seconds {manner[0].seconds:F0} {manner[1].seconds:F0} {manner[2].seconds:F0} {manner[3].seconds:F0}");
             Debug.Log($"HR CHECK stop lines {lines} crossings {crossings} on red {violations}");
             Debug.Log($"HR CHECK manoeuvres filters {filters} laneChanges {passes} busDwells {busStops} autoDwells {autoStops} pedestrianYields {yields} kerbFilters {kerbFilters}");
@@ -1200,6 +1229,9 @@ namespace HR.Game
             if (a.turning) Curve(a);
         }
 
+        // Seconds of road a driver turns the wheel for in advance.
+        public const float Foresight = .25f;
+
         public static float SteeringLimit(bool small,float roll) => Mathf.Abs(roll)*(small ? .42f : .24f);
 
         public static float Steer(float offset,float target,float sweep,float heldSide)
@@ -1211,22 +1243,32 @@ namespace HR.Game
         // Follow the reference path with the front wheels. Integrate translation
         // along the body's heading, then turn it for the next tick. In particular a
         // change of lane, map tangent or bezier parameter can't side-slip a car.
-        static void Track(Agent a,ref Vector3 point,ref Vector3 tangent,float step,float dt)
+        static void Track(Agent a,ref Vector3 point,ref Vector3 tangent,Vector3 ahead,float step,float dt)
         {
             Vector3 error = point-a.p;
-            float look = Mathf.Max(a.Small ? .55f : 1,Mathf.Max(a.Half.z*.62f,a.speed*.27f));
             float lateral = Vector3.Dot(error,RoadMath.Right(tangent));
-            float correction = Mathf.Clamp(lateral/look,-.65f,.65f);
-            Vector3 aim = (tangent+RoadMath.Right(tangent)*correction).normalized;
-            float angle = Mathf.Atan2(Vector3.Dot(aim,RoadMath.Right(a.d)),Vector3.Dot(aim,a.d));
-            float limit = Mathf.Min(1.9f,a.speed/Mathf.Max(.8f,a.Half.z*.78f));
-            float wanted = Mathf.Clamp(angle*10,-limit,limit);
-            a.steerRate = Mathf.MoveTowards(a.steerRate,wanted,dt*(a.Small ? 8 : 5));
-            float yaw = Mathf.Clamp(a.steerRate,-limit,limit)*dt;
+            float bend = Mathf.Atan2(Vector3.Dot(ahead,RoadMath.Right(a.d)),Vector3.Dot(ahead,a.d));
+            a.steerRate = TurnRate(a.steerRate,lateral,bend,a.speed,a.Half.z,a.Small,dt);
+            float yaw = a.steerRate*dt;
             tangent = a.d*Mathf.Cos(yaw)+RoadMath.Right(a.d)*Mathf.Sin(yaw);
             // At bends the inside lane travels less distance than the map centre.
             float along = Vector3.Dot(error,a.d);
             point = a.p+a.d*Mathf.Clamp(along,step*.72f,step*1.22f);
+        }
+
+        // Radians a second a driver turns to reach a line `lateral` metres to the
+        // right that runs `bend` radians to the right of the bonnet. Never faster
+        // than the steering can be straightened again: a rate that arrives too fast
+        // overshoots, comes back too fast, and the vehicle weaves for ever.
+        public static float TurnRate(float rate,float lateral,float bend,float speed,float half,bool small,float dt)
+        {
+            float look = Mathf.Max(small ? 1 : 1.4f,Mathf.Max(half*.8f,speed*.6f));
+            float angle = Mathf.DeltaAngle(0,(bend+Mathf.Atan(Mathf.Clamp(lateral/look,-.65f,.65f)))*Mathf.Rad2Deg)*Mathf.Deg2Rad;
+            float limit = Mathf.Min(Mathf.Min(1.9f,speed/Mathf.Max(.8f,half*.78f)),7/Mathf.Max(3.7f,speed));
+            float hand = small ? 8 : 6;
+            float size = Mathf.Abs(angle);
+            float wanted = Mathf.Sign(angle)*Mathf.Min(limit,Mathf.Min(size*7,Mathf.Sqrt(size*hand*1.1f)));
+            return Mathf.Clamp(Mathf.MoveTowards(rate,wanted,dt*hand),-limit,limit);
         }
 
         // Keep a single steering choice through a shunt, even if the nearest
@@ -1250,7 +1292,7 @@ namespace HR.Game
             bool extend = false;
             if (contact)
             {
-                var radial = Vector3.ProjectOnPlane(away,Vector3.up).normalized*(dt*.65f);
+                var radial = Vector3.ProjectOnPlane(away,Vector3.up).normalized*(dt*Mathf.Min(.65f,a.speed+dt*3));
                 shift = Vector3.Dot(radial,side);
                 roll = Vector3.Dot(radial,a.d);
             }
@@ -1677,7 +1719,7 @@ namespace HR.Game
                 Curve(a);
 
             float step = a.speed*dt;
-            Vector3 p,d;
+            Vector3 p,d,further;
             float offset = a.offset;
             if (a.turning)
             {
@@ -1686,12 +1728,20 @@ namespace HR.Game
                 Vector3 v = Vector3.Lerp(x,y,t), w = Vector3.Lerp(y,z,t);
                 p = Vector3.Lerp(v,w,t);
                 d = (w-v).normalized;
+                t = Mathf.Min(1,t+a.speed*Foresight/a.arc);
+                x = Vector3.Lerp(a.a,a.b,t);
+                y = Vector3.Lerp(a.b,a.c,t);
+                z = Vector3.Lerp(a.c,a.end,t);
+                further = Vector3.Lerp(y,z,t)-Vector3.Lerp(x,y,t);
             }
             else
             {
                 var l = a.path;
                 l.s += step;
                 l.Pose(out p,out d);
+                var onward = l;
+                onward.s += a.speed*Foresight;
+                onward.Pose(out _,out further);
                 if (a.adjust<=0 && a.passing<=0 && !a.departing) a.filter = a.sway;
                 if (a.pickup>=0 && a.pickup-l.s<26)
                     a.filter = Mathf.Min(0,-l.edge.width*.5f-RoadMath.LaneOffset(l.edge,0)+a.Half.x+.18f);
@@ -1700,7 +1750,11 @@ namespace HR.Game
                 targetOffset = RoadOffset(l,a.Half.x,targetOffset);
                 // A stationary driver cannot translate sideways to change lanes.
                 float wanted = detour ? aim : targetOffset;
-                float lateralRate = Mathf.Clamp((wanted-offset)*2.8f,-1.4f,1.4f);
+                // Going back to the middle of the lane is no hurry. Only a pass,
+                // an obstacle or a stop at the kerb needs a quick hand.
+                bool calm = !detour && a.passing<=0 && a.adjust<=0 && a.pickup<0 && !a.departing;
+                float haste = calm ? .7f : 1.4f;
+                float lateralRate = Mathf.Clamp((wanted-offset)*haste*2,-haste,haste);
                 a.lateralSpeed = Mathf.MoveTowards(a.lateralSpeed,lateralRate,dt*2.1f);
                 float sweep = Mathf.Min(dt*Mathf.Abs(a.lateralSpeed),SteeringLimit(a.Small,step));
                 if (a.speed>=.3f && a.lateralSpeed*lateralRate>0)
@@ -1708,7 +1762,8 @@ namespace HR.Game
                 p += RoadMath.Right(d)*offset;
             }
             if (d.sqrMagnitude<.5f) d = a.d;
-            Track(a,ref p,ref d,step,dt);
+            if (further.sqrMagnitude<.000001f) further = d;
+            Track(a,ref p,ref d,further,step,dt);
             bool filtering = a.Small && a.passing>0;
             if (!a.turning && (filtering || besideBus && a.type<6))
             {
@@ -1845,9 +1900,11 @@ namespace HR.Game
             a.travel += Vector3.Dot(movement,a.d)<0 ? -distance : distance;
             float roll = Vector3.Dot(movement,a.d);
             float yaw = nudge && Mathf.Abs(roll)>.001f ?
-                Mathf.Atan(Mathf.Clamp(Vector3.Dot(movement,right)/roll,-.42f,.42f))*Mathf.Rad2Deg : 0;
+                Mathf.Atan(Mathf.Clamp(Vector3.Dot(movement,right)/roll,-.2f,.2f))*Mathf.Rad2Deg : 0;
             float previousYaw = a.yaw;
-            a.yaw = Mathf.MoveTowards(previousYaw,yaw,dt*55);
+            // Every small move back and forth asks for the other side. The body
+            // follows slowly, or it would wag like a tail.
+            a.yaw = Mathf.MoveTowards(previousYaw,yaw,dt*14);
             float rate = (Vector3.Dot(d,right)+(a.yaw-previousYaw)*Mathf.Deg2Rad)/dt;
             a.steering = Mathf.Lerp(a.steering,Mathf.Clamp(rate*.85f,-1,1),dt*9);
             if (a.Small) a.lean = Mathf.Lerp(a.lean,Mathf.Clamp(-rate*a.speed*4,-17,17),dt*6);
@@ -1977,10 +2034,13 @@ namespace HR.Game
             // Carry the offset across instead of steering broadside into a neighbour.
             a.arrivalOffset = 0;
             float along = Vector3.Dot(a.end-a.p,dir);
-            if (along<2 && Vector3.Dot(a.d,dir)>.65f && a.next.edge!=a.path.edge)
+            var across = RoadMath.Right(dir);
+            float shift = Vector3.Dot(a.p-a.end,across);
+            // Nor does a road that only gets wider need a swerve at the joint.
+            bool straightOn = along<9 && Mathf.Abs(shift)<.9f && Vector3.Dot(a.d,dir)>.96f;
+            if ((straightOn || along<2 && Vector3.Dot(a.d,dir)>.65f) && a.next.edge!=a.path.edge)
             {
-                var across = RoadMath.Right(dir);
-                a.arrivalOffset = Vector3.Dot(a.p-a.end,across);
+                a.arrivalOffset = shift;
                 a.end += across*a.arrivalOffset+dir*Mathf.Max(0,.1f-along);
             }
             a.a = a.p;
