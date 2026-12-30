@@ -13,7 +13,7 @@ clip 9 -start Kompally -hour Morning -press F10@.1
 clip 9 -start 3746,1539 -vehicle auto -hour Morning
 clip 10 -start 3966,258 -hour Sunset -destination 3990,520
 clip 9 -start "Pet Basheerabad" -hour Sunset -press F10@.1
-clip 9 -start Quthbullapur -hour Sunset
+clip 9 -start -1540,914 -hour Sunset -destination -1300,912
 clip 9 -start -297,-2640 -hour Night -destination -270,-2100
 clip 12 -start "Suchitra Junction" -hour Night -monsoon
 

@@ -84,7 +84,8 @@ Options of the game itself:
 - **Streets.** `TileBuilder` extrudes each mapped footprint on worker threads and adds windows, shops, balconies, walls, gates, paving and wires. Military land is left empty.
 - **Streaming.** Tiles load around the rider within about 2 ms per frame. Every tree, parked vehicle and prop picks its own detail level, and is drawn in groups.
 - **Ground and storeys.** Physics, traffic, routes and the map think on a flat plane, with flyovers as a second storey. Everything drawn or heard is raised onto the real ground (`Core/Relief.cs`).
-- **Traffic.** Vehicles follow lanes on the left, keep a safe gap, obey signals, yield, overtake, and filter if they are two-wheelers.
+- **Traffic, 3 minutes at 9 places.** None of the 340 crossings of a stop line was on red and no vehicle was held up for over a minute except by a red light: the longest other wait was 29 seconds. The check for smooth driving passed at 8 of 9 places. In Quthbullapur one motorcycle stood for two seconds without a reason.
+- **Traffic, 10 minutes at the same 9 places, and at 5 of them in Rush hour.** In these 140 minutes no vehicle waited for over a minute except at a red light. The longest wait was 56 seconds, in Bolarum at Rush hour. The price is the way out of a wedged junction described above: two vehicles touched for 40 seconds in all in 90 minutes of normal traffic, and for 50 seconds in 50 minutes of Rush hour. A vehicle that is stuck for 25 seconds out of your sight is replaced.
 - **Interface.** `UiPrefabs.cs` builds the screens as prefabs from the Chowrastha design kit; `HR.UI` binds them to the ride. Both maps are drawn from the same road graph that traffic and routes use. Telugu names are shaped by a browser engine beforehand (`art/ui/names.mjs`), because the text system of the engine cannot join Telugu letters.
 - **Riding.** Throttle, two brakes, wet grip, lean and dive run at 50 Hz with a smoothed camera; collisions sweep a box and slide along obstacles.
 - **Air.** Four skies and a rain sky set sun, shade, haze and lamps together (`Atmosphere.cs`). The nearest lamps and headlamps are real lights, the others are drawn halos.
@@ -107,19 +108,19 @@ Road layout, mapped footprints and the position of named public places come from
 - The look does not reach real footage. Facades up close, tree leaves and people still look like a game.
 - Most houses are not copies. Side roads in Bolarum, Quthbullapur and Jeedimetla are the least like the real ones.
 - The ground follows a 30 m height model, so small dips and steps in a street are missing. Speed breakers are there, but the map knows only two: where the others lie is a guess.
-- In crowded lanes, above all in Alwal, a vehicle now and then stops for a moment without a clear reason. With traffic set to Rush hour, a queue at the Bowenpally crossing can stand for over a minute.
+- When long vehicles wedge each other in a narrow junction, one of them goes on after a quarter of a minute, even if its corner passes through another vehicle for a second or two. Now and then a vehicle also stops for a moment without a clear reason.
 - The clock runs with the ride, but the light stays that of the time of day you chose.
 - Arrival times are estimates from the speed of each road, not from the traffic of the moment.
 - Only the keyboard rides; the mouse works in the menus and on the map. There is no controller support.
-- Pedestrians cannot be hit. In outside views your rider leans, brakes and puts a foot down, but the hands do not turn with the bars.
+- Pedestrians cannot be hit. No one falls off either: a crash only slows or stops you.
 - Four of the 29 mapped petrol bunks have no room for a canopy and are left out.
 - The railway crossings have no gates and no trains run. A distant train can only be heard.
 
 ## Tests
-Measured on the finished build of version 3, 29 December 2026.
+Measured on the finished build of version 3, 30 December 2026.
 
 - **Roads.** A box the size of a vehicle is driven down all mapped roads: 31,364 road pieces and 118,717 turns checked, none blocked, and no street objects inside each other.
-- **Code.** 80 of 80 automatic tests pass. 356 routes between places keep to legal turns and never go the wrong way.
+- **Code.** 84 of 84 automatic tests pass. 356 routes between places keep to legal turns and never go the wrong way.
 - **Traffic.** Every vehicle watched for 3 minutes at 9 places. None overlapped, none crossed on red, and none was held up for over a minute except by a red light; the longest such wait was 31 seconds. Behind a rider who parks in the lane it was 47 seconds. The check for smooth driving passed at 8 of 9 places: in Alwal one auto stood for two seconds without a reason and one car steered back and forth. A vehicle that is stuck for 25 seconds out of your sight is replaced. In Rush hour, the Bowenpally crossing failed one of three runs, with a wait of 75 seconds.
 - **Frame rate.** One computer: Intel Core i5-12500H, NVIDIA RTX 3050 Laptop GPU (4 GB), 16 GB memory, Windows 11. 1920x1080, high quality, 22 seconds of self-riding from each of the 8 starts. "Late" is the share of frames that missed their turn on the screen.
 
@@ -127,12 +128,19 @@ Measured on the finished build of version 3, 29 December 2026.
 |---|---|---|---|---|---|
 | Version 1.2 | 59.8 | 48.4 | 1.2% | 13.2 ms | 32 ms |
 | Version 2 | 60.0 | 60.0 | 0% | 10.3 ms | 17 ms |
-| Version 3, morning | 60.0 | 58.9 | 0% | 10.3 ms | 20 ms |
-| Version 3, night with monsoon | 59.9 | 54.8 | 0.2% | 9.4 ms | 43 ms |
+| Version 3, morning | 60.0 | 59.4 | 0% | 10.6 ms | 18 ms |
+| Version 3, night with monsoon | 59.9 | 54.4 | 0.1% | 9.6 ms | 46 ms |
 
-@LONG@
+- **Long rides.** The self-riding mode went through the areas without a break, on the same computer and settings.
 
-All versions are held at 60 fps on purpose (Settings > Frame pace can lift this). The night average contains one bad hitch: 222 ms, three seconds into the first ride of that run, at Suchitra Junction. The same ride repeated twice had none above 25 ms. The game itself was not busy in that frame, so the cause is not proven.
+| | Average fps | Slowest 1% | Slowest 0.1% | Worst frame | Frames over 33.4 ms | Highest memory | Highest graphics memory |
+|---|---|---|---|---|---|---|---|
+| 30 minutes by day, 12.1 km | 60.0 | 55.4 | 38.1 | 50 ms | 4 of 107,934 | 4.2 GB | 1.9 GB |
+| 10 minutes, night with monsoon, 5.3 km | 59.9 | 48.9 | 30.2 | 75 ms | 9 of 35,931 | 4.1 GB | 1.9 GB |
+
+Memory grows during the first 7 minutes, then moves between 2.8 and 4.2 GB.
+
+All versions are held at 60 fps on purpose (Settings > Frame pace can lift this). The night average contains one bad hitch: 208 ms, five seconds into the first ride of that run, at Alwal. Hitches of this kind come now and then in the first seconds of the first ride, mostly while Windows or the graphics driver is busy. Their cause is not proven.
 
 ## Releases
 `bash tools/release.sh all v3.0.0` packs a finished build into a ZIP, unpacks it in a folder outside the repository, compares every file, lets the game ride itself there, and creates a GitHub release **draft** from `docs/releases/v3.0.0.md`. It never publishes. For a new version: tag it, add one line to the script and write its notes.
