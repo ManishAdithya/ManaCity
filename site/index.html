@@ -20,7 +20,10 @@
 d.className='js'+(/Android|iPhone|iPad|iPod|Mobile/i.test(u)||(/Mac/.test(n.platform)&&n.maxTouchPoints>1)?' phone':/Win/i.test(n.platform)?'':' other');
 var ok=window.DecompressionStream&&window.ResizeObserver&&!matchMedia('(prefers-reduced-motion:reduce)').matches&&!(n.connection&&n.connection.saveData);
 try{ok=ok&&!!c.getContext('webgl2',{failIfMajorPerformanceCaveat:true})}catch(e){ok=false}
-if(!ok&&q.indexOf('stay')<0)location.replace('simple/'+location.hash)})(document.documentElement)
+if(!ok&&q.indexOf('stay')<0)return location.replace('simple/'+location.hash);
+/* Vercel Web Analytics: counts visits, sets no cookies. Loaded here so that a reader sent on to simple/ is counted once. */
+window.va=window.va||function(){(window.vaq=window.vaq||[]).push(arguments)};
+var s=document.createElement('script');s.defer=true;s.src='/_vercel/insights/script.js';document.head.appendChild(s)})(document.documentElement)
 </script>
 <link rel="icon" href="favicon.ico" sizes="any"><link rel="icon" href="img/icon.svg" type="image/svg+xml">
 <link rel="preload" href="fonts/anek.woff2" as="font" type="font/woff2" crossorigin>
