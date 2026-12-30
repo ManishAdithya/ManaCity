@@ -1,11 +1,13 @@
 # Chowrastha
-Ride freely through the real streets of North Hyderabad: Suchitra, Kompally, Pet Basheerabad, Alwal, Bolarum, Bowenpally, Jeedimetla and Quthbullapur. No missions, no clock, no points. This is version 3, the final one. Version 1 was called Hyderabad Rush, versions 1.1 and 1.2 Mana City, 6 PM. A chowrastha is a place where four roads meet.
+Ride freely through the real streets of North Hyderabad: Suchitra, Kompally, Pet Basheerabad, Alwal, Bolarum, Bowenpally, Jeedimetla and Quthbullapur. No missions, no clock, no points. A chowrastha is a place where four roads meet. This is version 3, the newest.
 
-![Suchitra Junction](docs/screenshots/v3-suchitra.jpg)
+[![Watch the trailer](docs/trailer-preview.webp)](docs/trailer.mp4)
+
+**[Watch the trailer](docs/trailer.mp4)** (70 seconds, with sound), or download it in [1080p at 60 fps](https://github.com/ManishAdithya/ManaCity/releases/download/v3.0.0/Chowrastha-Trailer-1080p60.mp4) (117 MB). The street and riding scenes were filmed in the game with a film camera; the city map, the logo at the end and the vehicle studio are 3D renders of the game's own data and models.
+
+**[Download the game](https://github.com/ManishAdithya/ManaCity/releases/latest)** · [How to install](docs/INSTALL.md) · [What changed](CHANGELOG.md) · [From version 1 to version 3](#from-version-1-to-version-3)
 
 ## Play
-Download the game from [Releases](https://github.com/ManishAdithya/ManaCity/releases) and follow the [installation guide](docs/INSTALL.md). What changed in each version is in the [changelog](CHANGELOG.md).
-
 Run `Chowrastha.exe` (Windows, DirectX 11). Choose where to start, the time of day and whether it rains, then ride. A destination on the map is optional.
 
 | Key | Action | Key | Action |
@@ -43,6 +45,86 @@ The riding keys can be changed in Settings > Controls.
 | ![Railway bridge at Alwal](docs/screenshots/v3-alwal.jpg) | ![A side road](docs/screenshots/v3-lane.jpg) |
 
 The pictures were taken in the game, some with a fixed camera.
+
+## From version 1 to version 3
+Suchitra shows best how the game changed. Below is the same junction in every version, always from the same camera point: Karachi Bakery, Reliance Trends and the cup statue across the road, the signal in the middle, and My Friend's Circle Restaurant at the front right.
+
+![Suchitra from version 1 to version 3](docs/screenshots/evolution/evolution.webp)
+
+### Version 1: Hyderabad Rush
+*27 December 2026*
+
+The first playable version. The roads and building outlines come from the real map, but everything standing on them is invented: plain blocks, made-up shops, no landmark. A race against the clock with points and penalties.
+
+| Suchitra Circle | My Friend's corner |
+|---|---|
+| ![Suchitra Circle in Version 1: Hyderabad Rush](docs/screenshots/evolution/v1-circle.jpg) | ![My Friend's corner in Version 1: Hyderabad Rush](docs/screenshots/evolution/v1-friends.jpg) |
+
+### Version 1.1: Mana City, 6 PM
+*27 December 2026*
+
+Evening light, new road surface, trees and cockpits, reverse gear, a full map with routes, stop lines, signal gantries, and buses that stop for passengers. A few public places have their real name on a board, but the buildings are still invented.
+
+| Suchitra Circle | My Friend's corner |
+|---|---|
+| ![Suchitra Circle in Version 1.1: Mana City, 6 PM](docs/screenshots/evolution/v1.1-circle.jpg) | ![My Friend's corner in Version 1.1: Mana City, 6 PM](docs/screenshots/evolution/v1.1-friends.jpg) |
+
+### Version 1.2: Mana City, 6 PM
+*28 December 2026*
+
+The first real places: Karachi Bakery, Reliance Trends, the cup statue and My Friend's Circle Restaurant stand where they belong, among more than 30 places built by hand from street photos. Every mapped road is clear, traffic no longer locks up, and the game holds 60 fps.
+
+| Suchitra Circle | My Friend's corner |
+|---|---|
+| ![Suchitra Circle in Version 1.2: Mana City, 6 PM](docs/screenshots/evolution/v1.2-circle.jpg) | ![My Friend's corner in Version 1.2: Mana City, 6 PM](docs/screenshots/evolution/v1.2-friends.jpg) |
+
+### Version 2: Chowrastha
+*29 December 2026*
+
+A new name and a new interface. Suchitra, Kompally, Pet Basheerabad, the Bowenpally highway and the roads to Alwal rebuilt from street photos: the towers, shop rows, dividers, poles and cables around the circle. City buses, up to 160 vehicles, and 45,000 more buildings.
+
+| Suchitra Circle | My Friend's corner |
+|---|---|
+| ![Suchitra Circle in Version 2: Chowrastha](docs/screenshots/evolution/v2-circle.jpg) | ![My Friend's corner in Version 2: Chowrastha](docs/screenshots/evolution/v2-friends.jpg) |
+
+### Version 3: Free to ride
+*30 December 2026*
+
+The race is gone. Real slopes, flyovers and underpasses, morning to night and monsoon, 1,216 house fronts read from street photos, photo mode, and people, traffic and street sounds that belong here. These two are in the evening, to match the versions before.
+
+| Suchitra Circle | My Friend's corner |
+|---|---|
+| ![Suchitra Circle in Version 3: Free to ride](docs/screenshots/evolution/v3-circle.jpg) | ![My Friend's corner in Version 3: Free to ride](docs/screenshots/evolution/v3-friends.jpg) |
+
+| Version 3 in the morning | Version 3 on a rainy night |
+|---|---|
+| ![Suchitra Circle in the morning](docs/screenshots/evolution/v3-morning.jpg) | ![Suchitra Circle at night in the monsoon](docs/screenshots/evolution/v3-night.jpg) |
+
+**From above, first and newest**
+
+| Version 1 | Version 3, morning |
+|---|---|
+| ![Suchitra from above in version 1](docs/screenshots/evolution/v1-above.jpg) | ![Suchitra from above in version 3, in the morning](docs/screenshots/evolution/v3-above.jpg) |
+
+**What the rider sees**
+
+| Version 1 | Version 1.1 | Version 1.2 | Version 2 | Version 3 |
+|---|---|---|---|---|
+| ![Riding in version 1](docs/screenshots/evolution/v1-ride.jpg) | ![Riding in version 1.1](docs/screenshots/evolution/v1.1-ride.jpg) | ![Riding in version 1.2](docs/screenshots/evolution/v1.2-ride.jpg) | ![Riding in version 2](docs/screenshots/evolution/v2-ride.jpg) | ![Riding in version 3](docs/screenshots/evolution/v3-ride.jpg) |
+
+**In numbers**
+
+| | 1 | 1.1 | 1.2 | 2 | 3 |
+|---|---|---|---|---|---|
+| Places built by hand from photos | none | none | over 30 | main roads of Suchitra, Kompally, Pet Basheerabad, Bowenpally and Alwal | the same, and 1,216 more fronts read from photos |
+| Real ground heights, flyovers to ride | no | no | no | no | yes |
+| Times of day | one | one | one | one | morning, evening, sunset and night, with monsoon in any |
+| Average fps, 1080p, high quality | 65 | 61 | 59.8 | 60.0 | 60.0 |
+| Slowest 1% of frames, fps | 44 | 48 | 48.4 | 60.0 | 59.4 |
+
+Versions 1 and 1.1 were measured on one highway ride without a limit, the others on rides from all eight starts, held at 60 fps on purpose. So the first two columns compare only with each other.
+
+How the pictures were made: every version ran on its own finished build. Version 1 could not hold a camera still, so for its fixed views it was built again from its own tag with only a camera added and the display hidden. The pictures were cropped to leave out the display of versions 1.1 and 1.2.
 
 ## Build
 Needs Unity 6000.3.31f1; Blender 5.3 only to change models. The generated map and models are in the repository.
@@ -84,8 +166,7 @@ Options of the game itself:
 - **Streets.** `TileBuilder` extrudes each mapped footprint on worker threads and adds windows, shops, balconies, walls, gates, paving and wires. Military land is left empty.
 - **Streaming.** Tiles load around the rider within about 2 ms per frame. Every tree, parked vehicle and prop picks its own detail level, and is drawn in groups.
 - **Ground and storeys.** Physics, traffic, routes and the map think on a flat plane, with flyovers as a second storey. Everything drawn or heard is raised onto the real ground (`Core/Relief.cs`).
-- **Traffic, 3 minutes at 9 places.** None of the 340 crossings of a stop line was on red and no vehicle was held up for over a minute except by a red light: the longest other wait was 29 seconds. The check for smooth driving passed at 8 of 9 places. In Quthbullapur one motorcycle stood for two seconds without a reason.
-- **Traffic, 10 minutes at the same 9 places, and at 5 of them in Rush hour.** In these 140 minutes no vehicle waited for over a minute except at a red light. The longest wait was 56 seconds, in Bolarum at Rush hour. The price is the way out of a wedged junction described above: two vehicles touched for 40 seconds in all in 90 minutes of normal traffic, and for 50 seconds in 50 minutes of Rush hour. A vehicle that is stuck for 25 seconds out of your sight is replaced.
+- **Traffic.** Vehicles follow lanes on the left, keep a safe gap, obey signals, claim junctions, yield, overtake, and filter if they are two-wheelers.
 - **Interface.** `UiPrefabs.cs` builds the screens as prefabs from the Chowrastha design kit; `HR.UI` binds them to the ride. Both maps are drawn from the same road graph that traffic and routes use. Telugu names are shaped by a browser engine beforehand (`art/ui/names.mjs`), because the text system of the engine cannot join Telugu letters.
 - **Riding.** Throttle, two brakes, wet grip, lean and dive run at 50 Hz with a smoothed camera; collisions sweep a box and slide along obstacles.
 - **Air.** Four skies and a rain sky set sun, shade, haze and lamps together (`Atmosphere.cs`). The nearest lamps and headlamps are real lights, the others are drawn halos.
@@ -101,7 +182,7 @@ Road layout, mapped footprints and the position of named public places come from
 - The photos are not all from one year. Kompally and the Bowenpally highway follow photos from June 2024, Siddipet Road from February 2020, and the flyover works a later state. Shops may have changed since.
 - Boards that could not be read in a photo carry general wording, and poster and advertisement texts are invented.
 - Bolarum, Jeedimetla and most lanes away from the main roads have few or no open street photos. They mostly follow the map and a local style.
-  - Shop rows along main roads where OSM has no building. In code they are marked `estimated`, with ids starting `f`.
+- Shop rows along main roads where OSM has no building. In code they are marked `estimated`, with ids starting `f`.
 - Signals, poles, trees and street clutter.
 
 ## Known limits
@@ -121,7 +202,8 @@ Measured on the finished build of version 3, 30 December 2026.
 
 - **Roads.** A box the size of a vehicle is driven down all mapped roads: 31,364 road pieces and 118,717 turns checked, none blocked, and no street objects inside each other.
 - **Code.** 84 of 84 automatic tests pass. 356 routes between places keep to legal turns and never go the wrong way.
-- **Traffic.** Every vehicle watched for 3 minutes at 9 places. None overlapped, none crossed on red, and none was held up for over a minute except by a red light; the longest such wait was 31 seconds. Behind a rider who parks in the lane it was 47 seconds. The check for smooth driving passed at 8 of 9 places: in Alwal one auto stood for two seconds without a reason and one car steered back and forth. A vehicle that is stuck for 25 seconds out of your sight is replaced. In Rush hour, the Bowenpally crossing failed one of three runs, with a wait of 75 seconds.
+- **Traffic, 3 minutes at 9 places.** None of the 340 crossings of a stop line was on red and no vehicle was held up for over a minute except by a red light: the longest other wait was 29 seconds. The check for smooth driving passed at 8 of 9 places. In Quthbullapur one motorcycle stood for two seconds without a reason.
+- **Traffic, 10 minutes at the same 9 places, and at 5 of them in Rush hour.** In these 140 minutes no vehicle waited for over a minute except at a red light. The longest wait was 56 seconds, in Bolarum at Rush hour. The price is the way out of a wedged junction (see [Known limits](#known-limits)): two vehicles touched for 40 seconds in all in 90 minutes of normal traffic, and for 50 seconds in 50 minutes of Rush hour. A vehicle that is stuck for 25 seconds out of your sight is replaced.
 - **Frame rate.** One computer: Intel Core i5-12500H, NVIDIA RTX 3050 Laptop GPU (4 GB), 16 GB memory, Windows 11. 1920x1080, high quality, 22 seconds of self-riding from each of the 8 starts. "Late" is the share of frames that missed their turn on the screen.
 
 | | Average fps | Slowest 1% of frames | Late frames | Graphics card per frame | Worst frame, average of the starts |
