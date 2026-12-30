@@ -335,6 +335,7 @@ namespace HR.UI
                 drawnZoom = road.zoom;
                 Bar();
             }
+            for (int i=0; i<symbols.Count && i<badges.Count; i++) badges[i].rectTransform.anchoredPosition = road.Point(symbols[i].at);
             foreach (var l in pool) if (l.at.gameObject.activeSelf) l.at.anchoredPosition = road.Point(l.place)+new Vector2(0,l.up);
             player.rectTransform.anchoredPosition = road.Point(Me);
             player.rectTransform.localRotation = Quaternion.Euler(0,0,-(game.screen==ScreenMode.Start ? Hub.StartRotation.eulerAngles.y : Hub.Player.eulerAngles.y));
@@ -350,23 +351,49 @@ namespace HR.UI
             scaleText.text = best>=1000 ? best/1000+" km" : best+" m";
         }
 
+        List<(string name,string kind,Vector3 at,int weight)> known = new();
+        readonly List<(string name,string kind,Vector3 at,int weight)> symbols = new();
+        readonly List<Image> badges = new();
+        void Symbols()
+        {
+            while (badges.Count<symbols.Count)
+            {
+                var b = Make.Picture(pool.Count>0 ? pool[0].at.parent : road.transform,"Navigation/north",0,0,27,27,Color.white);
+                Make.Middle(b.rectTransform,0,0);
+                b.transform.SetAsFirstSibling();
+                badges.Add(b);
+            }
+            for (int i=0; i<badges.Count; i++)
+            {
+                badges[i].gameObject.SetActive(i<symbols.Count);
+                if (i>=symbols.Count) continue;
+                badges[i].sprite = Badges.Of(symbols[i].kind);
+                badges[i].rectTransform.anchoredPosition = road.Point(symbols[i].at);
+            }
+        }
+
         Vector3 labelled;
         readonly List<Rect> taken = new();
         /// Names people know first and largest, then known buildings, then roads and colonies when there is room to read them.
         void Label_()
         {
             labelled = road.focus;
+            if (known.Count==0) known.AddRange(Badges.Known(map.world));
             int used = 0;
             taken.Clear();
             var view = ((RectTransform)road.transform).rect;
             view.position = -view.size*.5f;
             void Block(Vector3 p,float w,float h) { var at = road.Point(p); taken.Add(new Rect(at.x-w*.5f,at.y-h*.5f,w,h)); }
             Block(Me,46,46);
+            // no name runs under the buttons and hints that lie on the map
+            taken.Add(new Rect(view.xMax-430,view.yMax-112,430,76));
+            taken.Add(new Rect(view.xMax-116,view.yMax-262,116,262));
+            taken.Add(new Rect(view.xMax-846,view.yMin,846,86));
             if (plan!=null) { var e = road.Point(plan.points[^1]); taken.Add(new Rect(e.x-26,e.y,60+tag.rectTransform.sizeDelta.x,84)); }
             bool Put(Vector3 p,string name,float size,Face face,Color tint,bool telugu,float up = 0)
             {
                 var at = road.Point(p)+new Vector2(0,up);
-                if (used>=60 || !view.Contains(at)) return false;
+                if (used>=120 || !view.Contains(at)) return false;
                 if (used==pool.Count) pool.Add(New());
                 var l = pool[used];
                 l.text.font = Kit.Main.Font(face);
@@ -397,7 +424,19 @@ namespace HR.UI
                     foreach (float up in new[] { 0f,62f,-46f,-96f })
                         if (Put(a.at,a.name=="Suchitra" ? "Suchitra Junction" : a.name,main ? 30 : 25,Face.Headline,Palette.Ivory,main,up)) break;
                 }
-            if (road.zoom>.2f) foreach (var l in Landmark.All) Put(new Vector3(l.x,0,l.z),l.name,20,Face.Button,new Color32(226,190,120,255),false);
+            // known places: a symbol where they stand and the name below it, the famous ones first
+            symbols.Clear();
+            if (road.zoom>.18f) for (int weight=0; weight<3; weight++) foreach (var k in known)
+            {
+                if (k.weight!=weight || road.zoom<(weight==0 ? .18f : weight==1 ? .22f : .28f)) continue;
+                var at = road.Point(k.at);
+                var box = new Rect(at.x-13,at.y-13,26,26);
+                if (symbols.Count>=140 || !view.Contains(at) || taken.Exists(t => t.Overlaps(box))) continue;
+                taken.Add(box);
+                symbols.Add(k);
+                if (road.zoom>(weight==2 ? .4f : .2f) && !Put(k.at,k.name,19,Face.Button,new Color32(236,214,168,255),false,-25)) Put(k.at,k.name,19,Face.Button,new Color32(236,214,168,255),false,25);
+            }
+            Symbols();
             if (road.zoom>.24f)
             {
                 var names = new HashSet<string>();
@@ -409,7 +448,7 @@ namespace HR.UI
                 }
             }
             if (road.zoom>.42f) foreach (var p in map.places) if (map.areas.all.Find(a => a.name==p.name)==null) Put(new Vector3(p.x,0,p.z),p.name,20,Face.Body,Palette.Granite,false);
-            if (road.zoom>1.1f) foreach (var p in map.landmarks) if (p.kind!="tree" && p.kind!="landmark") Put(new Vector3(p.x,0,p.z),p.name,20,Face.Body,Palette.Granite,false);
+            if (road.zoom>1.1f) foreach (var p in map.landmarks) if (p.kind!="tree" && p.kind!="landmark" && !known.Exists(k => (k.at.x-p.x)*(k.at.x-p.x)+(k.at.z-p.z)*(k.at.z-p.z)<40*40)) Put(new Vector3(p.x,0,p.z),p.name,20,Face.Body,Palette.Granite,false);
             for (int i=used; i<pool.Count; i++) pool[i].at.gameObject.SetActive(false);
         }
         /// Some roads are written without capitals on the map.

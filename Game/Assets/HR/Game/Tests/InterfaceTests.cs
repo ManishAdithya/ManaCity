@@ -174,9 +174,48 @@ namespace HR.Game.Tests
         }
 
         [Test]
+        public void EveryKnownPlaceHasItsKindAndStandsClearOfTheRoad()
+        {
+            var kinds = new HashSet<string> { "police","school","college","hospital","shop","food","cinema","hall","market","sport","office","depot","church","temple","mosque","prayer","station","lake","park","base","place" };
+            Assert.Greater(World.sites.Length,150);
+            int cell = 0, built = 0;
+            float Gap(float x,float z)
+            {
+                float best = 99;
+                var p = new Vector2(x,z);
+                foreach (var e in World.edges)
+                {
+                    if (Mathf.Abs(e.line[0].x-x)+Mathf.Abs(e.line[0].z-z)>e.length+150) continue;
+                    for (int k=1; k<e.line.Length; k++)
+                    {
+                        var a = new Vector2(e.line[k-1].x,e.line[k-1].z);
+                        var d = new Vector2(e.line[k].x,e.line[k].z)-a;
+                        best = Mathf.Min(best,Vector2.Distance(p,a+d*Mathf.Clamp01(Vector2.Dot(p-a,d)/Mathf.Max(.01f,d.sqrMagnitude)))-e.width*.5f);
+                    }
+                }
+                return best;
+            }
+            foreach (var s in World.sites)
+            {
+                Assert.IsTrue(kinds.Contains(s.kind),s.name+" "+s.kind);
+                Assert.AreEqual(cell++,s.cell,s.name);
+                Assert.That(s.weight,Is.InRange(0,2),s.name);
+                foreach (var other in World.sites) if (other!=s && other.name==s.name) Assert.Greater(Vector2.Distance(new Vector2(s.x,s.z),new Vector2(other.x,other.z)),900,s.name+" twice");
+                if (!string.IsNullOrEmpty(s.host)) built++;
+                for (int i=0; i<s.pts.Length; i+=2) Assert.Greater(Gap(s.pts[i],s.pts[i+1]),1,s.name+" on the road");
+                if (!s.gate) continue;
+                var side = new Vector2(-s.gdz,s.gdx);
+                for (float t=-.5f; t<=.5f; t+=.25f) Assert.Greater(Gap(s.gx+side.x*(s.gw+2)*t,s.gz+side.y*(s.gw+2)*t),.7f,"gate of "+s.name);
+                if (s.platform) Assert.Greater(s.pw,16,s.name);
+            }
+            Assert.Greater(built,110);
+        }
+
+        [Test]
         public void SpellingOnBoardsVariesSoSearchIgnoresCaseAndMarks()
         {
-            Assert.AreEqual("st ann s school",Places.Plain("  St. Ann's  School "));
+            Assert.AreEqual("st anns school",Places.Plain("  St. Ann's  School "));
+            Assert.AreEqual(Places.Plain("McDonalds"),Places.Plain("McDonald’s"));
             Assert.AreEqual("",Places.Plain("--"));
         }
     }

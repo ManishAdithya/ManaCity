@@ -42,6 +42,7 @@ MonoBehaviour:
   - {fileID: 2100000, guid: ab7bbc72b1e365e4b9b56152e5730dda, type: 2}
   - {fileID: 2100000, guid: 123f69246ead2fb489720c6eee762761, type: 2}
   - {fileID: 2100000, guid: fd5130c0fc0d8474f8ef9a3466d67c84, type: 2}
+  - {fileID: 2100000, guid: 59ed5e32f2cf27b468ececf278380709, type: 2}
   props:
   - {fileID: 919132149155446097, guid: 9f21d867f7956a648a82bdd99a4abbd2, type: 3}
   - {fileID: 919132149155446097, guid: 582f2069b5bef30479cf4e5cc76f8c80, type: 3}

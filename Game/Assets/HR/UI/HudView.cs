@@ -109,7 +109,7 @@ namespace HR.UI
             float yaw = t.eulerAngles.y;
             small.turn = turning ? yaw : 0;
             // further ahead at speed
-            zoom = Mathf.Lerp(zoom,Mathf.Lerp(RoadMap.SmallZoom,.5f,Mathf.InverseLerp(6,19,Mathf.Abs(Hub.PlayerSpeed))),1-Mathf.Exp(-Time.unscaledDeltaTime*1.2f));
+            zoom = Mathf.Lerp(zoom,Mathf.Lerp(RoadMap.SmallZoom,.46f,Mathf.InverseLerp(6,19,Mathf.Abs(Hub.PlayerSpeed))),1-Mathf.Exp(-Time.unscaledDeltaTime*1.2f));
             small.zoom = zoom;
             small.offset = new Vector2(0,turning ? -52 : 0);
             if (ride.nav.points!=path || ride.nav.points.Count!=pathCount || pathCount>0 && ride.nav.points[^1]!=pathEnd || pathCount>0 && ride.nav.points[0]!=pathStart)

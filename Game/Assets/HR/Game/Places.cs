@@ -23,6 +23,8 @@ namespace HR.Game
             foreach (var a in map.areas.all) Put(a.name,"Area",a.at,0);
             foreach (var p in map.places)
                 if (!map.areas.all.Exists(a => Areas.Same(a.name,p.name) && (a.at-new Vector3(p.x,0,p.z)).sqrMagnitude<2000*2000)) Put(p.name,"Colony",new Vector3(p.x,0,p.z),1);
+            foreach (var p in map.landmarks) if (p.kind=="landmark") Put(p.name,"Landmark",new Vector3(p.x,0,p.z),2);
+            foreach (var s in map.world.sites) Put(s.name,Kind(s.kind),new Vector3(s.x,0,s.z),2);
             foreach (var p in map.landmarks) Put(p.name,Sort(p),new Vector3(p.x,0,p.z),p.kind=="landmark" ? 2 : 4);
             var roads = new Dictionary<string,Found>();
             foreach (var e in map.world.edges)
@@ -44,6 +46,7 @@ namespace HR.Game
             return found;
         }
 
+        static string Kind(string s) => s switch { "station" => "Railway station", "police" => "Police station", "food" => "Restaurant", "hall" => "Function hall", "depot" => "Bus depot", "sport" => "Sports", "base" or "place" or "office" => "Landmark", "prayer" => "Church", _ => char.ToUpperInvariant(s[0])+s.Substring(1) };
         static string Sort(MapPoint p)
         {
             if (p.kind=="landmark") return "Landmark";
@@ -60,6 +63,7 @@ namespace HR.Game
             bool gap = false;
             foreach (char c in s.ToLowerInvariant())
             {
+                if (c is '\'' or '’') continue; // Ann's, Anns
                 if (!char.IsLetterOrDigit(c)) { gap = b.Length>0; continue; }
                 if (gap) b.Append(' ');
                 gap = false;

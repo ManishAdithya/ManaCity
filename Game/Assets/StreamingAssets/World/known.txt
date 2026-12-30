@@ -1,0 +1,184 @@
+# Well-known places for the small map, the big map and the search, chosen by hand. The places built from photos are in Landmark.cs.
+# name | east | north | weight | kind. Weight: 0 everybody knows it, 1 known in the area, 2 a lesser one, shown when there is room
+# Names and positions come from OpenStreetMap, checked 30 December 2026. Metres from Suchitra Junction.
+# --- Suchitra, Jeedimetla Village, Pet Basheerabad
+RUSSH Hospital | 95 | 30 | 1 | hospital
+Suchitra Academy | -118 | 173 | 1 | school
+Suchitra Badminton Academy | -301 | 197 | 2 | sport
+Vennalagadda Lake | -206 | 635 | 1 | lake
+Loyola College | 844 | 436 | 0 | college
+Loyola Degree College | 897 | 632 | 2 | college
+Loyola Church | 1097 | 767 | 2 | church
+HMDA Urban Forest | 1215 | -483 | 1 | park
+Suchitra Centre Station | -392 | -1137 | 1 | station
+St Andrews School | 713 | -1452 | 1 | school
+Refracto Eye Hospital | 234 | 859 | 2 | hospital
+Decathlon | 206 | 1124 | 0 | shop
+Sherwood Public School | -68 | 1324 | 1 | school
+Pista House | 240 | 1395 | 0 | food
+McDonald’s | 454 | 1786 | 0 | food
+Pizza Hut | 489 | 1831 | 2 | food
+DMart | 679 | 2402 | 0 | shop
+Harsha Hospitals | 842 | 2371 | 1 | hospital
+Janapareddy Hospital | 658 | 2778 | 1 | hospital
+St. Ann’s School | 950 | 2568 | 0 | school
+RR Hospital | 692 | 2472 | 2 | hospital
+# --- Kompally, Doolapally
+Fox Sagar Lake | -943 | 3110 | 0 | lake
+Asian Cinemas | 981 | 3334 | 0 | cinema
+RD Convention Centre | 1024 | 3473 | 1 | hall
+Siddh Convention | 202 | 3816 | 1 | hall
+PSR Convention | 1186 | 3180 | 2 | hall
+Surekha Hospital | 1266 | 4075 | 2 | hospital
+Subway | 1359 | 4168 | 2 | food
+Jayabheri Park | 1030 | 4285 | 1 | park
+Sree Convention | 1373 | 4487 | 2 | hall
+St. Martin’s Engineering College | -229 | 4663 | 0 | college
+Sri Chaitanya Junior College | -573 | 4613 | 1 | college
+Dulapally Forest | -2813 | 5046 | 1 | park
+DRS International School | -1380 | 6529 | 0 | school
+Malla Reddy Engineering College | -2676 | 6535 | 0 | college
+Malla Reddy Health City | -4671 | 5087 | 1 | hospital
+Malla Reddy Narayana Hospital | -4588 | 4922 | 0 | hospital
+Bahadurpally Post Office | -4151 | 6687 | 2 | office
+Momentous Convention | 3368 | 4337 | 2 | hall
+# --- Alwal, Lothkunta, Venkatapuram
+Old Alwal Temple Pond | 2906 | 292 | 1 | lake
+Alwal Lake | 3711 | 910 | 0 | lake
+Alwal Police Station | 3723 | 502 | 1 | police
+Alwal Station | 4041 | 613 | 0 | station
+Alwal Rythu Bazaar | 4149 | 767 | 0 | market
+Select Theatre | 3618 | 1329 | 0 | cinema
+Excel Hospitals | 2719 | 940 | 2 | hospital
+Ozone Hospitals | 4184 | 768 | 2 | hospital
+Vaishno Devi Mandir | 3194 | -25 | 2 | temple
+Heritage Fresh | 3722 | -9 | 2 | shop
+G.N.R. Hospital | 3857 | -27 | 2 | hospital
+Alwal Children’s Park | 3564 | -16 | 2 | park
+Jesus Calls Prayer Tower | 3812 | 12 | 2 | prayer
+Nartaki Theatre | 3916 | -546 | 0 | cinema
+Cavalry Barracks Station | 4509 | -459 | 0 | station
+Amar Jawan Jyothi | 4695 | -625 | 1 | base
+Bhudevi Nagar Station | 2714 | -723 | 1 | station
+Ujjaini Mahankali Temple | 2762 | -1568 | 2 | temple
+St. Xavier’s High School | 3068 | -772 | 2 | school
+Reliance Fresh | 3691 | 24 | 1 | shop
+Prashamsha Hospital | 3500 | 416 | 2 | hospital
+Alwal Health Centre | 2934 | 755 | 2 | hospital
+Jayaprada Hospital | 3868 | -482 | 2 | hospital
+Mahabodhi High School | 2984 | -773 | 2 | school
+Zilla Parishad High School | 4194 | 3655 | 2 | school
+# --- Bolarum
+Rashtrapati Nilayam | 4713 | 672 | 0 | base
+St. Ann’s High School | 4545 | 1780 | 0 | school
+Holy Trinity Church | 5003 | 1910 | 0 | church
+Ayyappa Temple, Bolarum | 4709 | 1645 | 1 | temple
+St. Joseph’s Church | 4812 | 1983 | 2 | church
+Bolarum Bazaar Station | 4149 | 2006 | 0 | station
+Bolarum Station | 4125 | 3714 | 0 | station
+Bison Golf Course | 5308 | 1414 | 1 | base
+Silver House Golf Club | 5469 | 3332 | 1 | park
+Hakimpet Air Force Station | 4925 | 5439 | 0 | base
+# --- Tirumalagiri, Lal Bazaar, Karkhana
+Holy Family Church | 3838 | -2453 | 0 | church
+Garrison Wesley Church | 4068 | -2290 | 1 | church
+EME Gurudwara | 4148 | -2000 | 1 | temple
+Guruvayurappan Temple | 4134 | -1483 | 1 | temple
+Manoranjan Cinema | 3926 | -1630 | 1 | base
+Military Hospital | 4293 | -3012 | 0 | base
+Kendriya Vidyalaya | 4563 | -2547 | 1 | base
+RTA Secunderabad | 3085 | -3496 | 0 | office
+McDonald’s | 2846 | -3826 | 1 | food
+Karkhana Police Station | 2533 | -4169 | 1 | police
+St. Joseph’s High School | 3841 | -2498 | 1 | school
+Holy Family Girls High School | 3831 | -2404 | 1 | school
+Lal Bazar Post Office | 4042 | -2336 | 2 | office
+Ammuguda Station | 5000 | -1179 | 1 | station
+Army Public School | 5044 | -2658 | 1 | base
+Sterling Hospitals | 3404 | -3251 | 2 | hospital
+Maruti Suzuki | 3427 | -3247 | 2 | shop
+Domino’s | 3268 | -3473 | 2 | food
+Reliance Trends | 2866 | -3807 | 1 | shop
+Food World | 2748 | -3924 | 2 | shop
+Titan Eye Plus | 2900 | -3833 | 2 | shop
+# --- Bowenpally, Sikh Village, Hasmathpet
+Bowenpally Police Station | -428 | -3834 | 1 | police
+Rajiv Gandhi Aviation Academy | -8 | -3076 | 0 | college
+Bon Cheruvu | 1689 | -2693 | 1 | lake
+Bowenpally Market | 1942 | -3348 | 0 | market
+Delhi Public School | 1582 | -3847 | 0 | school
+Diamond Point | 1523 | -4108 | 0 | place
+Jamia Masjid Hasmathpet | 1178 | -2844 | 1 | mosque
+Star Bazaar | 540 | -3491 | 1 | shop
+Ratnadeep | 492 | -3393 | 2 | shop
+Vinciti Hospital | 345 | -2518 | 2 | hospital
+HAL Park | 323 | -1930 | 2 | park
+Bowenpally Post Office | -410 | -3696 | 2 | office
+KS Multispeciality Hospital | 122 | -3359 | 2 | hospital
+CMR International School | 171 | -3158 | 1 | school
+Vani Convent High School | 246 | -3271 | 2 | school
+Narayana High School | 315 | -2878 | 1 | school
+Gowtham Model School | 703 | -3677 | 1 | school
+St. Peter’s High School | 88 | -3915 | 2 | school
+Pavithra Hospital | 572 | -3531 | 2 | hospital
+Lifespring Hospital | 709 | -3699 | 2 | hospital
+Spencer’s | 722 | -3083 | 1 | shop
+Toyota | -275 | -2224 | 1 | shop
+More Supermarket | 67 | -1923 | 1 | shop
+MMR Gardens | -311 | -2149 | 2 | hall
+VHR Convention Hall | 1409 | -4130 | 2 | hall
+Janapareddy Hospital | 1473 | -4020 | 1 | hospital
+Bloom Hospitals | 1472 | -4293 | 2 | hospital
+Gunrock Public School | 2147 | -4190 | 2 | school
+SKS Hospital | 974 | -2677 | 2 | hospital
+SKM Hospital | 891 | -3110 | 2 | hospital
+Shekar Hospital | 535 | -2295 | 2 | hospital
+# --- Quthbullapur, Jeedimetla, Shapur Nagar, Chintal, IDPL, Balanagar
+Tara Function Hall | -1443 | 1978 | 2 | hall
+Srujana Hospitals | -1017 | 686 | 2 | hospital
+Jeedimetla Police Station | -2984 | 1072 | 1 | police
+Ranga Theatre | -3017 | 1395 | 0 | cinema
+R.S. Brothers | -3115 | 1880 | 1 | shop
+Medivision Hospital | -3117 | 1851 | 2 | hospital
+Shapur Nagar Market | -3201 | 1665 | 0 | market
+Rythu Bazaar | -3214 | 1940 | 0 | market
+Lions Club Hospital | -3590 | 2248 | 1 | hospital
+RTC Bus Depot, Jeedimetla | -3905 | 3146 | 0 | depot
+HMT Forest | -3899 | 652 | 1 | park
+Usha Mullapudi Cardiac Centre | -5077 | 2216 | 0 | hospital
+Asian Shah & Shahensha | -2634 | -803 | 0 | cinema
+MPR Convention | -2814 | -1151 | 2 | hall
+IDPL Exhibition Grounds | -2899 | -1329 | 1 | park
+DMart | -2965 | -1897 | 0 | shop
+Zudio | -2976 | -1945 | 1 | shop
+Reliance Digital | -2972 | -1923 | 2 | shop
+Vimal Theatre | -2689 | -3959 | 0 | cinema
+Remedy Hospitals | -2109 | -3970 | 2 | hospital
+BBR Hospital | -2069 | -3901 | 1 | hospital
+NRSC | -3090 | -3509 | 0 | base
+Bhujanga Theatre | -2965 | 1400 | 1 | cinema
+CMR Model High School | -4722 | 2295 | 2 | school
+Krishnaveni High School | -4929 | 1362 | 2 | school
+Good Shepherd High School | -3959 | 1724 | 2 | school
+ZPHS Shapur Nagar | -3521 | 1764 | 1 | school
+Rao’s International School | -2871 | 3432 | 2 | school
+Jeedimetla Post Office | -3409 | 2339 | 1 | office
+Sigma Hospitals | -3549 | 2499 | 2 | hospital
+Ram Hospital | -3074 | 1835 | 2 | hospital
+S.V.K. Hospital | -3187 | 1374 | 2 | hospital
+Sri Chaitanya School | -2896 | -1136 | 1 | school
+Sri Gayatri Junior College | -2917 | -1145 | 1 | college
+Pulse Hospital | -3015 | -1041 | 2 | hospital
+Ankura Kodali Hospital | -2959 | -1708 | 1 | hospital
+Revive Hospital | -2850 | -1435 | 2 | hospital
+KMG Garden | -2371 | -512 | 2 | hall
+TVR Model School | -2704 | -474 | 2 | school
+Vijetha Supermarket | -2520 | 1633 | 1 | shop
+Lakshmi Sailaja Hospital | -1610 | 989 | 2 | hospital
+Chanakya High School | -1786 | -567 | 2 | school
+RNC Hospitals | -2864 | -3836 | 1 | hospital
+Reliance Trends | -2625 | -3982 | 1 | shop
+Sree Royal Hospital | -2164 | -3980 | 2 | hospital
+Bharatiya Vidya Bhavan | -1864 | -4300 | 1 | school
+St. Joseph’s High School | -1941 | -4352 | 2 | school
+Ferozguda Station | -1730 | -3829 | 1 | station

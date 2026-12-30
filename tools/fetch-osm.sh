@@ -12,3 +12,5 @@ fetch south 17.460 78.430 17.510 78.530 & a=$!; fetch north 17.510 78.430 17.560
 wait $a && wait $b || exit 1
 # turn restrictions, water tanks, gates (tools/extras.mjs), one after the other to stay within the server's limits
 mkdir -p ../osm-extra && fetch ../osm-extra/extra-south 17.460 78.430 17.510 78.530 more && fetch ../osm-extra/extra-north 17.510 78.430 17.560 78.530 more
+# lakes that are stored as relations (tools/lakes.mjs)
+curl -sSf --compressed --max-time 100 -A "osm-extract-script/1.0" --data-urlencode 'data=[out:json][timeout:80];relation[natural=water](17.455,78.430,17.560,78.530);out geom;' https://overpass-api.de/api/interpreter -o ../osm-extra/lakes.json

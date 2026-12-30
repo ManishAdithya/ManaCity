@@ -22,7 +22,7 @@ namespace HR.World
 
         public CityIndex(WorldData world)
         {
-            w = world; TileBuilder.Atlas = WorldData.Root; foreach (var t in w.tiles) paths[t] = WorldData.TilePath(t);
+            w = world; Settle(); TileBuilder.Atlas = WorldData.Root; foreach (var t in w.tiles) paths[t] = WorldData.TilePath(t);
             foreach (var e in w.edges) if (e.Major) Majors.Add(e);
             foreach (var e in w.edges)
             {
@@ -40,6 +40,17 @@ namespace HR.World
             foreach (var n in w.nodes) if (n.edges.Count > 1) { long key = Key(C(n.x), C(n.z)); if (!corners.TryGetValue(key, out var l)) corners[key] = l = new List<Vector2>(); l.Add(new Vector2(n.x, n.z)); }
             foreach (var a in w.areas) { var q = new Vector2[a.pts.Length / 2]; Vector2 lo = Vector2.one * 1e9f, hi = -lo; for (int k = 0; k < q.Length; k++) { q[k] = new Vector2(a.pts[k * 2], a.pts[k * 2 + 1]); lo = Vector2.Min(lo, q[k]); hi = Vector2.Max(hi, q[k]); } closed.Add((q, Rect.MinMaxRect(lo.x, lo.y, hi.x, hi.y))); }
             for (int i = 0; i < w.areas.Length; i++) { var p = w.areas[i].pts; float x = 0, z = 0; for (int k = 0; k < p.Length; k += 2) { x += p[k]; z += p[k + 1]; } Put(areasByTile, TileAt(x * 2 / p.Length, z * 2 / p.Length), i); }
+        }
+        /// Known places by the building that houses them, the most famous first, and the blocks built for those that have none.
+        public readonly Dictionary<string, List<Site>> hosted = new Dictionary<string, List<Site>>(); readonly List<Building> plots = new List<Building>();
+        void Settle()
+        {
+            foreach (var s in w.sites)
+            {
+                if (string.IsNullOrEmpty(s.host)) continue; if (!hosted.TryGetValue(s.host, out var l)) hosted[s.host] = l = new List<Site>(); l.Add(s); if (s.pts.Length != 8) continue;
+                float wd = Vector2.Distance(new Vector2(s.pts[0], s.pts[1]), new Vector2(s.pts[2], s.pts[3])), dp = Vector2.Distance(new Vector2(s.pts[2], s.pts[3]), new Vector2(s.pts[4], s.pts[5])); plots.Add(new Building { id = s.host, kind = "commercial", name = "", levels = s.floors, height = s.floors * 3.4f, estimated = true, front = 0, frontDist = 6, area = wd * dp, x = s.bx, z = s.bz, pts = s.pts });
+            }
+            foreach (var l in hosted.Values) l.Sort((a, b) => a.weight != b.weight ? a.weight - b.weight : a.cell - b.cell);
         }
         /// Within 9 m of a junction, where turning vehicles cut across the corner.
         public bool Corner(float x, float z) { for (int i = C(x - 9); i <= C(x + 9); i++) for (int j = C(z - 9); j <= C(z + 9); j++) if (corners.TryGetValue(Key(i, j), out var l)) foreach (var p in l) if ((p.x - x) * (p.x - x) + (p.y - z) * (p.y - z) < 81) return true; return false; }
@@ -67,7 +78,7 @@ namespace HR.World
         public Building[] Buildings(string key)
         {
             if (cache.TryGetValue(key, out var b)) return b;
-            b = paths.TryGetValue(key, out var p) ? WorldData.ParseTile(File.ReadAllText(p)) : new Building[0]; b = System.Array.FindAll(b, q => !Canopy(q) && !Gone.Contains(q.id) && !Covered(q)); foreach (var q in Placed) if (key == TileAt(q.x, q.z)) { System.Array.Resize(ref b, b.Length + 1); b[^1] = q; }
+            b = paths.TryGetValue(key, out var p) ? WorldData.ParseTile(File.ReadAllText(p)) : new Building[0]; b = System.Array.FindAll(b, q => !Canopy(q) && !Gone.Contains(q.id) && !Covered(q)); foreach (var q in Placed.Concat(plots)) if (key == TileAt(q.x, q.z)) { System.Array.Resize(ref b, b.Length + 1); b[^1] = q; }
             foreach (var q in b) if (TileBuilder.Seen.TryGetValue(q.id, out var s) && s.floors > q.levels) { q.levels = s.floors; q.height = Mathf.Max(q.height, s.floors * 3.1f + .6f); }
             foreach (var q in b) if (Storeys.TryGetValue(q.id, out int up)) { q.levels = up; q.height = up * 3.1f + .8f; }
             foreach (var q in b) if (q.id == Excellencia) { q.pts = new[] { 872.2f, 1736, 898.2f, 1731, 902.7f, 1754.6f, 876.7f, 1759.6f }; q.x = 887.4f; q.z = 1745.3f; q.area = 636; q.front = 0; q.frontDist = 8.5f; q.levels = 7; q.height = 21.6f; q.main = true; } /* the map draws the plot, the photograph shows a forecourt */

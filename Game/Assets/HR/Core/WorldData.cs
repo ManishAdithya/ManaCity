@@ -34,6 +34,13 @@ namespace HR.Core
     [Serializable] public class Tower { public float x, z, r; }
     /// Written by tools/extras.mjs next to world.json.
     [Serializable] class Extras { public Ban[] bans = new Ban[0]; public Tower[] towers = new Tower[0]; public MapPoint[] gates = new MapPoint[0]; }
+    /// A well-known place (known.txt) as Sites.cs placed it: the building that houses it or an own plot (pts), the gate on the road and, at a station, the platform. cell is its board in civic.jpg.
+    [Serializable] public class Site
+    {
+        public string name, kind, host = ""; public float x, z; public int weight, cell, front, floors; public float[] pts = new float[0]; public float bx, bz; /* middle of the front, the way it looks and half its width */ public float fx, fz, fdx, fdz, fw;
+        public bool gate, platform; public float gx, gz, gdx, gdz, gw, left, right, px, pz, pdx, pdz, pw;
+    }
+    [Serializable] public class SiteFile { public Site[] sites = new Site[0]; }
     [Serializable] public class Rail { public int layer; public bool bridge, wired; public float[] pts; }
 
     [Serializable] public class Building
@@ -47,7 +54,7 @@ namespace HR.Core
     {
         public string attribution; public double originLat, originLon; public float tileSize; public string[] tiles;
         public RoadNode[] nodes; public RoadEdge[] edges; public Area[] areas; public MapPoint[] points; public Place[] places = new Place[0]; public Rail[] rails = new Rail[0]; public Spot[] quiet = new Spot[0];
-        [NonSerialized] public Ban[] bans = new Ban[0]; [NonSerialized] public Tower[] towers = new Tower[0]; [NonSerialized] public MapPoint[] gates = new MapPoint[0];
+        [NonSerialized] public Ban[] bans = new Ban[0]; [NonSerialized] public Tower[] towers = new Tower[0]; [NonSerialized] public MapPoint[] gates = new MapPoint[0]; [NonSerialized] public Site[] sites = new Site[0];
 
         public static string Root => Path.Combine(Application.streamingAssetsPath, "World");
 
@@ -87,6 +94,7 @@ namespace HR.Core
                 }
             }
             string more = Path.Combine(root, "extras.json"); if (File.Exists(more)) { var x = JsonUtility.FromJson<Extras>(File.ReadAllText(more)); w.bans = x.bans; w.towers = x.towers; w.gates = x.gates; }
+            string known = Path.Combine(root, "sites.json"); if (File.Exists(known)) w.sites = JsonUtility.FromJson<SiteFile>(File.ReadAllText(known)).sites;
             Relief.Read(root); Relief.Find(w); return w;
         }
 

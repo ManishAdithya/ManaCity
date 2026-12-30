@@ -125,7 +125,7 @@ namespace HR.UI
         }
         const float bakeReach = 760;
         /// The small map is drawn once at this size, in dots per metre, and scaled for speed.
-        public const float SmallZoom = .78f;
+        public const float SmallZoom = .66f;
 
         void Take(List<MapSheet> drawn,Vector3 at)
         {

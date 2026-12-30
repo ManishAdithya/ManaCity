@@ -119,7 +119,7 @@ NavMeshSettings:
     debug:
       m_Flags: 0
   m_NavMeshData: {fileID: 0}
---- !u!115 &51783798
+--- !u!115 &141082061
 MonoScript:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -134,7 +134,7 @@ MonoScript:
   m_ClassName: Bootstrap
   m_Namespace: HR.Core
   m_AssemblyName: HR.Core
---- !u!1 &271921083
+--- !u!1 &1020357626
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -142,8 +142,8 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 271921085}
-  - component: {fileID: 271921084}
+  - component: {fileID: 1020357628}
+  - component: {fileID: 1020357627}
   m_Layer: 0
   m_Name: Bootstrap
   m_TagString: Untagged
@@ -151,25 +151,25 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!114 &271921084
+--- !u!114 &1020357627
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 271921083}
+  m_GameObject: {fileID: 1020357626}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 51783798}
+  m_Script: {fileID: 141082061}
   m_Name: 
   m_EditorClassIdentifier: HR.Core::HR.Core.Bootstrap
---- !u!4 &271921085
+--- !u!4 &1020357628
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 271921083}
+  m_GameObject: {fileID: 1020357626}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
@@ -182,4 +182,4 @@ Transform:
 SceneRoots:
   m_ObjectHideFlags: 0
   m_Roots:
-  - {fileID: 271921085}
+  - {fileID: 1020357628}

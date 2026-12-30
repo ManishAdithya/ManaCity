@@ -8,37 +8,36 @@ using UnityEngine.UI;
 
 namespace HR.UI
 {
-    /// Known buildings near the rider on the small map: a dot where they stand and the name beside it, always upright.
-    /// The places rebuilt from photographs come first, then the larger public ones that OpenStreetMap names.
-    /// Where few stand close by, the nearest beyond the map are pinned to its edge with an arrow pointing to them.
+    /// Known places near the rider on the small map: a round symbol for every one of them, and the names of the nearest beside it, always upright.
+    /// The places rebuilt from photographs and those of known.txt; nothing else. Where few are close by, the nearest beyond the map are pinned to its edge with an arrow pointing to them.
     public sealed class MapMarks : MonoBehaviour
     {
         public RoadMap map;
         public Rect[] keepClear; // the rider, north and the map credit
-        sealed class Place { public string name; public Vector3 at; public float behind; }
+        sealed class Place { public string name, kind; public Vector3 at; public float behind; }
+        sealed class Badge { public RectTransform at; public Image picture; public CanvasGroup group; public Place place; public bool wanted; }
         sealed class Mark { public RectTransform at; public Image dot; public TextMeshProUGUI text; public CanvasGroup group; public Place place; public float width; public int side; public bool wanted, far; public Image edge; }
         readonly List<Place> places = new(), near = new();
         readonly List<Mark> marks = new();
         readonly List<Rect> taken = new();
-        const int Most = 4, Enough = 3, Pins = 2;
-        const float Size = 18, Half = 144, Widest = 215;
+        readonly List<Badge> badges = new();
+        readonly List<Place> shown = new();
+        readonly Dictionary<Place,Rect> spots = new();
+        const int Most = 7, Enough = 5, Pins = 3, Symbols = 22;
+        const float Size = 17, Half = 144, Widest = 215;
         float next;
 
         void Awake()
         {
-            foreach (var l in Landmark.All) places.Add(new Place { name=l.name, at=new Vector3(l.x,0,l.z) });
-            places.Add(new Place { name="Loyola College", at=new Vector3(844,0,436) });
-            foreach (var p in Streets.Map.landmarks)
+            foreach (var (name,kind,at,weight) in Badges.Known(Streets.Map.world)) places.Add(new Place { name=name.Replace("Police Station","Police"), kind=kind, at=at, behind=weight==0 ? 0 : weight==1 ? 60 : 130 });
+            for (int i=0; i<Symbols; i++)
             {
-                float behind = p.kind!="amenity" && p.kind!="shop" ? -1 : p.sub switch
-                {
-                    "hospital" or "cinema" or "college" => 60, "police" or "marketplace" or "mall" => 90,
-                    "supermarket" when Chain(p.name) => 130, "place_of_worship" or "conference_centre" or "school" => 170, _ => -1
-                };
-                if (behind<0 || p.name.Length<4 || p.name.Length>30) continue;
-                var at = new Vector3(p.x,0,p.z);
-                if (places.Exists(q => (q.at-at).sqrMagnitude<30*30 || q.name==p.name && (q.at-at).sqrMagnitude<300*300)) continue;
-                places.Add(new Place { name=Tidy(p.name), at=at, behind=behind });
+                var r = Make.Node(transform,"Symbol",0,0,0,0);
+                Make.Middle(r,0,0);
+                var b = new Badge { at=r, group=r.gameObject.AddComponent<CanvasGroup>(), picture=Make.Picture(r,"Navigation/north",0,0,21,21,Color.white) };
+                Make.Middle(b.picture.rectTransform,0,0);
+                b.group.alpha = 0;
+                badges.Add(b);
             }
             for (int i=0; i<Most; i++)
             {
@@ -61,21 +60,6 @@ namespace HR.UI
             }
         }
 
-        /// The big shops everybody knows; a corner shop is no landmark.
-        static bool Chain(string s) => System.Text.RegularExpressions.Regex.IsMatch(s,"reliance|d.?mart$|ratnadeep|heritage|vijetha|vishal|spencer|metro|more",System.Text.RegularExpressions.RegexOptions.IgnoreCase) && s.Length<28;
-
-        /// Names typed all in small or all in capital letters are written like the others.
-        static string Tidy(string s)
-        {
-            s = s.Replace("Hospiatal","Hospital").Replace("Police Station","PS");
-            bool shout = s.Length>12 && s==s.ToUpperInvariant();
-            if (!shout && !char.IsLower(s[0])) return s;
-            var words = s.Split(' ');
-            for (int i=0; i<words.Length; i++)
-                if (words[i].Length>2 || !shout) words[i] = words[i].Length==0 ? "" : char.ToUpperInvariant(words[i][0])+words[i].Substring(1).ToLowerInvariant();
-            return string.Join(" ",words);
-        }
-
         /// The best known place near the rider, for when the road has no name.
         public string Nearest(float within)
         {
@@ -83,6 +67,7 @@ namespace HR.UI
             float least = float.PositiveInfinity;
             foreach (var p in places)
             {
+                if (p.kind=="base") continue;
                 float d = Vector3.Distance(p.at,map.focus);
                 if (d<within && d+p.behind<least) { least = d+p.behind; best = p; }
             }
@@ -136,6 +121,13 @@ namespace HR.UI
             return true;
         }
 
+        /// Whether a name would lie on the symbol of another place.
+        bool Hides(Rect r,Place own)
+        {
+            foreach (var s in spots) if (s.Key!=own && s.Value.Overlaps(r)) return true;
+            return false;
+        }
+
         void Choose()
         {
             var me = map.focus;
@@ -145,20 +137,45 @@ namespace HR.UI
             float Order(Place p) => Vector3.Distance(p.at,me)+p.behind-(marks.Exists(m => m.wanted && m.place==p) ? 45 : 0);
             near.Sort((a,b) => Order(a).CompareTo(Order(b)));
             taken.Clear();
+            // a symbol for every place on the map; where two would cover each other the better known one stays
+            shown.Clear();
+            spots.Clear();
+            foreach (var p in near)
+            {
+                if (shown.Count==Symbols) break;
+                var at = Spot(p.at,out bool far);
+                var box = new Rect(at.x-9,at.y-9,18,18);
+                if (far || !Inside(box) || !Free(box)) continue;
+                bool covered = false;
+                foreach (var other in spots.Values) covered |= other.Overlaps(box);
+                if (covered) continue;
+                shown.Add(p);
+                spots[p] = box;
+            }
+            foreach (var b in badges) b.wanted = b.place!=null && shown.Contains(b.place);
+            foreach (var p in shown)
+            {
+                if (badges.Exists(b => b.wanted && b.place==p)) continue;
+                var b = badges.Find(q => !q.wanted && q.group.alpha<=0);
+                if (b==null) continue;
+                b.place = p;
+                b.wanted = true;
+                b.picture.sprite = Badges.Of(p.kind);
+            }
             var chosen = new List<(Place place,int side)>();
             int pins = 0;
             foreach (var p in near)
             {
                 if (chosen.Count==Most) break;
                 var at = Spot(p.at,out bool far);
-                if (far && (pins==Pins || chosen.Count>=Enough)) continue;
+                if (far ? pins==Pins || chosen.Count>=Enough : !spots.ContainsKey(p)) continue;
                 float w = Width(p);
                 var old = marks.Find(m => m.wanted && m.place==p);
                 int first = old!=null ? old.side : at.x<0 ? 1 : -1;
                 foreach (int side in new[] { first,first==0 ? 1 : -first,first==0 ? -1 : 0 })
                 {
                     var box = Box(at,w,side);
-                    if (!Inside(box) || !Free(box)) continue;
+                    if (!Inside(box) || !Free(box) || Hides(box,p)) continue;
                     taken.Add(box);
                     chosen.Add((p,side));
                     if (far) pins++;
@@ -193,6 +210,14 @@ namespace HR.UI
         public void Step()
         {
             if (Time.unscaledTime>=next) { next = Time.unscaledTime+.25f; Choose(); }
+            foreach (var b in badges)
+            {
+                if (b.place==null) continue;
+                var p = map.Point(b.place.at);
+                bool on = b.wanted && Inside(new Rect(p.x-9,p.y-9,18,18));
+                b.group.alpha = Mathf.MoveTowards(b.group.alpha,on ? 1 : 0,Time.unscaledDeltaTime*(on ? 4 : 7));
+                b.at.anchoredPosition = p;
+            }
             foreach (var m in marks)
             {
                 if (m.place==null) continue;
@@ -200,6 +225,7 @@ namespace HR.UI
                 bool fits = m.wanted && Inside(Box(p,m.width,m.side));
                 m.group.alpha = Mathf.MoveTowards(m.group.alpha,fits ? 1 : 0,Time.unscaledDeltaTime*(fits ? 4 : 7));
                 m.at.anchoredPosition = p;
+                m.dot.enabled = m.edge.enabled = far;
                 if (far!=m.far)
                 {
                     m.far = far;
